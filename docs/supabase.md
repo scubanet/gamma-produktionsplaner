@@ -262,6 +262,14 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 - Etiketten: `charge.anlass_id` (dann ohne Saison und Welle), Eindeutigkeit über Komponente, Saison, Welle, Anlass und Produktionstag. `etikett_vorschlag_anlass` (gleiche Spalten wie `etikett_vorschlag`, Menge in `menge_anlass`), Funktion `etiketten_erstellen_anlass`.
 - Kontrolle nach dem Umstellen von «Leidessen Roffi» (01.12.2026): Saison Winter 2026/27 mit 11 Services, 82 Komponenten mit Welle, 2 Wellen im Vorschlag; Roffi mit 29 Zeilen, Produktionstag 04.12.2026.
 
+### Kleinanlässe im Einkauf (Migration 20261201114740)
+
+- `einkauf_bedarf`: dritter Weg `bezug_typ = 'kleinanlass'`, `bezug_id = 'kleinanlass:<anlass>'`, `saison_id` leer. Ganzer Bedarf aller Komponenten eines Kleinanlasses (bestätigt oder durchgeführt) am Produktionstag (erster Service minus Vorlauf). Anders als beim Weg «anlass» der Saison zählen auch Komponenten mit Haltbarkeit.
+- `einkauf_zutat` und `einkauf_position` verbinden über `bezug_id` und `saison_id is not distinct from`; Spalten unverändert.
+- `einkauf_liste_anlass(p_anlass)`: Antwort wie `einkauf_liste`, für einen Kleinanlass (`summe.saison` = Name des Anlasses, `summe.anlass_id`).
+- Kontrolle 01.12.2026: Einkauf der Saison Winter 2026/27 unverändert (Summe und Positionen gleich; bei drei Artikelzeilen wechselt in der Herleitung nur die Reihenfolge gleichnamiger Komponenten, wie schon vorher möglich). Leidessen Roffi: 29 Positionen, 23 Artikelzeilen, 140 Zutaten, davon 57 verknüpft.
+- Packliste, Codes, Scannen und Transporttemperatur arbeiten pro Service und brauchten keine Änderung. Voraussetzung für Beutel in der Packliste: Systemzuteilung `ok`, Haltbarkeit und Produkt an der Komponente.
+
 ## Einstellungen (Tabelle `einstellung`)
 
 | Schlüssel | Wert | Bedeutung |
