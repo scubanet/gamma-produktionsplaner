@@ -27,7 +27,7 @@ function anlassStart(): string {
  * Mit anlass: Einkauf eines Kleinanlasses (Migration kleinanlass_einkauf), Bedarf am Produktionstag des Anlasses.
  */
 async function laden(anlass: string): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, nimmt die Funktion die jüngste; ohne Saison ist die Antwort null.
+  // Ohne Saison nimmt die Funktion die aktuelle (saison_aktuell: die des nächsten Anlasses); ohne Saison ist die Antwort null.
   const r = anlass ? await supabase.rpc("einkauf_liste_anlass", { p_anlass: anlass }) : await supabase.rpc("einkauf_liste");
   if (r.error) throw r.error;
   const d = r.data as unknown as { summe: Summe | null; artikel: ArtikelZeile[]; positionen: Position[]; zutaten: Daten["zutaten"] } | null;

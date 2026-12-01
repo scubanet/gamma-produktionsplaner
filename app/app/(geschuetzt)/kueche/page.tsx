@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { aufgabenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
@@ -23,8 +24,10 @@ import { darf } from "@/lib/stufe";
 type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[]; teile: TeilStand[] };
 
 async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, die jüngste (wie im Wellenplan).
-  const u = await supabase.from("wellen_uebersicht").select("saison_id, saison").order("saison", { ascending: false }).limit(1).maybeSingle();
+  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell): die des nächsten Anlasses.
+  const id = await saisonAktuell();
+  if (!id) return null;
+  const u = await supabase.from("wellen_uebersicht").select("saison_id, saison").eq("saison_id", id).maybeSingle();
   if (u.error) throw u.error;
   if (!u.data?.saison_id) return null;
   const s = u.data.saison_id;

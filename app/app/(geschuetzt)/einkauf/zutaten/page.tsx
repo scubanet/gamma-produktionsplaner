@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, Checkbox, DataTable, EmptyState, KpiTile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { formatZahl } from "@/lib/format";
 import { formatChf } from "@/lib/offerte";
 import { vorschlagDetail } from "@/lib/artikel-vorschlag";
@@ -35,12 +36,14 @@ async function standLaden(saisonId: string): Promise<Pick<Daten, "verknuepft" | 
 }
 
 async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, die jüngste (wie in der Einkaufsliste). Direkt aus der Tabelle:
+  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell), wie in der Einkaufsliste. Direkt aus der Tabelle:
   // die View einkauf_summe rechnet dafür den ganzen Einkauf.
   // Der Leitstand verlinkt mit ?saison=<id>, damit hier dieselbe Saison steht wie dort gezählt.
   const gewuenscht = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("saison");
   const abfrage = supabase.from("saison").select("id, name");
-  const s = await (gewuenscht && /^[0-9a-f-]{36}$/i.test(gewuenscht) ? abfrage.eq("id", gewuenscht) : abfrage.order("name", { ascending: false })).limit(1).maybeSingle();
+  const id = gewuenscht && /^[0-9a-f-]{36}$/i.test(gewuenscht) ? gewuenscht : await saisonAktuell();
+  if (!id) return null;
+  const s = await abfrage.eq("id", id).maybeSingle();
   if (s.error) throw s.error;
   if (!s.data?.id) return null;
   const saisonId = s.data.id;

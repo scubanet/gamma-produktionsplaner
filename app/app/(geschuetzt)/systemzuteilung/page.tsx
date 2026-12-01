@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
 import { useSchmal } from "@/lib/schmal";
 import { formatZahl } from "@/lib/format";
@@ -42,9 +43,11 @@ async function laden(): Promise<Daten> {
   };
 }
 
-/** Komponenten in der Produktionsliste der jüngsten Saison, für den Filter «im Bedarf». */
+/** Komponenten in der Produktionsliste der aktuellen Saison (saison_aktuell), für den Filter «im Bedarf». */
 async function bedarfLaden(): Promise<{ saison: string; ids: Set<string> } | null> {
-  const s = await supabase.from("saison").select("id, name").order("name", { ascending: false }).limit(1).maybeSingle();
+  const aktuell = await saisonAktuell();
+  if (!aktuell) return null;
+  const s = await supabase.from("saison").select("id, name").eq("id", aktuell).maybeSingle();
   if (s.error) throw s.error;
   if (!s.data) return null;
   const saisonId = s.data.id;
@@ -75,7 +78,7 @@ export default function Systemzuteilung() {
   // Der Leitstand verlinkt mit Filter in der Adresse (?status=offen, ?hinweis=mit, ?bedarf=1).
   // Aus der Produktionsliste «Kleinanlässe»: ?anlass=<id> filtert auf die Komponenten dieses Anlasses.
   const [filter, setFilter] = useState<Filter>(() => ({ kategorie: "", status: "", hinweis: "", suche: "", ...(typeof window === "undefined" ? {} : filterAusAdresse(window.location.search)), ...(anlassAusAdresse() ? { bedarf: true } : {}) }));
-  // Komponenten im Bedarf der jüngsten Saison (Produktionsliste); null = nicht geladen, dann filtert «im Bedarf» nicht.
+  // Komponenten im Bedarf der aktuellen Saison (Produktionsliste); null = nicht geladen, dann filtert «im Bedarf» nicht.
   const [imBedarf, setImBedarf] = useState<{ saison: string; ids: Set<string> } | null>(null);
   const [bearbeiten, setBearbeiten] = useState<Zuteilung | null>(null);
   const [meldung, setMeldung] = useState("");

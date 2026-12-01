@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, Checkbox, DataTable, Dialog, KpiTile, Notice, SegmentedControl, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { datumGueltig, hinweisPill, planNachWelle, vorschlagNachTag, type PlanWelle, type PlanZeile, type Uebersicht, type Vorschlag } from "@/lib/wellen";
@@ -23,8 +24,10 @@ const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, die jüngste.
-  const u = await supabase.from("wellen_uebersicht").select("*").order("saison", { ascending: false }).limit(1).maybeSingle();
+  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell): die des nächsten Anlasses.
+  const id = await saisonAktuell();
+  if (!id) return null;
+  const u = await supabase.from("wellen_uebersicht").select("*").eq("saison_id", id).maybeSingle();
   if (u.error) throw u.error;
   if (!u.data?.saison_id) return null;
   const saison = u.data.saison_id;
