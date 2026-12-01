@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, EmptyState, Notice, ScanFlaeche, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import TransportMessen from "@/components/TransportMessen";
+import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
@@ -19,7 +21,8 @@ import {
 type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string } };
 type Gebinde = { id: string; name: string };
 type Modus = ScanStufe | "nachschlagen";
-type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number };
+type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
+type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
 const STUFEN: { modus: Modus; titel: string; text: string }[] = [
   { modus: "packen", titel: "Packen", text: "Beutel in eine Kiste scannen" },
@@ -69,6 +72,9 @@ export default function Scannen() {
   const [eingabe, setEingabe] = useState("");
   const [neueKiste, setNeueKiste] = useState(false);
   const [gebindeWahl, setGebindeWahl] = useState("");
+  // Formular F 5.4: Temperatur der zuletzt gescannten Kiste beim Verladen oder bei der Ankunft.
+  const [messen, setMessen] = useState<KisteStand | null>(null);
+  const [stichproben, setStichproben] = useState<Stichprobe[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const letzter = useRef<{ text: string; zeit: number } | null>(null);
   const beschaeftigt = useRef(false);
@@ -97,15 +103,17 @@ export default function Scannen() {
   }, []);
 
   const standLaden = useCallback(
-    (service: string) =>
-      vorratLaden(service).then(
+    (service: string) => {
+      void supabase.from("transport_stichprobe").select("*").eq("service_id", service).then(({ data }) => data && setStichproben(data), () => {});
+      return vorratLaden(service).then(
         (s) => {
           setStand(s);
           setFehler(null);
         },
         // Ohne Netz bleibt der zuletzt geladene Stand stehen.
         (e: Error) => fehlerArt(e) !== "verbindung" && setFehler(fehlerText(e)),
-      ),
+      );
+    },
     [],
   );
 
@@ -285,6 +293,8 @@ export default function Scannen() {
   const wartend = offen.filter((s) => s.art === "einpacken" && s.kiste === aktiv).length;
   const fehlend = useMemo(() => (stand && (modus === "verladen" || modus === "angekommen") ? kistenOffen(stand.vorrat, offen, modus) : []), [stand, offen, modus]);
   const wartet = wartetText(offen);
+  const transportStufe = modus === "verladen" || modus === "angekommen" ? modus : null;
+  const temperaturOffen = transportStufe ? stichprobeOffen(stichproben, transportStufe) : "";
 
   // 1. Spiel und Stufe wählen.
   if (!modus) {
@@ -350,6 +360,11 @@ export default function Scannen() {
             />
           </Card>
         ) : null}
+        {temperaturOffen ? (
+          <Notice role="status" title={temperaturOffen}>
+            Formular F 5.4: pro Transportart eine Kiste messen (Stichprobe). Kiste scannen, dann «Temperatur messen».
+          </Notice>
+        ) : null}
         <Card title={modus === "packen" ? "Produkte, die noch fehlen" : `Kisten, die noch nicht ${modus === "verladen" ? "verladen" : "angekommen"} sind`} meta={stand ? undefined : "Stand nicht geladen"}>
           {nichts ? (
             <p className="pl-muted">{stand ? "Nichts offen." : "Ohne Netz und ohne geladenen Stand."}</p>
@@ -391,7 +406,7 @@ export default function Scannen() {
         ? `Kiste ${aktiveKiste.laufnummer} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel`
         : "Keine Kiste"
       : scanModus && stand
-        ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten`
+        ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
         : "";
   const bereit = modus === "packen" ? (aktiveKiste ? "Beutel scannen" : "Etikett einer Kiste scannen") : modus === "nachschlagen" ? "Beutel oder Kiste scannen" : "Kiste scannen";
 
@@ -417,6 +432,11 @@ export default function Scannen() {
       actions={
         <>
           {ergebnis?.bestaetigung && ergebnis.seriennummer ? <Button variant="primary" onClick={() => void verarbeiten(ergebnis.seriennummer as string, true)}>Trotzdem einpacken</Button> : null}
+          {transportStufe && ergebnis?.kiste?.code ? (
+            <Button variant={temperaturOffen ? "primary" : "secondary"} ariaLabel={`Temperatur Kiste ${ergebnis.kiste.laufnummer} messen`} onClick={() => setMessen(ergebnis.kiste ?? null)}>
+              Temperatur messen
+            </Button>
+          ) : null}
           {kamera?.licht ? <Button onClick={() => kamera.licht?.(!licht).then(() => setLicht(!licht), () => {})}>{licht ? "Licht aus" : "Taschenlampe"}</Button> : null}
           <Button onClick={() => setVonHand((v) => !v)}>Code eingeben</Button>
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
@@ -425,6 +445,19 @@ export default function Scannen() {
       }
     >
       <video ref={videoRef} aria-label="Kamerabild" />
+      {messen && transportStufe ? (
+        <TransportMessen
+          key={messen.code}
+          kiste={messen}
+          service={spielId}
+          stufe={transportStufe}
+          onClose={() => setMessen(null)}
+          onErfasst={(a) => {
+            zeigen({ ergebnis: "temperatur", farbe: a.farbe, meldung: a.meldung, kiste: messen });
+            void standLaden(spielId);
+          }}
+        />
+      ) : null}
       {vonHand || neueKiste ? (
         <div className="pl-scan__eingabe">
           {neueKiste ? (

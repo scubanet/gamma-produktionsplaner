@@ -130,3 +130,23 @@ export function zeitSchweiz(iso: string | null): string {
   if (!iso) return "–";
   return new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
+
+/** Visum der Temperaturkontrolle, auf diesem Gerät für die nächste Messung gemerkt (auch beim Transport). */
+export const VISUM_SPEICHER = "gamma.temperatur.visum";
+
+/** Wert auf diesem Gerät lesen; ohne Speicher (privates Fenster) leer. */
+export function geraetLesen(schluessel: string): string {
+  try {
+    return localStorage.getItem(schluessel) ?? "";
+  } catch {
+    return "";
+  }
+}
+/** Wert auf diesem Gerät merken; ohne Speicher wird er jedes Mal eingetippt. */
+export function geraetMerken(schluessel: string, wert: string) {
+  try {
+    localStorage.setItem(schluessel, wert);
+  } catch {
+    /* ohne Speicher */
+  }
+}
