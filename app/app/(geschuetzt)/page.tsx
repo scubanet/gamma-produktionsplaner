@@ -9,13 +9,20 @@ import { fehlerText } from "@/lib/fehler";
 import { statusLabel } from "@/lib/anlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
+import { balkenBreite, teilHref, type TeilStand } from "@/lib/teilproduktion";
 
 type Anlass = LeitAnlass & { status: string; produktion: string; saison: { name: string } | null };
 type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null };
 type Rezepte = { saison_id: string | null; rezepte: number | null; freigegeben: number | null };
 type Daten = { ok: number; offen: number; zukauf: number; hinweise: number; anlaesse: Anlass[]; wellen: Welle[]; rezepte: Rezepte[] };
 /** Zusätze, die einzeln geladen werden: scheitert einer, bleibt der Leitstand stehen und zeigt dort einen Platzhalter. */
-type Zusatz = { services: Map<string, number> | null; linien: Map<string, number> | null; zutaten: { saison_id: string | null; zutaten: number | null; verknuepft: number | null }[] | null };
+type Zusatz = {
+  services: Map<string, number> | null;
+  linien: Map<string, number> | null;
+  zutaten: { saison_id: string | null; zutaten: number | null; verknuepft: number | null }[] | null;
+  /** Zeilen mit Teilmengen, noch nicht abgehakt (View teilproduktion_stand). */
+  teile: TeilStand[] | null;
+};
 
 const zaehlenNach = (zeilen: { anlass_id: string }[]) => {
   const m = new Map<string, number>();
@@ -24,12 +31,18 @@ const zaehlenNach = (zeilen: { anlass_id: string }[]) => {
 };
 
 async function zusatzLaden(): Promise<Zusatz> {
-  const [s, l, z] = await Promise.all([
+  const [s, l, z, t] = await Promise.all([
     supabase.from("service").select("anlass_id"),
     supabase.from("menuelinie").select("anlass_id"),
     supabase.from("einkauf_zutaten_stand").select("saison_id, zutaten, verknuepft"),
+    supabase.from("teilproduktion_stand").select("*").eq("erledigt", false).order("erster_tag"),
   ]);
-  return { services: s.error ? null : zaehlenNach(s.data ?? []), linien: l.error ? null : zaehlenNach(l.data ?? []), zutaten: z.error ? null : z.data ?? [] };
+  return {
+    services: s.error ? null : zaehlenNach(s.data ?? []),
+    linien: l.error ? null : zaehlenNach(l.data ?? []),
+    zutaten: z.error ? null : z.data ?? [],
+    teile: t.error ? null : t.data ?? [],
+  };
 }
 
 async function laden(): Promise<Daten> {
@@ -65,7 +78,7 @@ export default function Leitstand() {
 
   useEffect(() => {
     laden().then(setD, (e: Error) => setFehler(fehlerText(e)));
-    zusatzLaden().then(setZusatz, () => setZusatz({ services: null, linien: null, zutaten: null }));
+    zusatzLaden().then(setZusatz, () => setZusatz({ services: null, linien: null, zutaten: null, teile: null }));
   }, []);
 
   // Offerten gehören zum Verkauf: Stufen ohne die Seite Offerten sehen sie auch hier nicht.
@@ -78,6 +91,8 @@ export default function Leitstand() {
   const stand = summe(wellen);
   const rez = rezepteStand(d?.rezepte ?? [], saisonId);
   const saisonAnlaesse = d ? anlaesse.filter((a) => (saisonId ? a.saison_id === saisonId : true)) : [];
+  // Teilweise produziert: Zeilen der Saison des nächsten Anlasses und der Kleinanlässe.
+  const teile = (zusatz?.teile ?? []).filter((t) => t.anlass_id !== null || t.saison_id === saisonId);
   const kleinanlaesse = d ? kleinanlaesseKommend(anlaesse) : [];
   const zahl = (n: number | undefined) => (d ? formatZahl(n ?? 0) : fehler ? "–" : <Skeleton variant="zahl" />);
   const zuteilung = d ? d.ok + d.offen + d.zukauf : 0;
@@ -165,6 +180,26 @@ export default function Leitstand() {
             )}
             <p className="pl-small">«Ohne Welle» sind Komponenten im Zukauf, ohne Zuteilung oder nur vor Ort.</p>
           </section>
+
+          {teile.length ? (
+            <section>
+              <h2 className="pl-section-title">Teilweise produziert</h2>
+              {teile.map((t) => (
+                <a key={`${t.saison_id ?? t.anlass_id}|${t.welle_nr ?? ""}|${t.komponente_id}|${t.einheit}`} className="pl-list-row" href={teilHref(t)} title={t.herleitung ?? undefined}>
+                  <span className="pl-list-row__titel">
+                    {t.komponente}
+                    <br />
+                    <span className="pl-small">{t.herkunft} · {t.stand_text}</span>
+                  </span>
+                  <span className="pl-progress" role="progressbar" aria-label={`${t.komponente} produziert`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={balkenBreite(t)}>
+                    <span className="pl-progress__bar" style={{ width: `${balkenBreite(t)}%` }} />
+                  </span>
+                  <span className="pl-mono">{t.prozent === null ? "[%]" : `${t.prozent} %`}</span>
+                </a>
+              ))}
+              <p className="pl-small">Komponenten mit erfassten Teilmengen, deren Zeile im Küchenpass noch offen ist. Antippen öffnet den Küchenpass.</p>
+            </section>
+          ) : null}
         </div>
 
         <aside className="pl-col-side">

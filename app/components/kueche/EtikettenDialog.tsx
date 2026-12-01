@@ -10,8 +10,11 @@ import {
   type EtikettFormular, type EtikettGrundlage, type EtikettVorschlag, type Koch,
 } from "@/lib/etikett";
 
-/** Woher die Zeile kommt: eine Welle der Saison oder ein Kleinanlass. */
-export type EtikettHerkunft = { art: "welle"; saisonId: string; welle: number } | { art: "anlass"; anlassId: string; anlass: string };
+/** Woher die Beutel kommen: eine abgehakte Zeile (Welle der Saison oder Kleinanlass) oder eine Teilmenge. */
+export type EtikettHerkunft =
+  | { art: "welle"; saisonId: string; welle: number }
+  | { art: "anlass"; anlassId: string; anlass: string }
+  | { art: "teil"; teilId: string; label: string };
 
 type Props = {
   herkunft: EtikettHerkunft;
@@ -46,7 +49,7 @@ const kochMerken = (id: string) => {
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 /**
- * Etiketten für eine abgehakte Zeile des Küchenpasses anlegen: Vorschlag aus der Datenbank, übersteuerbar, mit Vorschau.
+ * Etiketten für eine abgehakte Zeile des Küchenpasses oder eine Teilmenge anlegen: Vorschlag aus der Datenbank, übersteuerbar, mit Vorschau.
  * «Anlegen» legt Charge und Beutel im Lager an und stellt die Etiketten in die Druckaufträge.
  */
 export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, grundlage, onClose, onErstellt }: Props) {
@@ -64,7 +67,9 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
     const abfrage =
       herkunft.art === "welle"
         ? supabase.from("etikett_vorschlag").select("*").eq("saison_id", herkunft.saisonId).eq("komponente_id", komponenteId).eq("welle_nr", herkunft.welle)
-        : supabase.from("etikett_vorschlag_anlass").select("*").eq("anlass_id", herkunft.anlassId).eq("komponente_id", komponenteId);
+        : herkunft.art === "anlass"
+          ? supabase.from("etikett_vorschlag_anlass").select("*").eq("anlass_id", herkunft.anlassId).eq("komponente_id", komponenteId)
+          : supabase.from("etikett_vorschlag_teil").select("*").eq("teilproduktion_id", herkunft.teilId);
     Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name")]).then(
       ([r, k]: [{ data: EtikettVorschlag[] | null; error: { message: string } | null }, { data: Koch[] | null; error: { message: string } | null }]) => {
         if (!gilt) return;
@@ -101,7 +106,9 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
     const r =
       herkunft.art === "welle"
         ? await supabase.rpc("etiketten_erstellen_koch", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
-        : await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a });
+        : herkunft.art === "anlass"
+          ? await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a })
+          : await supabase.rpc("etiketten_erstellen_teil", { p_teil: herkunft.teilId, ...a });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     if (a.p_koch) kochMerken(a.p_koch);
@@ -114,7 +121,11 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
       open={offen}
       id="etiketten"
       title={`Etiketten: ${komponente}`}
-      meta={`${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`}
+      meta={
+        herkunft.art === "teil"
+          ? herkunft.label
+          : `${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`
+      }
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={
@@ -175,7 +186,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               label="Produziert am"
               value={f.produziert_am}
               onChange={(e) => set({ produziert_am: wert(e) })}
-              hint="Tag des Abhakens; nur auf einen früheren Tag korrigierbar"
+              hint={`${herkunft.art === "teil" ? "Tag der Teilmenge" : "Tag des Abhakens"}; nur auf einen früheren Tag korrigierbar`}
             />
             <TextField
               id="etikett-bis"

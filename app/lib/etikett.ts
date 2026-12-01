@@ -50,7 +50,7 @@ export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, koeche: 
   if (menge === null || menge <= 0 || !/^\d+([.,]\d{1,3})?$/.test(f.menge.trim())) return { fehler: "Menge pro Beutel: eine Zahl über 0 mit höchstens 3 Stellen." };
   if (koeche.length && !koeche.some((k) => k.id === f.koch_id)) return { fehler: "Bitte den Koch wählen." };
   if (!ISO.test(f.produziert_am)) return { fehler: "Produktionsdatum fehlt." };
-  if (g.produziert_am && f.produziert_am > g.produziert_am) return { fehler: `Das Produktionsdatum lässt sich nur auf einen früheren Tag korrigieren (abgehakt am ${formatDatum(g.produziert_am)}).` };
+  if (g.produziert_am && f.produziert_am > g.produziert_am) return { fehler: `Das Produktionsdatum lässt sich nur auf einen früheren Tag korrigieren (produziert am ${formatDatum(g.produziert_am)}).` };
   const bis = f.verbrauchen_bis.trim();
   if (bis && !ISO.test(bis)) return { fehler: "Verbrauchen bis: ein gültiges Datum, oder leer." };
   if (!bis && g.haltbarkeit_tage === null) return { fehler: "Die Haltbarkeit fehlt in der Systemzuteilung: bitte «Verbrauchen bis» von Hand setzen." };

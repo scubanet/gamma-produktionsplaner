@@ -13,11 +13,14 @@ import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
 import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
+import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
+import type { EtikettGrundlage } from "@/lib/etikett";
+import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
 import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 
-type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[] };
+type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[]; teile: TeilStand[] };
 
 async function laden(): Promise<Daten | null> {
   // Pilot: eine Saison. Gibt es mehrere, die jüngste (wie im Wellenplan).
@@ -25,11 +28,13 @@ async function laden(): Promise<Daten | null> {
   if (u.error) throw u.error;
   if (!u.data?.saison_id) return null;
   const s = u.data.saison_id;
-  const [vorschlag, checkliste] = await Promise.all([
+  const [vorschlag, checkliste, teile] = await Promise.all([
     alleSeiten<Vorschlag>((von, bis) => supabase.from("wellen_vorschlag").select("*").eq("saison_id", s).order("produktion_am").order("komponente_id").range(von, bis)),
     alleSeiten<ChecklisteZeile>((von, bis) => supabase.from("produktion_checkliste").select("*").eq("saison_id", s).gt("welle_nr", 0).order("komponente_id").order("welle_nr").range(von, bis)),
+    // Teilmengen (Migration 20261201170000). Fehlt die View noch, läuft der Pass ohne Teilmengen.
+    supabase.from("teilproduktion_stand").select("*").eq("saison_id", s).then((r) => (r.error ? [] : (r.data ?? []))),
   ]);
-  return { saisonId: s, saison: u.data.saison ?? "[Saison]", vorschlag, checkliste };
+  return { saisonId: s, saison: u.data.saison ?? "[Saison]", vorschlag, checkliste, teile };
 }
 
 type Stamm = { zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
@@ -105,6 +110,9 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const [stamm, setStamm] = useState<Stamm | null>(null);
   // Zeile, für die der Dialog «Etiketten» offen ist.
   const [etiketten, setEtiketten] = useState<PassZeile | null>(null);
+  // Zeile, für die der Dialog «Teilmengen» offen ist, und die Teilmenge, für die Etiketten angelegt werden.
+  const [teilZeile, setTeilZeile] = useState<PassZeile | null>(null);
+  const [teilEtiketten, setTeilEtiketten] = useState<{ z: PassZeile; teil: Teil; grundlage: EtikettGrundlage } | null>(null);
   const [stand0, setStand0] = useState<Date | null>(null);
   const [laedtNach, setLaedtNach] = useState(false);
   // Zeilen, die gerade gespeichert werden (mit Laufnummer des jüngsten Speicherns): ihr Häkchen darf ein Nachladen nicht überschreiben.
@@ -190,6 +198,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const wellen = useMemo(() => passWellen(daten?.vorschlag ?? []), [daten]);
   // Zeilen der Checkliste mit der Haltbarkeit ab Produktionsdatum, wie sie die Datenbank rechnet.
   const checkliste = useMemo(() => new Map((daten?.checkliste ?? []).flatMap((c) => (c.komponente_id && c.welle_nr !== null ? [[schluessel(c.komponente_id, c.welle_nr), c] as const] : []))), [daten]);
+  const teilStand = useMemo(() => standNach(daten?.teile ?? []), [daten]);
   // Beim Öffnen die erste Welle mit offenen Zeilen; danach bleibt die gewählte Welle, auch wenn sie fertig wird.
   const [startWelle, setStartWelle] = useState<number | null>(null);
   if (startWelle === null && wellen.length) setStartWelle(ersteOffeneWelle(wellen, aufgaben));
@@ -302,6 +311,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                   const passt = !c || c.haltbar_grundlage === undefined || (c.haltbar_grundlage === "produziert") === fertig;
                   const lager = { konservierung: passKonservierung(zuteilung), haltbar: passt ? passHaltbar(c, z.haltbarBis) : "haltbar bis …" };
                   const slug = zuteilung?.rezept_id ? stamm?.slug.get(zuteilung.rezept_id) : undefined;
+                  const teil = daten ? teilStand.get(teilSchluessel({ art: "welle", saisonId: daten.saisonId, welle: z.nr }, z.komponenteId)) : undefined;
                   return (
                     <div key={z.komponenteId} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <label className="pl-pass__haken">
@@ -319,9 +329,22 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                             )}
                           </span>
                           {zustaendig ? <span className="pl-small">{zustaendig}</span> : null}
+                          {teil ? (
+                            <span className="pl-small" title={teil.herleitung ?? undefined}>
+                              {teil.stand_text}
+                              <span className="pl-progress" role="progressbar" aria-label={`${z.komponente} produziert`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={balkenBreite(teil)}>
+                                <span className="pl-progress__bar" style={{ width: `${balkenBreite(teil)}%` }} />
+                              </span>
+                            </span>
+                          ) : null}
                         </span>
                         <span className="pl-pass__menge">{formatMenge(z.menge, z.einheit)}</span>
                       </label>
+                      {(!fertig || teil) && z.einheit ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setTeilZeile(z)} aria-label={`Teilmenge für ${z.komponente} erfassen`}>
+                          {teil ? "Teilmengen" : "Teilmenge"}
+                        </button>
+                      ) : null}
                       {/* Etiketten gibt es erst für abgehakte Zeilen, und erst wenn der Stand der Datenbank das Häkchen kennt. */}
                       {fertig && c?.erledigt_am ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
@@ -358,6 +381,36 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             return { produziert_am: c?.produziert_am ?? null, haltbar_bis: c?.haltbar_bis ?? null, haltbarkeit_tage: c?.haltbarkeit_tage ?? null };
           })()}
           onClose={() => setEtiketten(null)}
+          onErstellt={() => nachladen(false, true)}
+        />
+      ) : null}
+
+      {teilZeile && teilZeile.einheit && daten ? (
+        <TeilproduktionDialog
+          key={`teil|${schluessel(teilZeile.komponenteId, teilZeile.nr)}`}
+          herkunft={{ art: "welle", saisonId: daten.saisonId, welle: teilZeile.nr }}
+          komponenteId={teilZeile.komponenteId}
+          komponente={teilZeile.komponente}
+          einheit={teilZeile.einheit}
+          bedarf={teilZeile.menge}
+          onClose={() => setTeilZeile(null)}
+          onGeaendert={() => nachladen(false, true)}
+          onEtiketten={(teil, grundlage) => {
+            setTeilEtiketten({ z: teilZeile, teil, grundlage });
+            setTeilZeile(null);
+          }}
+        />
+      ) : null}
+
+      {teilEtiketten && daten ? (
+        <EtikettenDialog
+          key={`teil|${teilEtiketten.teil.id}`}
+          herkunft={{ art: "teil", teilId: teilEtiketten.teil.id, label: teilLabel({ art: "welle", saisonId: daten.saisonId, welle: teilEtiketten.z.nr }, teilEtiketten.teil.produziert_am) }}
+          komponenteId={teilEtiketten.z.komponenteId}
+          komponente={teilEtiketten.z.komponente}
+          einheit={teilEtiketten.teil.einheit}
+          grundlage={teilEtiketten.grundlage}
+          onClose={() => setTeilEtiketten(null)}
           onErstellt={() => nachladen(false, true)}
         />
       ) : null}

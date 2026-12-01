@@ -12,6 +12,7 @@ import {
 } from "@/lib/produktionsliste";
 import { aufgabenAus, fortschritt, fortschrittText, personen as personenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
+import type { TeilKomponente } from "@/lib/teilproduktion";
 import { alleSeiten } from "@/lib/seiten";
 import { RezeptLink } from "@/components/RezeptLink";
 import { KleinanlassProduktion } from "@/components/produktion/KleinanlassProduktion";
@@ -31,7 +32,7 @@ import { fehlerText } from "@/lib/fehler";
 
 type Anlass = { id: string; name: string; datum: string | null; datum_bis: string | null; saison_id: string | null; saison: { name: string } | null; menuelinie: { id: string; name: string }[] };
 type AnlassListe = ListeZeile & { anlass_id: string | null };
-type Daten = { anlass: Anlass; anlaesse: Anlass[]; listeAnlass: AnlassListe[] | null; liste: ListeZeile[]; bedarf: BedarfZeile[]; wellen: (number | null)[]; checkliste: ChecklisteZeile[]; proSpiel: SpielBedarf[]; zuteilung: ZuteilungKurz[]; rezepte: Map<string, { slug: string; status: string }>; systemName: Map<string, string> };
+type Daten = { anlass: Anlass; anlaesse: Anlass[]; listeAnlass: AnlassListe[] | null; liste: ListeZeile[]; bedarf: BedarfZeile[]; wellen: (number | null)[]; checkliste: ChecklisteZeile[]; proSpiel: SpielBedarf[]; zuteilung: ZuteilungKurz[]; rezepte: Map<string, { slug: string; status: string }>; systemName: Map<string, string>; teile: Map<string, TeilKomponente> };
 
 const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "warn", Zukauf: "info" };
 const HALTBARKEIT_HINWEIS = "Annahme aus der Excel (rot markiert), noch mit Philipp und dem Küchenchef zu bestätigen. Wellen und Start hängen davon ab.";
@@ -63,6 +64,8 @@ async function laden(): Promise<Daten> {
   );
   const rezepteLaden = alleSeiten<{ id: string; slug: string; status: string }>((von, bis) => supabase.from("rezept").select("id, slug, status").order("id").range(von, bis));
   const systemeLaden = supabase.from("produktionssystem").select("code, name");
+  // Teilmengen pro Komponente (Migration 20261201170000); fehlt die View noch, ohne Teilmengen.
+  const teileLaden = supabase.from("teilproduktion_komponente").select("*").eq("saison_id", saisonId).then((r) => (r.error ? [] : (r.data ?? [])));
   // Mengen pro Anlass (Migration 37). Fehlt die View noch, bleibt die Liste bei der ganzen Saison und die Wahl des Anlasses entfällt.
   const listeAnlassLaden: Promise<AnlassListe[] | null> = alleSeiten<AnlassListe>((von, bis) =>
     supabase.from("produktionsliste_anlass").select("*").in("anlass_id", anlassIds).order("anlass_id").order("komponente_id").order("einheit_total").range(von, bis),
@@ -77,12 +80,13 @@ async function laden(): Promise<Daten> {
   const proSpiel = await proSpielLaden;
   const listeAnlass = await listeAnlassLaden;
   const wellen = rest.map((w) => ((w as { data: unknown }).data as number | null) ?? null);
-  const [zuteilung, rezepte, systeme] = await Promise.all([zuteilungLaden, rezepteLaden, systemeLaden]);
+  const [zuteilung, rezepte, systeme, teile] = await Promise.all([zuteilungLaden, rezepteLaden, systemeLaden, teileLaden]);
   if (systeme.error) throw systeme.error;
   return {
     anlass, anlaesse: (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id), listeAnlass, liste: liste.data ?? [], bedarf: bedarf.data ?? [], wellen, checkliste, proSpiel, zuteilung,
     rezepte: new Map(rezepte.map((r) => [r.id, { slug: r.slug, status: r.status }])),
     systemName: new Map((systeme.data ?? []).map((s) => [s.code, s.name])),
+    teile: new Map(teile.flatMap((t) => (t.komponente_id ? [[t.komponente_id, t] as const] : []))),
   };
 }
 
@@ -362,7 +366,12 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
   ];
   const tabelle = zeilen.map((z) => ({
     ...z,
-    unterzeile: [z.gericht ? `${z.gang} · ${z.gericht}` : "", z.erledigtAm ? `erledigt ${formatDatum(z.erledigtAm.slice(0, 10))}` : ""].filter(Boolean).join(" · "),
+    unterzeile: [
+      z.gericht ? `${z.gang} · ${z.gericht}` : "",
+      z.erledigtAm ? `erledigt ${formatDatum(z.erledigtAm.slice(0, 10))}` : "",
+      // Teilmengen: «Welle 1: 40 von 99 kg produziert, Rest 59 kg», Text der Datenbank.
+      !z.erledigtAm && z.komponenteId ? (daten?.teile.get(z.komponenteId)?.stand_text ?? "") : "",
+    ].filter(Boolean).join(" · "),
   })) as unknown as Record<string, unknown>[];
 
   async function exportieren() {
