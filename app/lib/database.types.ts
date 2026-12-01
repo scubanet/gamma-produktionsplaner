@@ -1128,6 +1128,7 @@ export type Database = {
       gebinde: {
         Row: {
           aktiv: boolean
+          art: string
           bemerkung: string | null
           breite_mm: number | null
           hoehe_mm: number | null
@@ -1141,6 +1142,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aktiv?: boolean
+          art?: string
           bemerkung?: string | null
           breite_mm?: number | null
           hoehe_mm?: number | null
@@ -1153,6 +1155,7 @@ export type Database = {
         }
         Update: {
           aktiv?: boolean
+          art?: string
           bemerkung?: string | null
           breite_mm?: number | null
           hoehe_mm?: number | null
@@ -1702,6 +1705,34 @@ export type Database = {
           },
         ]
       }
+      koch: {
+        Row: {
+          aktiv: boolean
+          bemerkung: string | null
+          erstellt_am: string
+          id: string
+          kuerzel: string | null
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name: string
+        }
+        Update: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name?: string
+        }
+        Relationships: []
+      }
       kollektion: {
         Row: {
           id: string
@@ -1975,6 +2006,7 @@ export type Database = {
           id: string
           kiste_id: string | null
           klaeren: string | null
+          koch_id: string | null
           laufnummer: number
           menge: number
           seriennummer: string
@@ -1988,6 +2020,7 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           klaeren?: string | null
+          koch_id?: string | null
           laufnummer: number
           menge: number
           seriennummer: string
@@ -2000,6 +2033,7 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           klaeren?: string | null
+          koch_id?: string | null
           laufnummer?: number
           menge?: number
           seriennummer?: string
@@ -2047,6 +2081,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "kiste_gewicht"
             referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "lagereinheit_koch_id_fkey"
+            columns: ["koch_id"]
+            isOneToOne: false
+            referencedRelation: "koch"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -4877,6 +4918,7 @@ export type Database = {
           datum_annahme: boolean | null
           einheit: string | null
           kategorie: string | null
+          koch: string | null
           lagereinheit_id: string | null
           lagerung: string | null
           laufnummer: number | null
@@ -4913,6 +4955,9 @@ export type Database = {
           datum: string | null
           erstellt_am: string | null
           fruehestes_datum: string | null
+          gebinde: string | null
+          gebinde_art: string | null
+          gebinde_id: string | null
           kiste_id: string | null
           kisten_im_spiel: number | null
           lagerung: string | null
@@ -4922,6 +4967,7 @@ export type Database = {
           produkt: string | null
           produkt_code: string | null
           produkt_id: string | null
+          produkte: number | null
           qr_text: string | null
           reihenfolge: number | null
           service: string | null
@@ -4931,6 +4977,13 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: [
+          {
+            foreignKeyName: "kiste_gebinde_id_fkey"
+            columns: ["gebinde_id"]
+            isOneToOne: false
+            referencedRelation: "gebinde"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "kiste_produkt_id_fkey"
             columns: ["produkt_id"]
@@ -8124,6 +8177,7 @@ export type Database = {
         Returns: Json
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
+      einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }
       einkauf_summe_von: {
         Args: {
           p_artikel: Database["public"]["Views"]["einkauf_artikel"]["Row"][]
@@ -8169,6 +8223,33 @@ export type Database = {
         }
         Returns: Json
       }
+      etiketten_erstellen_anlass_koch: {
+        Args: {
+          p_anlass: string
+          p_anzahl: number
+          p_einheit: string
+          p_koch?: string
+          p_komponente: string
+          p_menge: number
+          p_produziert_am?: string
+          p_verbrauchen_bis?: string
+        }
+        Returns: Json
+      }
+      etiketten_erstellen_koch: {
+        Args: {
+          p_anzahl: number
+          p_einheit: string
+          p_koch?: string
+          p_komponente: string
+          p_menge: number
+          p_produziert_am?: string
+          p_saison: string
+          p_verbrauchen_bis?: string
+          p_welle: number
+        }
+        Returns: Json
+      }
       geraet_zuteilung: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -8191,6 +8272,7 @@ export type Database = {
         Returns: Json
       }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
+      koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
       komponente_artikel_vorschlag: {
         Args: { p_anzahl?: number; p_saison: string; p_schwelle?: number }
         Returns: {

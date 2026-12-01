@@ -11,12 +11,12 @@ import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
-  entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText,
+  entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText,
   type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
 } from "@/lib/packliste";
 
 type Spiel = { id: string; name: string; datum: string | null; reihenfolge: number; anlass: { name: string; status: string } };
-type Gebinde = { id: string; name: string };
+type Gebinde = { id: string; name: string; art: string };
 type Beutel = { id: string; seriennummer: string; menge: number; einheit: string; klaeren: string | null; kiste_id: string | null; charge: { verbrauchen_bis: string } | null };
 type Daten = { zeilen: Zeile[]; ohne: OhneEtikett[]; kisten: Kiste[]; gewicht: KisteGewicht[]; logistik: Logistik[]; beutel: Beutel[] };
 type Ergebnis = ScanAntwort & { seriennummer?: string };
@@ -63,7 +63,7 @@ function Seite() {
   useEffect(() => {
     Promise.all([
       supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status)").order("datum").order("reihenfolge"),
-      supabase.from("gebinde").select("id, name").eq("aktiv", true).order("name"),
+      supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
     ]).then(
       ([s, g]) => {
         if (s.error || g.error) return setFehler(fehlerText(s.error ?? g.error));
@@ -161,7 +161,7 @@ function Seite() {
 
   const kistenSpalten: DataTableColumn[] = [
     { key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => kisteTitel(r as unknown as Kiste) },
-    { key: "produkt", label: "Inhalt", render: (r) => (r.produkt ? `${r.produkt as string} · ${r.produkt_code as string}` : "leer") },
+    { key: "produkt", label: "Inhalt", render: (r) => kisteInhalt(r as unknown as Kiste) },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
     { key: "menge_text", label: "Menge", numeric: true, render: (r) => (r.menge_text as string | null) ?? "–" },
     { key: "fruehestes_datum", label: "Frühestes Verbrauchsdatum", numeric: true, render: (r) => formatDatum(r.fruehestes_datum as string | null) },
@@ -497,7 +497,7 @@ function Seite() {
   );
 }
 
-/** Kiste für das Spiel anlegen; die Höhe der IFCO (Gebinde) wird hier gewählt und liefert die Tara. */
+/** Kiste für das Spiel anlegen; das Gebinde (IFCO in einer Höhe oder Kühlbox) wird hier gewählt und liefert die Tara. */
 function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; gebinde: Gebinde[]; onClose: () => void; onAngelegt: (code: string, text: string) => void }) {
   const [offen, setOffen] = useState(true);
   const [wahl, setWahl] = useState(gebinde.length === 1 ? gebinde[0].id : "");
@@ -512,7 +512,7 @@ function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; g
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     const k = r.data as unknown as { code: string; laufnummer: number; gebinde: string };
-    onAngelegt(k.code, `Kiste ${k.laufnummer} angelegt (${k.code}, ${k.gebinde}). Das Etikett steht in den Druckaufträgen.`);
+    onAngelegt(k.code, `${gebinde.find((g) => g.id === wahl)?.art === "kuehlbox" ? "Kühlbox" : "Kiste"} ${k.laufnummer} angelegt (${k.code}, ${k.gebinde}). Das Etikett steht in den Druckaufträgen.`);
     setOffen(false);
   }
 
@@ -537,7 +537,7 @@ function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; g
         label="Gebinde"
         value={wahl}
         onChange={setWahl}
-        hint="Höhe der IFCO-Kiste. Sie liefert die Tara und die Höchstbeladung."
+        hint="IFCO-Kiste in einer Höhe (sortenrein) oder Kühlbox (verschiedene Produkte erlaubt, v.a. Kleinanlässe). Das Gebinde liefert die Tara und die Höchstbeladung."
         options={[{ value: "", label: "Bitte wählen" }, ...gebinde.map((g) => ({ value: g.id, label: g.name }))]}
       />
     </Dialog>

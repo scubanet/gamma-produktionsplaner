@@ -132,12 +132,16 @@ Für das Handy oder Tablet am Posten: eine Welle zum Abhaken.
 
 Kleine Anlässe (z.B. ein Leidessen) laufen nicht über die Wellen der Saison, sondern werden für sich produziert, kurz vor dem Anlass.
 
-- **Anlass als Kleinanlass kennzeichnen:** im Anlass oben «Produktion: pro Anlass (Kleinanlass)» wählen und speichern. Ein Kleinanlass hat keine Saison; das Feld «Saison» verschwindet. Er zählt dann nicht mehr für Wellen, Einkauf, Packliste und Lagerbedarf der Saison.
+- **Anlass als Kleinanlass kennzeichnen:** im Anlass oben «Produktion: pro Anlass (Kleinanlass)» wählen und speichern. Ein Kleinanlass hat keine Saison; das Feld «Saison» verschwindet. Er zählt dann nicht mehr für Wellen, Einkauf, Packliste und Lagerbedarf der Saison, sondern hat überall seinen eigenen Platz (siehe unten).
 - **Im Küchenpass** oben «Kleinanlässe» wählen (die Wahl bleibt auf dem Gerät). Es erscheinen die bestätigten oder durchgeführten Kleinanlässe nach Produktionstag; zwei Tage nach dem Anlass fallen sie weg. Gibt es mehrere, lässt sich oben wechseln.
 - Kopf: Name, Datum, Ort, Gäste und Produktionstag (erster Service minus Vorlauf). Die Bemerkung des Anlasses (z.B. Allergien) steht darunter.
 - Pro Komponente: Menge aus dem Menü des Anlasses, abhaken, «Rezept», nach dem Abhaken «Etiketten» – wie bei den Wellen. Zukauf, «à la minute vor Ort» und «Systemzuteilung offen» sind gekennzeichnet.
-- Ohne Systemzuteilung fehlt die Haltbarkeit («haltbar bis [Haltbarkeit]»); ohne Füllmenge pro Beutel am Rezept gibt es keinen Vorschlag für die Anzahl Beutel.
-- Nicht dabei: Einkauf, Packliste, Scannen und Aufwand pro Anlass.
+- Ohne Systemzuteilung fehlt die Haltbarkeit («haltbar bis [Haltbarkeit]»); ohne Füllmenge pro Beutel am Rezept gibt es keinen Vorschlag für die Anzahl Beutel. «Zuteilen» neben der Zeile öffnet die Systemzuteilung direkt bei dieser Komponente; oben führt «Zurück zum Küchenpass» wieder zum Anlass.
+- **Produktionsliste:** oben «Kleinanlässe» wählen. Pro Anlass alle Komponenten mit Menge, Konservierung, Status der Systemzuteilung und Haltbarkeit; «In der Systemzuteilung erfassen» öffnet die Systemzuteilung gefiltert auf die Komponenten dieses Anlasses.
+- **Einkauf:** oben unter «Einkauf für» den Kleinanlass wählen. Der Bedarf gilt am Produktionstag; Lieferung und Bestellschluss rechnen wie bei den Wellen.
+- **Packliste, Codes und Scannen:** den Service des Kleinanlasses wählen (z.B. «Leidessen Roffi · Apéro riche»); Kisten, Verladen, Ankunft und Transporttemperatur funktionieren wie bei einem Spiel. In die Packliste kommen nur etikettierte Beutel, also Komponenten mit Systemzuteilung «ok» und Haltbarkeit.
+- **Ressourcen:** Personal, Geräte und Kosten werden pro Anlass erfasst, auch für Kleinanlässe.
+- Nicht dabei: Wellenplan und «Aufwand aus Rezepten» (laufen pro Saison).
 - **Im Leitstand** stehen die kommenden Kleinanlässe in der Seitenspalte unter «Kleinanlässe». Antippen öffnet den Küchenpass direkt bei diesem Anlass.
 
 ## Lager

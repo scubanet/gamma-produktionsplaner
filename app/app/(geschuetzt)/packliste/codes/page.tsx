@@ -12,7 +12,7 @@ import { qrMatrix } from "@/lib/qr";
 // Codes der Kisten und Beutel eines Spiels am Bildschirm, zum Scannen mit dem Handy. Gedacht für Proben, solange
 // der Etikettendruck (Etappe 3) fehlt, und als Notweg, wenn ein Etikett unlesbar ist. Der Text des Codes kommt
 // aus der Datenbank (qr_text), genau wie er aufs Etikett gedruckt wird.
-type Kiste = { kiste_id: string; code: string; laufnummer: number; kisten_im_spiel: number; zustand: string; produkt: string | null; beutel: number; qr_text: string };
+type Kiste = { kiste_id: string; code: string; laufnummer: number; kisten_im_spiel: number; zustand: string; produkt: string | null; beutel: number; qr_text: string; gebinde_art: string | null; produkte: number };
 type Beutel = { lagereinheit_id: string; seriennummer: string; produkt_id: string; imBedarf: boolean; produkt: string; produkt_code: string; menge: number; einheit: string; verbrauchen_bis: string; qr_text: string };
 type Daten = { titel: string; kisten: Kiste[]; beutel: Beutel[] };
 
@@ -21,7 +21,7 @@ const HOECHSTENS = 60;
 async function laden(service: string): Promise<Daten> {
   const [spiel, kisten, soll, beutel] = await Promise.all([
     supabase.from("service").select("name, datum, anlass(name)").eq("id", service).maybeSingle(),
-    supabase.from("etikett_kiste").select("kiste_id, code, laufnummer, kisten_im_spiel, zustand, produkt, beutel, qr_text").eq("service_id", service).neq("zustand", "aufgeloest").order("laufnummer"),
+    supabase.from("etikett_kiste").select("kiste_id, code, laufnummer, kisten_im_spiel, zustand, produkt, beutel, qr_text, gebinde_art, produkte").eq("service_id", service).neq("zustand", "aufgeloest").order("laufnummer"),
     supabase.from("packliste").select("produkt_id").eq("service_id", service),
     // Alle Beutel im Lager, auch für Produkte ausserhalb des Bedarfs: so lässt sich auch «nicht im Bedarf» proben.
     supabase.from("etikett_beutel").select("lagereinheit_id, seriennummer, produkt_id, produkt, produkt_code, menge, einheit, verbrauchen_bis, qr_text").eq("zustand", "im_lager").order("verbrauchen_bis").order("produkt").order("seriennummer").limit(HOECHSTENS),
@@ -87,7 +87,7 @@ function Seite() {
                     <div>
                       <strong>{kisteTitel(k)}</strong> <StatusPill status={kistenZustand(k.zustand).pill}>{kistenZustand(k.zustand).text}</StatusPill>
                       <div className="pl-mono">{k.code}</div>
-                      <div className="pl-small">{k.produkt ? `${k.produkt} · ${k.beutel} Beutel` : "leer"}</div>
+                      <div className="pl-small">{k.produkt ? `${(k.produkte ?? 0) > 1 ? `${k.produkte} Produkte: ` : ""}${k.produkt} · ${k.beutel} Beutel` : "leer"}</div>
                     </div>
                   </div>
                 ))}

@@ -124,5 +124,16 @@ export function entscheidOptionen(zustand: string | null): { value: Entscheid; l
   return o;
 }
 
-/** «Kiste 2 von 5 · K-7BMHPP». */
-export const kisteTitel = (k: Pick<Kiste, "laufnummer" | "kisten_im_spiel">): string => `Kiste ${k.laufnummer ?? "?"}${k.kisten_im_spiel ? ` von ${k.kisten_im_spiel}` : ""}`;
+/** «Kiste 2 von 5» oder «Kühlbox 3 von 5». Kisten und Kühlboxen teilen die Laufnummer im Spiel. */
+export const kisteTitel = (k: { laufnummer: number | null; kisten_im_spiel?: number | null; gebinde_art?: string | null }): string =>
+  `${istKuehlbox(k) ? "Kühlbox" : "Kiste"} ${k.laufnummer ?? "?"}${k.kisten_im_spiel ? ` von ${k.kisten_im_spiel}` : ""}`;
+
+/** Eine Kühlbox ist nicht sortenrein: verschiedene Produkte dürfen hinein (Datenbank, Migration 20261201160000). */
+export const istKuehlbox = (k: { gebinde_art?: string | null }): boolean => k.gebinde_art === "kuehlbox";
+
+/** Inhalt für Liste und Etikett: «Beeren · P0003», bei einer Kühlbox mit mehreren Produkten «3 Produkte: …», sonst «leer». */
+export function kisteInhalt(k: Pick<Kiste, "produkt" | "produkt_code"> & { produkte?: number | null }): string {
+  if (!k.produkt) return "leer";
+  if ((k.produkte ?? 0) > 1) return `${k.produkte} Produkte: ${k.produkt}`;
+  return k.produkt_code ? `${k.produkt} · ${k.produkt_code}` : k.produkt;
+}

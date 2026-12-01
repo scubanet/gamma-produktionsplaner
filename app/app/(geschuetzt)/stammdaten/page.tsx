@@ -5,14 +5,14 @@ import { Notice, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { chf } from "@/lib/ressourcen";
-import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, SERVICE_ARTEN, standardFelder, type Zeile } from "@/lib/stammdaten";
+import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, GEBINDE_ARTEN, SERVICE_ARTEN, standardFelder, type Zeile } from "@/lib/stammdaten";
 import { Stammtabelle } from "@/components/stammdaten/Stammtabelle";
 import { fehlerText } from "@/lib/fehler";
 
-type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[]; saison: Zeile[] };
+type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[]; koch: Zeile[]; saison: Zeile[] };
 
 async function laden(): Promise<Daten> {
-  const [l, e, f, g, gb, sa, gs, sn] = await Promise.all([
+  const [l, e, f, g, gb, sa, gs, ko, sn] = await Promise.all([
     supabase.from("lohnsatz").select("*").order("rolle").order("gueltig_ab", { ascending: false }),
     supabase.from("energiepreis").select("*").order("gueltig_ab", { ascending: false }),
     supabase.from("fixkosten").select("*").order("kategorie").order("bezeichnung"),
@@ -20,10 +20,11 @@ async function laden(): Promise<Daten> {
     supabase.from("gebinde").select("*").order("name"),
     supabase.from("service_artikel").select("*").order("art").order("name"),
     supabase.from("geschirr_standard").select("*").order("angebotsform").order("gang"),
+    supabase.from("koch").select("*").order("aktiv", { ascending: false }).order("name"),
     supabase.from("saison").select("id, name, produktion_ab, anlass(count)").order("name"),
   ]);
-  for (const x of [l, e, f, g, gb, sa, gs, sn]) if (x.error) throw x.error;
-  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [], saison: (sn.data ?? []) as Zeile[] };
+  for (const x of [l, e, f, g, gb, sa, gs, ko, sn]) if (x.error) throw x.error;
+  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [], koch: ko.data ?? [], saison: (sn.data ?? []) as Zeile[] };
 }
 
 const datum = (v: unknown) => (v ? formatDatum(v as string) : "–");
@@ -165,6 +166,23 @@ export default function Stammdaten() {
       />
 
       <Stammtabelle
+        tabelle="koch"
+        titel="Köche"
+        meta="Auswahl beim Anlegen der Etiketten; der Name steht auf jedem Beutel-Etikett"
+        einzahl="Koch"
+        felder={FELDER.koch}
+        schluessel={["id"]}
+        zeilen={daten?.koch ?? null}
+        spalten={[
+          { key: "name", label: "Name", subKey: "bemerkung" },
+          { key: "kuerzel", label: "Kürzel" },
+          { key: "aktiv", label: "Auswahl", render: (r) => <StatusPill status={r.aktiv ? "ok" : "neutral"}>{r.aktiv ? "aktiv" : "inaktiv"}</StatusPill> },
+        ]}
+        anzeige={(z) => ({ name: z.name, bemerkung: z.bemerkung, kuerzel: z.kuerzel ?? "–", aktiv: z.aktiv })}
+        {...gemeinsam}
+      />
+
+      <Stammtabelle
         tabelle="gebinde"
         titel="Gebinde"
         meta="Transportgebinde der Küche; Tara und Volumen bestimmen Gewicht und Ladevolumen pro Anlass"
@@ -174,6 +192,7 @@ export default function Stammdaten() {
         zeilen={daten?.gebinde ?? null}
         spalten={[
           { key: "name", label: "Gebinde", subKey: "bemerkung" },
+          { key: "art", label: "Art" },
           { key: "mass", label: "Mass L × B × H", numeric: true },
           { key: "tara", label: "Tara", numeric: true },
           { key: "volumen", label: "Volumen", numeric: true },
@@ -181,6 +200,7 @@ export default function Stammdaten() {
         anzeige={(z) => ({
           name: z.name,
           bemerkung: z.bemerkung,
+          art: GEBINDE_ARTEN.find((a) => a.value === z.art)?.label ?? z.art,
           mass: z.laenge_mm && z.breite_mm && z.hoehe_mm ? `${z.laenge_mm} × ${z.breite_mm} × ${z.hoehe_mm} mm` : "[Mass]",
           tara: z.tara_g === null ? "[Tara]" : `${formatZahl((z.tara_g as number) / 1000, 2)} kg`,
           volumen: z.volumen_l === null ? "[Volumen]" : `${formatZahl(z.volumen_l as number, 1)} l`,

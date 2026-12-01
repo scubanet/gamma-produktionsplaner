@@ -10,9 +10,11 @@ import { passKonservierung, standText, type PassFilter } from "@/lib/kueche";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import {
   anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassRezeptHref, anlassSchluessel, anlassStand, anlassUnterzeile,
-  artText, heuteZuerich, passAnlaesse, type AnlassKopf, type AnlassZeile,
+  artText, heuteZuerich, passAnlaesse, zuteilungFehlt, zuteilungHref, type AnlassKopf, type AnlassZeile,
 } from "@/lib/kleinanlass";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
+import { useStufe } from "@/components/Anmeldung";
+import { sichtbar } from "@/lib/stufe";
 
 type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
 
@@ -48,6 +50,8 @@ type Melde = { art: "ok" | "fehler"; text: string; z: AnlassZeile; an: boolean }
  */
 export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const [daten, setDaten] = useState<Daten | undefined>(undefined);
+  // Systemzuteilung: Link nur, wo die Seite für diese Stufe offen ist.
+  const zuteilen = sichtbar(useStufe(), "/systemzuteilung");
   const [fehler, setFehler] = useState<string | null>(null);
   // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
@@ -219,6 +223,9 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                       </label>
                       {fertig && z.erledigt_am ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
+                      ) : null}
+                      {zuteilen && z.komponente_id && z.anlass_id && zuteilungFehlt(z) ? (
+                        <a className="pl-pass__rezept" href={zuteilungHref(z.komponente_id, z.anlass_id, "kueche")} aria-label={`Systemzuteilung ${z.komponente} erfassen`}>Zuteilen</a>
                       ) : null}
                       {slug ? (
                         <a className="pl-pass__rezept" href={anlassRezeptHref(slug)} aria-label={`Rezept ${z.komponente}`}>Rezept</a>

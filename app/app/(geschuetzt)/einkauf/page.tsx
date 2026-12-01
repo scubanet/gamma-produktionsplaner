@@ -14,10 +14,21 @@ import { darf, sichtbar, ohnePreis } from "@/lib/stufe";
 
 type Daten = { summe: Summe; artikel: ArtikelZeile[]; positionen: Position[]; zutaten: { zutaten: number | null; verknuepft: number | null } | null };
 
-/** Summe, Artikel, Positionen und Zähler in einer Abfrage (Migration 39): die Datenbank rechnet den Unterbau nur einmal. */
-async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, nimmt die Funktion die jüngste; ohne Saison ist die Antwort null.
-  const r = await supabase.rpc("einkauf_liste");
+type Kleinanlass = { id: string; name: string; datum: string | null };
+
+/** Gewählter Kleinanlass aus der Adresse (?anlass=…); leer = Einkauf der Saison. */
+function anlassStart(): string {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("anlass") ?? "";
+}
+
+/**
+ * Summe, Artikel, Positionen und Zähler in einer Abfrage (Migration 39): die Datenbank rechnet den Unterbau nur einmal.
+ * Mit anlass: Einkauf eines Kleinanlasses (Migration kleinanlass_einkauf), Bedarf am Produktionstag des Anlasses.
+ */
+async function laden(anlass: string): Promise<Daten | null> {
+  // Ohne Saison nimmt die Funktion die aktuelle (saison_aktuell: die des nächsten Anlasses); ohne Saison ist die Antwort null.
+  const r = anlass ? await supabase.rpc("einkauf_liste_anlass", { p_anlass: anlass }) : await supabase.rpc("einkauf_liste");
   if (r.error) throw r.error;
   const d = r.data as unknown as { summe: Summe | null; artikel: ArtikelZeile[]; positionen: Position[]; zutaten: Daten["zutaten"] } | null;
   if (!d?.summe) return null;
@@ -29,6 +40,8 @@ export default function Einkauf() {
   const planen = darf(stufe, "planen");
   const preise = darf(stufe, "preise");
   const zutatenLink = sichtbar(stufe, "/einkauf/zutaten");
+  const [anlass, setAnlass] = useState<string>(anlassStart);
+  const [kleinanlaesse, setKleinanlaesse] = useState<Kleinanlass[]>([]);
   const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
@@ -41,7 +54,7 @@ export default function Einkauf() {
 
   const neuLaden = useCallback(() => {
     const nr = ++anfrage.current;
-    return laden().then(
+    return laden(anlass).then(
       (d) => {
         if (nr === anfrage.current) setDaten(d);
         return true;
@@ -51,11 +64,30 @@ export default function Einkauf() {
         return false;
       },
     );
-  }, []);
+  }, [anlass]);
 
   useEffect(() => {
     neuLaden();
   }, [neuLaden]);
+
+  // Kleinanlässe (Produktion pro Anlass, ohne Saison): eigener Einkauf am Produktionstag.
+  useEffect(() => {
+    supabase
+      .from("anlass")
+      .select("id, name, datum")
+      .eq("produktion", "anlass")
+      .in("status", ["bestaetigt", "durchgefuehrt"])
+      .order("datum")
+      .then(({ data }) => setKleinanlaesse((data ?? []) as Kleinanlass[]), () => {});
+  }, []);
+
+  const anlassWaehlen = (id: string) => {
+    setAnlass(id);
+    setBezug("");
+    setDaten(undefined);
+    setFehler(null);
+    window.history.replaceState(null, "", id ? `/einkauf/?anlass=${encodeURIComponent(id)}` : "/einkauf/");
+  };
 
   const s = daten?.summe ?? null;
   const bezuege = useMemo(() => {
@@ -112,7 +144,7 @@ export default function Einkauf() {
     <>
       <header className="pl-head">
         <div>
-          <div className="pl-crumb">Einkauf · {s?.saison ?? <Skeleton variant="zahl" />}{bezug ? ` · nur ${bezug}` : ""}</div>
+          <div className="pl-crumb">Einkauf · {anlass ? "Kleinanlass " : ""}{s?.saison ?? <Skeleton variant="zahl" />}{bezug ? ` · nur ${bezug}` : ""}</div>
           <h1 className="pl-h1">Einkaufsliste</h1>
         </div>
         <div className="pl-actions pl-print-hide">
@@ -122,7 +154,24 @@ export default function Einkauf() {
 
       {fehler ? <Notice role="alert" title="Fehler">{fehler}</Notice> : null}
       <p className="pl-small pl-print-hide" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
-      {daten === null ? <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice> : null}
+      {kleinanlaesse.length > 0 ? (
+        <div className="pl-grid-3 pl-print-hide">
+          <Select
+            id="einkauf-fuer"
+            label="Einkauf für"
+            value={anlass}
+            onChange={anlassWaehlen}
+            options={[
+              { value: "", label: "Saison (Wellen)" },
+              ...kleinanlaesse.map((a) => ({ value: a.id, label: `Kleinanlass ${a.name}${a.datum ? ` · ${formatDatum(a.datum)}` : ""}` })),
+            ]}
+          />
+        </div>
+      ) : null}
+      {daten === null ? (
+        anlass ? <Notice title="Kein Kleinanlass">Dieser Anlass ist kein Kleinanlass (Produktion pro Anlass) oder existiert nicht mehr.</Notice>
+               : <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice>
+      ) : null}
 
       {s ? (
         <>
@@ -130,7 +179,7 @@ export default function Einkauf() {
             {preise ? <KpiTile
               label="Warenkosten verknüpfter Artikel"
               value={s.kosten_chf === null ? "[Preis]" : <span className="pl-assumed">{formatChf(s.kosten_chf)}</span>}
-              detail={`ganze Saison: ${s.positionen_artikel} Position(en), davon ${s.positionen_artikel_ohne_kosten} ohne Kosten (nicht in der Summe)${s.positionen_rezept ? `; ${s.positionen_rezept} über das Rezept, ${s.positionen_rezept_nicht_freigegeben ?? 0} davon nicht freigegeben` : ""}`}
+              detail={`${anlass ? "ganzer Anlass" : "ganze Saison"}: ${s.positionen_artikel} Position(en), davon ${s.positionen_artikel_ohne_kosten} ohne Kosten (nicht in der Summe)${s.positionen_rezept ? `; ${s.positionen_rezept} über das Rezept, ${s.positionen_rezept_nicht_freigegeben ?? 0} davon nicht freigegeben` : ""}`}
             /> : null}
             <KpiTile
               label="Nächster Bestellschluss"
@@ -157,9 +206,9 @@ export default function Einkauf() {
             </div>
           ) : null}
 
-          <div className="pl-grid-3 pl-print-hide">
+          {anlass ? null : <div className="pl-grid-3 pl-print-hide">
             <Select id="bezug" label="Welle oder Anlass" value={bezug} onChange={setBezug} options={[{ value: "", label: "Alle" }, ...bezuege.map((b) => ({ value: b, label: b }))]} />
-          </div>
+          </div>}
 
           {nachLieferant(artikel).map((g) => (
             <Card key={g.titel} title={g.titel} meta={`${g.zeilen.length} Artikelzeile(n)`}>
