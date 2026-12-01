@@ -3151,6 +3151,122 @@ export type Database = {
           },
         ]
       }
+      transport_grenze: {
+        Row: {
+          annahme: boolean
+          bemerkung: string | null
+          grenze_max: number
+          grenze_min: number | null
+          transportart: string
+        }
+        Insert: {
+          annahme?: boolean
+          bemerkung?: string | null
+          grenze_max: number
+          grenze_min?: number | null
+          transportart: string
+        }
+        Update: {
+          annahme?: boolean
+          bemerkung?: string | null
+          grenze_max?: number
+          grenze_min?: number | null
+          transportart?: string
+        }
+        Relationships: [
+        ]
+      }
+      transporttemperatur: {
+        Row: {
+          abweichung: boolean
+          bemerkung: string | null
+          erfasst_von: string | null
+          fahrzeug: string | null
+          gemessen_am: string
+          grenze_max: number | null
+          grenze_min: number | null
+          id: string
+          kiste_id: string
+          massnahme: string | null
+          ort: string | null
+          produkt_id: string | null
+          service_id: string
+          storniert_am: string | null
+          storniert_von: string | null
+          storno_grund: string | null
+          stufe: string
+          temperatur: number
+          transportart: string | null
+          visum: string
+        }
+        Insert: {
+          abweichung: boolean
+          bemerkung?: string | null
+          erfasst_von?: string | null
+          fahrzeug?: string | null
+          gemessen_am?: string
+          grenze_max?: number | null
+          grenze_min?: number | null
+          id?: string
+          kiste_id: string
+          massnahme?: string | null
+          ort?: string | null
+          produkt_id?: string | null
+          service_id: string
+          storniert_am?: string | null
+          storniert_von?: string | null
+          storno_grund?: string | null
+          stufe: string
+          temperatur: number
+          transportart?: string | null
+          visum: string
+        }
+        Update: {
+          abweichung?: boolean
+          bemerkung?: string | null
+          erfasst_von?: string | null
+          fahrzeug?: string | null
+          gemessen_am?: string
+          grenze_max?: number | null
+          grenze_min?: number | null
+          id?: string
+          kiste_id?: string
+          massnahme?: string | null
+          ort?: string | null
+          produkt_id?: string | null
+          service_id?: string
+          storniert_am?: string | null
+          storniert_von?: string | null
+          storno_grund?: string | null
+          stufe?: string
+          temperatur?: number
+          transportart?: string | null
+          visum?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transporttemperatur_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "produkt"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       welle_komponente: {
         Row: {
           einheit: string
@@ -6359,6 +6475,82 @@ export type Database = {
           },
         ]
       }
+      transport_kontrolle: {
+        Row: {
+          abfahrt_abweichung: boolean | null
+          abfahrt_am: string | null
+          abfahrt_id: string | null
+          abfahrt_temperatur: number | null
+          ankunft_abweichung: boolean | null
+          ankunft_id: string | null
+          ankunft_am: string | null
+          ankunft_ort: string | null
+          ankunft_temperatur: number | null
+          anlass: string | null
+          anlass_id: string | null
+          bemerkungen: string | null
+          fahrzeug: string | null
+          grenze_max: number | null
+          grenze_min: number | null
+          kiste_code: string | null
+          kiste_id: string | null
+          laufnummer: number | null
+          produkt: string | null
+          produkt_id: string | null
+          service: string | null
+          service_datum: string | null
+          service_id: string | null
+          status: string | null
+          tag: string | null
+          transportart: string | null
+          visum: string | null
+        }
+        Relationships: []
+      }
+      transport_stichprobe: {
+        Row: {
+          kisten_gemessen: number | null
+          kisten_gescannt: number | null
+          service_id: string | null
+          soll_annahme: number | null
+          status: string | null
+          stufe: string | null
+          transportart: string | null
+        }
+        Relationships: []
+      }
+      transporttemperatur_liste: {
+        Row: {
+          abweichung: boolean | null
+          anlass: string | null
+          anlass_id: string | null
+          bemerkung: string | null
+          fahrzeug: string | null
+          gemessen_am: string | null
+          grenze_max: number | null
+          grenze_min: number | null
+          id: string | null
+          kiste_code: string | null
+          kiste_id: string | null
+          laufnummer: number | null
+          massnahme: string | null
+          ort: string | null
+          produkt: string | null
+          produkt_id: string | null
+          service: string | null
+          service_datum: string | null
+          service_id: string | null
+          status: string | null
+          storniert_am: string | null
+          storno_grund: string | null
+          stufe: string | null
+          tag: string | null
+          temperatur: number | null
+          transportart: string | null
+          visum: string | null
+        }
+        Relationships: []
+      }
       wellen_aktuell: {
         Row: {
           bezug: string | null
@@ -6904,9 +7096,27 @@ export type Database = {
         Args: { p_grund: string; p_messung: string }
         Returns: undefined
       }
+      transport_recht: { Args: { p_recht: string }; Returns: boolean }
       transportart: {
         Args: { p_0_2: boolean; p_tk: boolean; p_trocken: boolean }
         Returns: string
+      }
+      transporttemperatur_erfassen: {
+        Args: {
+          p_bemerkung?: string
+          p_fahrzeug?: string
+          p_kiste: string
+          p_massnahme?: string
+          p_ort?: string
+          p_stufe: string
+          p_temperatur: number
+          p_visum: string
+        }
+        Returns: Json
+      }
+      transporttemperatur_stornieren: {
+        Args: { p_grund: string; p_messung: string }
+        Returns: undefined
       }
       wellen_anzahl: {
         Args: { p_haltbarkeit: number; p_saison: string }

@@ -10,12 +10,12 @@ import { formatDatum, formatZahl } from "@/lib/format";
 import { darf } from "@/lib/stufe";
 import { heuteSchweiz } from "@/lib/lager";
 import {
-  ARTEN, artLabel, gradText, grenzeText, heuteKennzahlen, istAbweichung, messungEingabe, monatsGrenzen, standPill, stelleEingabe, stelleFormular, stelleStandard, temperaturAus, zeitSchweiz,
+  ARTEN, VISUM_SPEICHER, artLabel, geraetLesen, geraetMerken, gradText, grenzeText, heuteKennzahlen, istAbweichung, messungEingabe, monatsGrenzen, standPill, stelleEingabe, stelleFormular, stelleStandard, temperaturAus, zeitSchweiz,
   type Art, type Heute, type Kuehlstelle, type Messung, type MessungFormular, type StelleFormular,
 } from "@/lib/temperatur";
+import { grenzeKurz, kontrollePill, transportartLabel, type Kontrolle, type TransportGrenze } from "@/lib/transport";
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
-const VISUM_SPEICHER = "gamma.temperatur.visum";
 
 /** Letzte 12 Monate als «2026-11», neuester zuerst. */
 function monate(heute: string): { value: string; label: string }[] {
@@ -27,20 +27,25 @@ function monate(heute: string): { value: string; label: string }[] {
   });
 }
 
-type Daten = { stand: Heute[]; stellen: Kuehlstelle[]; liste: Messung[] };
+type Daten = { stand: Heute[]; stellen: Kuehlstelle[]; liste: Messung[]; transport: Kontrolle[]; grenzen: TransportGrenze[] };
 
 async function laden(monat: string): Promise<Daten> {
   const g = monatsGrenzen(monat);
-  const [h, s, liste] = await Promise.all([
+  const [h, s, liste, transport, grenzen] = await Promise.all([
     supabase.from("temperatur_heute").select("*").order("reihenfolge").order("name"),
     supabase.from("kuehlstelle").select("*").order("reihenfolge").order("name"),
     g
       ? alleSeiten<Messung>((von, bis) => supabase.from("temperatur_liste").select("*").gte("tag", g.von).lte("tag", g.bis).order("gemessen_am").order("id").range(von, bis))
       : Promise.resolve([] as Messung[]),
+    g
+      ? alleSeiten<Kontrolle>((von, bis) => supabase.from("transport_kontrolle").select("*").gte("tag", g.von).lte("tag", g.bis).order("tag").order("service").order("laufnummer").range(von, bis))
+      : Promise.resolve([] as Kontrolle[]),
+    supabase.from("transport_grenze").select("*").order("grenze_max", { ascending: false }),
   ]);
+  if (grenzen.error) throw grenzen.error;
   if (h.error) throw h.error;
   if (s.error) throw s.error;
-  return { stand: h.data, stellen: s.data, liste };
+  return { stand: h.data, stellen: s.data, liste, transport, grenzen: grenzen.data };
 }
 
 export default function Temperaturkontrolle() {
@@ -51,6 +56,10 @@ export default function Temperaturkontrolle() {
   const [stand, setStand] = useState<Heute[] | null>(null);
   const [stellen, setStellen] = useState<Kuehlstelle[] | null>(null);
   const [liste, setListe] = useState<Messung[] | null>(null);
+  const [transport, setTransport] = useState<Kontrolle[] | null>(null);
+  const [grenzen, setGrenzen] = useState<TransportGrenze[]>([]);
+  const [spielFilter, setSpielFilter] = useState("");
+  const [transportStorno, setTransportStorno] = useState<{ id: string; text: string } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
   const meldungRef = useRef<HTMLParagraphElement>(null);
@@ -67,6 +76,8 @@ export default function Temperaturkontrolle() {
           setStand(d.stand);
           setStellen(d.stellen);
           setListe(d.liste);
+          setTransport(d.transport);
+          setGrenzen(d.grenzen);
           setFehler(null);
         },
         (e: Error) => setFehler(fehlerText(e)),
@@ -148,6 +159,34 @@ export default function Temperaturkontrolle() {
     },
   ];
 
+  const spiele = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const k of transport ?? []) if (k.service_id) m.set(k.service_id, `${k.anlass ?? ""} · ${k.service ?? ""}${k.service_datum ? ` · ${formatDatum(k.service_datum)}` : ""}`);
+    return [...m].map(([value, label]) => ({ value, label }));
+  }, [transport]);
+  const transportZeilen = useMemo(() => (transport ?? []).filter((k) => !spielFilter || k.service_id === spielFilter), [transport, spielFilter]);
+  const zeitMitTemp = (am: string | null, t: number | null, abw: boolean | null, id: string | null, wann: string) =>
+    am ? (
+      <span className="pl-stack">
+        <span>{zeitSchweiz(am)} · {abw ? <strong>{gradText(t)}</strong> : gradText(t)}</span>
+        {admin && id ? (
+          <span className="pl-print-hide"><Button ariaLabel={`Messung ${wann} ${gradText(t)} stornieren`} onClick={() => setTransportStorno({ id, text: `${wann} ${gradText(t)}` })}>Stornieren</Button></span>
+        ) : null}
+      </span>
+    ) : (
+      "–"
+    );
+  const transportSpalten: DataTableColumn[] = [
+    { key: "tag", label: "Datum", numeric: true, render: (r) => formatDatum(r.tag as string) },
+    { key: "produkt", label: "Produkt", subKey: "unterzeile", render: (r) => (r.produkt as string | null) ?? "[Produkt]" },
+    { key: "abfahrt", label: "Abfahrt", numeric: true, render: (r) => zeitMitTemp(r.abfahrt_am as string | null, r.abfahrt_temperatur as number | null, r.abfahrt_abweichung as boolean | null, r.abfahrt_id as string | null, "Abfahrt") },
+    { key: "ankunft", label: "Ankunft", numeric: true, render: (r) => zeitMitTemp(r.ankunft_am as string | null, r.ankunft_temperatur as number | null, r.ankunft_abweichung as boolean | null, r.ankunft_id as string | null, "Ankunft") },
+    { key: "ankunft_ort", label: "Ort der Ankunft", render: (r) => (r.ankunft_ort as string | null) ?? "–" },
+    { key: "status", label: "Stand", render: (r) => { const p = kontrollePill(r as unknown as Kontrolle); return <StatusPill status={p.status}>{p.text}</StatusPill>; } },
+    { key: "visum", label: "Visum", render: (r) => <span className="pl-mono">{(r.visum as string | null) || "–"}</span> },
+    { key: "bemerkungen", label: "Bemerkungen", detail: true, render: (r) => <span className="pl-small">{(r.bemerkungen as string | null) ?? "–"}</span> },
+  ];
+
   const monatLabel = monate(heute).find((m) => m.value === monat)?.label ?? monat;
 
   return (
@@ -156,7 +195,7 @@ export default function Temperaturkontrolle() {
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Hygiene</div>
           <h1 className="pl-h1">Temperaturkontrolle</h1>
-          <div className="pl-sub">Tägliche Messung am Morgen: Kühl- und Tiefkühlräume und Economat. Abweichungen brauchen eine Massnahme.</div>
+          <div className="pl-sub">Tägliche Messung am Morgen: Kühl- und Tiefkühlräume und Economat. Dazu die Transporttemperaturen beim Verladen und bei der Ankunft (F 5.4). Abweichungen brauchen eine Massnahme.</div>
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()}>Liste drucken</Button>
@@ -243,6 +282,42 @@ export default function Temperaturkontrolle() {
         </p>
       </Card>
 
+      <Card
+        title={`Transporttemperaturen ${monatLabel} (F 5.4)`}
+        meta={transport ? `${formatZahl(transportZeilen.length)} Kisten gemessen · ${formatZahl(transportZeilen.filter((k) => k.status === "abweichung").length)} Abweichungen` : undefined}
+      >
+        <p className="pl-small">
+          Gemessen wird beim Verladen und bei der Ankunft auf der Seite «Scannen»: Kiste scannen, dann «Temperatur messen». Stichprobe intern im Produkt,
+          mindestens eine Kiste pro Transportart (Annahme). Grenzen:{" "}
+          {grenzen.map((g, i) => (
+            <span key={g.transportart}>
+              {i ? ", " : ""}
+              {transportartLabel(g.transportart)} <span className={g.annahme ? "pl-assumed" : undefined}>{grenzeKurz(g)}</span>
+            </span>
+          ))}
+          .
+        </p>
+        <div className="pl-grid-2 pl-print-hide">
+          <Select id="transport-spiel" label="Spiel" value={spielFilter} onChange={setSpielFilter} options={[{ value: "", label: "Alle Spiele" }, ...spiele]} />
+        </div>
+        {transport ? (
+          transportZeilen.length ? (
+            <DataTable
+              columns={transportSpalten}
+              rows={transportZeilen.map((k) => ({
+                ...k,
+                id: k.kiste_id,
+                unterzeile: [`${k.anlass ?? ""} · ${k.service ?? ""}`, `Kiste ${k.laufnummer ?? ""}`, transportartLabel(k.transportart), k.fahrzeug].filter(Boolean).join(" · "),
+              }))}
+            />
+          ) : (
+            <EmptyState title="Keine Transporttemperaturen in diesem Monat" text="Messungen erscheinen hier, sobald beim Verladen oder bei der Ankunft gemessen wurde." />
+          )
+        ) : fehler ? null : (
+          <Skeleton variant="zeile" />
+        )}
+      </Card>
+
       {planen ? (
         <Card
           title="Kühlstellen"
@@ -286,6 +361,17 @@ export default function Temperaturkontrolle() {
           }}
         />
       ) : null}
+      {transportStorno ? (
+        <TransportStornoDialog
+          key={transportStorno.id}
+          messung={transportStorno}
+          onClose={() => setTransportStorno(null)}
+          onStorniert={(text) => {
+            melden(text);
+            neuLaden();
+          }}
+        />
+      ) : null}
       {storno ? (
         <StornoDialog
           key={storno.id}
@@ -301,20 +387,8 @@ export default function Temperaturkontrolle() {
   );
 }
 
-function visumLesen(): string {
-  try {
-    return localStorage.getItem(VISUM_SPEICHER) ?? "";
-  } catch {
-    return "";
-  }
-}
-function visumMerken(v: string) {
-  try {
-    localStorage.setItem(VISUM_SPEICHER, v);
-  } catch {
-    /* ohne Speicher: Visum jedes Mal eintippen */
-  }
-}
+const visumLesen = () => geraetLesen(VISUM_SPEICHER);
+const visumMerken = (v: string) => geraetMerken(VISUM_SPEICHER, v);
 
 function MessenDialog({ stelle, onClose, onErfasst }: { stelle: Heute; onClose: () => void; onErfasst: (text: string) => void }) {
   const [offen, setOffen] = useState(true);
@@ -460,6 +534,45 @@ function StornoDialog({ messung, onClose, onStorniert }: { messung: Messung; onC
       {fehler ? <Notice role="alert" title="Nicht storniert">{fehler}</Notice> : null}
       <p className="pl-small">Die Messung bleibt durchgestrichen in der Liste stehen. Den richtigen Wert danach neu erfassen.</p>
       <TextField id="storno-grund" label="Grund" required value={grund} onChange={(e) => setGrund(wert(e))} />
+    </Dialog>
+  );
+}
+
+function TransportStornoDialog({ messung, onClose, onStorniert }: { messung: { id: string; text: string }; onClose: () => void; onStorniert: (text: string) => void }) {
+  const [offen, setOffen] = useState(true);
+  const [grund, setGrund] = useState("");
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [speichert, setSpeichert] = useState(false);
+
+  async function stornieren() {
+    if (!grund.trim()) return setFehler("Bitte einen Grund angeben, z.B. «falsche Kiste gemessen».");
+    setSpeichert(true);
+    setFehler(null);
+    const r = await supabase.rpc("transporttemperatur_stornieren", { p_messung: messung.id, p_grund: grund.trim() });
+    setSpeichert(false);
+    if (r.error) return setFehler(fehlerText(r.error));
+    onStorniert(`Transportmessung ${messung.text} storniert.`);
+    setOffen(false);
+  }
+
+  return (
+    <Dialog
+      open={offen}
+      id="transport-storno"
+      title="Transportmessung stornieren"
+      meta={messung.text}
+      onClose={onClose}
+      onCancel={(e) => speichert && e.preventDefault()}
+      actions={
+        <>
+          <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
+          <Button variant="primary" onClick={stornieren} disabled={speichert}>{speichert ? "Wird storniert …" : "Stornieren"}</Button>
+        </>
+      }
+    >
+      {fehler ? <Notice role="alert" title="Nicht storniert">{fehler}</Notice> : null}
+      <p className="pl-small">Die Messung bleibt als Nachweis gespeichert. Den richtigen Wert danach auf der Seite «Scannen» neu erfassen.</p>
+      <TextField id="transport-storno-grund" label="Grund" required value={grund} onChange={(e) => setGrund(wert(e))} />
     </Dialog>
   );
 }
