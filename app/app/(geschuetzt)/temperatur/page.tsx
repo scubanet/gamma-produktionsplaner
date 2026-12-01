@@ -288,7 +288,7 @@ export default function Temperaturkontrolle() {
       >
         <p className="pl-small">
           Gemessen wird beim Verladen und bei der Ankunft auf der Seite «Scannen»: Kiste scannen, dann «Temperatur messen». Stichprobe intern im Produkt,
-          mindestens eine Kiste pro Transportart (Annahme). Grenzen:{" "}
+          eine Kiste pro Spiel und Transportart. Grenzen:{" "}
           {grenzen.map((g, i) => (
             <span key={g.transportart}>
               {i ? ", " : ""}

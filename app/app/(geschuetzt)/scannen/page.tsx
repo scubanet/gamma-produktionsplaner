@@ -362,7 +362,7 @@ export default function Scannen() {
         ) : null}
         {temperaturOffen ? (
           <Notice role="status" title={temperaturOffen}>
-            Formular F 5.4: pro Transportart mindestens eine Kiste messen (Stichprobe). Kiste scannen, dann «Temperatur messen».
+            Formular F 5.4: pro Transportart eine Kiste messen (Stichprobe). Kiste scannen, dann «Temperatur messen».
           </Notice>
         ) : null}
         <Card title={modus === "packen" ? "Produkte, die noch fehlen" : `Kisten, die noch nicht ${modus === "verladen" ? "verladen" : "angekommen"} sind`} meta={stand ? undefined : "Stand nicht geladen"}>

@@ -33,7 +33,7 @@ describe("Transport: Texte", () => {
     expect([transportartLabel("tiefgekühlt"), transportartLabel(null)]).toEqual(["Tiefgekühlt", "[Transportart]"]);
   });
   it("nennt offene Stichproben der Stufe", () => {
-    const z = (p: Partial<Stichprobe>): Stichprobe => ({ service_id: "s", stufe: "verladen", transportart: "gekühlt", kisten_gescannt: 3, kisten_gemessen: 0, soll_annahme: 1, status: "offen", ...p });
+    const z = (p: Partial<Stichprobe>): Stichprobe => ({ service_id: "s", stufe: "verladen", transportart: "gekühlt", kisten_gescannt: 3, kisten_gemessen: 0, soll: 1, status: "offen", ...p });
     expect(stichprobeOffen([z({}), z({ transportart: "tiefgekühlt" }), z({ stufe: "angekommen" })], "verladen")).toBe("Temperatur gekühlt, tiefgekühlt offen");
     expect(stichprobeOffen([z({ status: "ok", kisten_gemessen: 1 })], "verladen")).toBe("");
   });

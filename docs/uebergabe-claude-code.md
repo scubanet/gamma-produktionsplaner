@@ -439,7 +439,7 @@ Entscheid Dominik (24.11.2026): Die Temperaturkontrollliste deckt vorerst die t�
 - Nächste mögliche Schritte: fehlende Messungen im Leitstand anzeigen; Wareneingang, Kerntemperatur pro Charge, Transport.
 
 
-## Nachtrag 01.12.2026: Transporttemperatur beim Verladen und bei der Ankunft (Migration 52)
+## Nachtrag 01.12.2026: Transporttemperatur beim Verladen und bei der Ankunft (Migration 20261201120000)
 
 Auftrag Dominik (01.12.2026): Die Temperaturkontrolle des GAMMA-Formulars F 5.4 «Dokumentationsformular für Warenannahme und Transporttemperaturen verderblicher Lebensmittel» gehört in die App, beim Verladen und beim Ankommen. Gebaut auf Packen und Scannen (Migration 45) und der Temperaturkontrolle (Migration 50), nichts Paralleles.
 
@@ -447,5 +447,5 @@ Auftrag Dominik (01.12.2026): Die Temperaturkontrolle des GAMMA-Formulars F 5.4 
 - Erfassen: Seite `/scannen/`, Stufe «Verladen» oder «Angekommen»: Kiste scannen, dann «Temperatur messen». Der Kopf der Scan-Fläche und «Fehlt noch» zeigen, für welche Transportart noch keine Stichprobe gemessen ist. Nur mit Netz.
 - Liste: Seite `/temperatur/`, Abschnitt «Transporttemperaturen (F 5.4)», pro Monat und Spiel, druckbar; Storno durch Admin mit Grund.
 - Rechte: erfassen alle, die packen und scannen dürfen (auch «Scannen»); Grenzen ändern Admin und Benutzer; stornieren nur Admin.
-- **Annahmen, von Dominik zu bestätigen:** Grenzen gekühlt höchstens +5 °C, tiefgekühlt höchstens −18 °C, ungekühlt (Economat) höchstens +18 °C; Soll mindestens eine Stichprobe pro Spiel, Stufe und Transportart.
-- **Nicht im Umfang:** Spalte «Betriebsende und Lagertemperatur» (Warmhaltung am Anlass: max. 3 Stunden, mindestens 65 °C oder 55 °C während 1 Stunde), Warenannahme von Lieferanten, Stempelfelder, Scan der Temperatur in der iPhone-App `gamma-scan` (die Web-Seite «Scannen» läuft auch auf dem iPhone).
+- **Entscheid Dominik (01.12.2026):** Grenzen gekühlt höchstens +5 °C, tiefgekühlt höchstens −18 °C, ungekühlt (Economat) höchstens +18 °C; eine Stichprobe pro Spiel, Stufe und Transportart; die Warmhaltung vor Ort muss nicht rein.
+- **Nicht im Umfang:** Spalte «Betriebsende und Lagertemperatur» (Warmhaltung vor Ort, Entscheid Dominik: nicht nötig), Warenannahme von Lieferanten, Stempelfelder, Scan der Temperatur in der iPhone-App `gamma-scan` (die Web-Seite «Scannen» läuft auch auf dem iPhone).

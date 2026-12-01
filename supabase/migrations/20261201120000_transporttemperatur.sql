@@ -8,7 +8,8 @@
 -- der Kiste (kiste_gewicht.transportart, Migration 47). Gleiche Regeln wie die Temperaturkontrolle der Kühlstellen
 -- (Migration 50): Grenze zum Zeitpunkt der Messung festhalten, Massnahme bei Abweichung Pflicht, nie ändern, Storno
 -- nur durch Admin mit Grund.
--- Noch nicht hier: Spalte «Betriebsende und Lagertemperatur» (Warmhaltung am Anlass) und Warenannahme von Lieferanten.
+-- Nicht im Umfang: Spalte «Betriebsende und Lagertemperatur» (Warmhaltung vor Ort, Entscheid Dominik 01.12.2026: muss nicht
+-- rein) und Warenannahme von Lieferanten.
 --
 --  1. transport_grenze: Grenzwert pro Transportart (Annahme, änderbar)
 --  2. transporttemperatur: eine Zeile pro Messung
@@ -27,10 +28,11 @@ create table public.transport_grenze (
 comment on table public.transport_grenze is 'Grenze der Kerntemperatur im Produkt beim Verladen und bei der Ankunft, pro Transportart. Gilt für neue Messungen; jede Messung hält die damalige fest.';
 comment on column public.transport_grenze.annahme is 'true, solange GAMMA den Wert nicht bestätigt hat. Die App zeigt ihn dann gestrichelt.';
 
+-- Entscheid Dominik (01.12.2026): Grenzen bestätigt; eine Stichprobe pro Spiel, Stufe und Transportart; Warmhaltung vor Ort gehört nicht dazu.
 insert into public.transport_grenze (transportart, grenze_min, grenze_max, annahme, bemerkung) values
-  ('gekühlt', null, 5.0, true, 'Annahme: Kerntemperatur gekühlter Speisen beim Transport höchstens +5 °C (gelagert wird bei 0–2 °C).'),
-  ('tiefgekühlt', null, -18.0, true, 'Annahme: höchstens −18 °C, wie die TK-Lagerung.'),
-  ('ungekühlt', null, 18.0, true, 'Annahme: Economat-Ware höchstens +18 °C, wie das Economat.');
+  ('gekühlt', null, 5.0, false, 'Kerntemperatur gekühlter Speisen beim Transport höchstens +5 °C (gelagert wird bei 0–2 °C). Bestätigt Dominik 01.12.2026.'),
+  ('tiefgekühlt', null, -18.0, false, 'Höchstens −18 °C, wie die TK-Lagerung. Bestätigt Dominik 01.12.2026.'),
+  ('ungekühlt', null, 18.0, false, 'Economat-Ware höchstens +18 °C, wie das Economat. Bestätigt Dominik 01.12.2026.');
 
 alter table public.transport_grenze enable row level security;
 create policy lesen on public.transport_grenze for select to authenticated using (true);
@@ -251,8 +253,8 @@ join anlass a on a.id = sv.anlass_id
 left join produkt p on p.id = coalesce((x.ab).produkt_id, (x.an).produkt_id);
 comment on view public.transport_kontrolle is 'Formular F 5.4 pro Kiste: Datum, Produkt, Abfahrtszeit und -temperatur, Fahrzeug, Ort, Zeit und Temperatur der Ankunft, Visum, Bemerkungen. status offen: eine der beiden Messungen fehlt noch.';
 
--- Stand der Stichproben pro Spiel und Transportart. Annahme bis zum Entscheid: mindestens eine Messung pro Transportart
--- und Stufe, sobald in dieser Stufe eine Kiste dieser Transportart gescannt ist.
+-- Stand der Stichproben pro Spiel und Transportart. Entscheid Dominik (01.12.2026): eine Messung pro Spiel, Stufe und
+-- Transportart, sobald in dieser Stufe eine Kiste dieser Transportart gescannt ist.
 create view public.transport_stichprobe with (security_invoker = true) as
 with gescannt as (
   select s.service_id, s.stufe, g.transportart, count(distinct s.kiste_id)::int as kisten
@@ -267,10 +269,10 @@ with gescannt as (
   group by m.service_id, m.stufe, m.transportart
 )
 select coalesce(g.service_id, m.service_id) as service_id, coalesce(g.stufe, m.stufe) as stufe, coalesce(g.transportart, m.transportart) as transportart,
-       coalesce(g.kisten, 0) as kisten_gescannt, coalesce(m.kisten, 0) as kisten_gemessen, 1 as soll_annahme,
+       coalesce(g.kisten, 0) as kisten_gescannt, coalesce(m.kisten, 0) as kisten_gemessen, 1 as soll,
        case when coalesce(m.abweichung, false) then 'abweichung' when coalesce(m.kisten, 0) = 0 then 'offen' else 'ok' end as status
 from gescannt g
 full join gemessen m on m.service_id = g.service_id and m.stufe = g.stufe and m.transportart = g.transportart;
-comment on view public.transport_stichprobe is 'Stichproben pro Spiel, Stufe und Transportart: gescannte und gemessene Kisten. Soll: mindestens 1 (Annahme).';
+comment on view public.transport_stichprobe is 'Stichproben pro Spiel, Stufe und Transportart: gescannte und gemessene Kisten. Soll: 1 (Entscheid Dominik 01.12.2026).';
 
 grant select on public.transporttemperatur_liste, public.transport_kontrolle, public.transport_stichprobe to authenticated;

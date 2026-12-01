@@ -62,7 +62,7 @@ export function grenzeKurz(g: Pick<TransportGrenze, "grenze_min" | "grenze_max">
 
 /**
  * Stand der Stichproben einer Stufe im Spiel für den Kopf der Scan-Fläche: «Temperatur gekühlt offen».
- * Leer, wenn nichts offen ist. Soll ist mindestens eine Messung pro Transportart (Annahme).
+ * Leer, wenn nichts offen ist. Soll: eine Messung pro Spiel, Stufe und Transportart (Entscheid Dominik 01.12.2026).
  */
 export function stichprobeOffen(zeilen: Stichprobe[], stufe: TransportStufe): string {
   const offen = zeilen.filter((z) => z.stufe === stufe && z.status === "offen").map((z) => transportartLabel(z.transportart).replace(" (Economat)", "").toLowerCase());
