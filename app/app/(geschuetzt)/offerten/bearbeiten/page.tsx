@@ -9,6 +9,7 @@ import {
   anteilAus, anteilText, fehlerText, formatChf, kopfAus, kopfUpdate, nachGang,
   type Kopf, type Offerte, type Position, type Summe,
 } from "@/lib/offerte";
+import { PRODUKTION } from "@/lib/anlass";
 
 type Stamm = {
   saisons: { id: string; name: string }[];
@@ -67,7 +68,7 @@ function Bearbeiten() {
   const [suche, setSuche] = useState("");
   const [anteil, setAnteil] = useState<AnteilBearbeitung | null>(null);
   const [anteilOffen, setAnteilOffen] = useState(false);
-  const [bestaetigen, setBestaetigen] = useState<{ saison: string; fehler: string | null; laeuft: boolean }>({ saison: "", fehler: null, laeuft: false });
+  const [bestaetigen, setBestaetigen] = useState<{ produktion: string; saison: string; fehler: string | null; laeuft: boolean }>({ produktion: "", saison: "", fehler: null, laeuft: false });
   const [bestaetigenOffen, setBestaetigenOffen] = useState(false);
   const meldungRef = useRef<HTMLParagraphElement>(null);
   const anfrage = useRef(0);
@@ -167,10 +168,12 @@ function Bearbeiten() {
   }
 
   async function offerteBestaetigen() {
-    const saison = bestaetigen.saison || stamm?.saisons[0]?.id || "";
+    // Kleinanlass: keine Saison (Check anlass_kleinanlass_ohne_saison). In Wellen: Saison wie gewählt, sonst die erste.
+    const wellen = bestaetigen.produktion === "wellen";
+    const saison = wellen ? bestaetigen.saison || stamm?.saisons[0]?.id || "" : "";
     setBestaetigen({ ...bestaetigen, saison, laeuft: true, fehler: null });
-    const r = await supabase.rpc("offerte_bestaetigen", { p_anlass: id, p_saison: saison });
-    if (r.error) return setBestaetigen({ saison, laeuft: false, fehler: fehlerText(r.error) });
+    const r = await supabase.rpc("offerte_bestaetigen", { p_anlass: id, p_produktion: bestaetigen.produktion, ...(wellen ? { p_saison: saison } : {}) });
+    if (r.error) return setBestaetigen({ ...bestaetigen, saison, laeuft: false, fehler: fehlerText(r.error) });
     router.push(`/anlaesse/bearbeiten/?id=${id}`);
   }
 
@@ -402,7 +405,7 @@ function Bearbeiten() {
         actions={
           <>
             <Button onClick={() => setBestaetigenOffen(false)} disabled={bestaetigen.laeuft}>Abbrechen</Button>
-            <Button variant="primary" onClick={offerteBestaetigen} disabled={bestaetigen.laeuft || !stamm?.saisons.length}>
+            <Button variant="primary" onClick={offerteBestaetigen} disabled={bestaetigen.laeuft || !bestaetigen.produktion || (bestaetigen.produktion === "wellen" && !stamm?.saisons.length)}>
               {bestaetigen.laeuft ? "Wird bestätigt …" : "Bestätigen und als Anlass öffnen"}
             </Button>
           </>
@@ -410,15 +413,26 @@ function Bearbeiten() {
       >
         <p>
           Die Offerte wird ein bestätigter Anlass. Ihre Gerichte werden die Menülinie «Menü» mit einem Service für alle Gäste; die Mengen pro Gast kommen aus der Systemzuteilung,
-          fehlende als [Menge]. Ab dann zählt der Anlass für Produktionswellen und Produktionsliste.
+          fehlende als [Menge]. Produziert wird er in den Wellen einer Saison oder als Kleinanlass für sich im Küchenpass «Kleinanlässe».
         </p>
         <Select
-          id="bestaetigen-saison"
-          label="Saison"
-          value={bestaetigen.saison || stamm?.saisons[0]?.id || ""}
-          onChange={(v) => setBestaetigen({ ...bestaetigen, saison: v, fehler: null })}
-          options={(stamm?.saisons ?? []).map((x) => ({ value: x.id, label: x.name }))}
+          id="bestaetigen-produktion"
+          label="Produktion"
+          value={bestaetigen.produktion}
+          onChange={(v) => setBestaetigen({ ...bestaetigen, produktion: v, fehler: null })}
+          options={[{ value: "", label: "[wählen]" }, ...PRODUKTION.map((p) => ({ value: p.wert, label: p.label }))]}
+          hint={bestaetigen.produktion === "anlass" ? "Kleinanlass: keine Saison, zählt nicht für die Wellen" : bestaetigen.produktion === "wellen" ? "zählt für Produktionswellen und Produktionsliste der Saison" : undefined}
         />
+        {bestaetigen.produktion === "wellen" ? (
+          <Select
+            id="bestaetigen-saison"
+            label="Saison"
+            value={bestaetigen.saison || stamm?.saisons[0]?.id || ""}
+            onChange={(v) => setBestaetigen({ ...bestaetigen, saison: v, fehler: null })}
+            options={(stamm?.saisons ?? []).map((x) => ({ value: x.id, label: x.name }))}
+            hint={stamm?.saisons.length ? undefined : "Noch keine Saison: unter Stammdaten anlegen"}
+          />
+        ) : null}
         <p className="pl-small">Voraussetzung: Datum, Gäste und mindestens ein Gericht sind gespeichert.</p>
         {bestaetigen.fehler ? <Notice role="alert" title="Nicht bestätigt">{bestaetigen.fehler}</Notice> : null}
       </Dialog>

@@ -8230,7 +8230,7 @@ export type Database = {
         Returns: string
       }
       offerte_bestaetigen: {
-        Args: { p_anlass: string; p_saison: string }
+        Args: { p_anlass: string; p_produktion?: string; p_saison?: string }
         Returns: string
       }
       produkt_einlagern: {
@@ -8293,6 +8293,7 @@ export type Database = {
           skal_pct: number
         }[]
       }
+      saison_aktuell: { Args: Record<PropertyKey, never>; Returns: string }
       saison_rezepte: { Args: { p_saison: string }; Returns: string[] }
       scan_erfassen: {
         Args: {

@@ -5,6 +5,7 @@ import { Button, Card, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, S
 import { suchen } from "@/lib/suche";
 import { useSchmal } from "@/lib/schmal";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
   filtern, konservierungText, leerwert, mitAufgaben, mitZuteilung, naechsteSortierung, OHNE_ZUSTAENDIG, saisonZeilen, sortieren, SORT_SPALTEN, spiele, spielZeilen,
@@ -36,13 +37,15 @@ const HALTBARKEIT_HINWEIS = "Annahme aus der Excel (rot markiert), noch mit Phil
 
 async function laden(): Promise<Daten> {
   // Anlass mit Menülinien: im Pilot der Spengler Cup.
-  const a = await supabase
-    .from("anlass")
-    .select("id, name, datum, datum_bis, saison_id, saison(name), menuelinie(id, name)")
-    .order("datum");
+  const [a, aktuell] = await Promise.all([
+    supabase.from("anlass").select("id, name, datum, datum_bis, saison_id, saison(name), menuelinie(id, name)").order("datum"),
+    saisonAktuell(),
+  ]);
   if (a.error) throw a.error;
   // Nur Anlässe mit Saison: Kleinanlässe (produktion = 'anlass') haben keine Saison und laufen nicht in den Wellen.
-  const anlass = (a.data as unknown as Anlass[]).find((x) => x.saison_id && x.menuelinie.length > 0);
+  // Zuerst die aktuelle Saison (saison_aktuell, wie Küchenpass und Wellen), sonst der erste Anlass mit Saison.
+  const mitLinien = (a.data as unknown as Anlass[]).filter((x) => x.saison_id && x.menuelinie.length > 0);
+  const anlass = mitLinien.find((x) => x.saison_id === aktuell) ?? mitLinien[0];
   if (!anlass?.saison_id) throw new Error("Kein Anlass mit Saison und Menülinien gefunden.");
 
   const saisonId = anlass.saison_id;

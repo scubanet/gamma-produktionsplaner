@@ -100,7 +100,11 @@ export function standardFelder(artikel: { value: string; label: string }[]): Fel
   ];
 }
 
-export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel", Feld[]> = {
+export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "saison", Feld[]> = {
+  saison: [
+    { key: "name", label: "Saison", art: "text", pflicht: true, hint: "z.B. Winter 2027/28" },
+    { key: "produktion_ab", label: "Produktion ab", art: "datum", hint: "frühester Produktionstag; die erste Welle startet nicht davor" },
+  ],
   service_artikel: [
     { key: "name", label: "Artikel", art: "text", pflicht: true, hint: "z.B. Teller flach 27 cm, Suppentasse, Menügabel" },
     { key: "art", label: "Art", art: "auswahl", pflicht: true, optionen: SERVICE_ARTEN },
@@ -150,7 +154,7 @@ export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet"
 
 export function fehlerText(e: { message: string; code?: string }): string {
   if (e.code === "23505") return "Diesen Eintrag gibt es schon (gleiche Rolle und Datum, gleiches Datum oder gleicher Name).";
-  if (e.code === "23503") return "Der Eintrag wird noch verwendet (z.B. Gerät in einem Rezept oder Anlass) und lässt sich nicht löschen.";
+  if (e.code === "23503") return "Der Eintrag wird noch verwendet (z.B. Gerät in einem Rezept oder Anlass, Saison mit Anlässen) und lässt sich nicht löschen.";
   if (e.code === "23514") return "Wert ausserhalb des erlaubten Bereichs (z.B. Betrag 0 oder «gültig bis» vor «gültig ab»).";
   return allgemeinerText(e);
 }

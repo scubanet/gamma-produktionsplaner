@@ -6,10 +6,10 @@ import { supabase } from "@/lib/supabase";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { fehlerText, formularAus, werteAus, type Feld, type Formular, type Zeile } from "@/lib/stammdaten";
 
-type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "geschirr_standard";
+type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "geschirr_standard" | "saison";
 
 /** Eine Stammdaten-Tabelle mit Erfassen, Ändern und Löschen im Dialog. */
-export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel, zeilen, ladefehler, spalten, anzeige, onGeaendert, onMeldung }: {
+export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel, zeilen, ladefehler, spalten, anzeige, onGeaendert, onMeldung, leerText = "Bis dahin stehen die Kosten als [Preis]." }: {
   tabelle: Tabelle;
   titel: string;
   meta: string;
@@ -23,6 +23,8 @@ export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel
   anzeige: (z: Zeile) => Record<string, unknown>;
   onGeaendert: () => Promise<boolean>;
   onMeldung: (text: string) => void;
+  /** Text, solange die Tabelle leer ist. */
+  leerText?: string;
 }) {
   const [form, setForm] = useState<Formular | null>(null);
   const [original, setOriginal] = useState<Zeile | null>(null);
@@ -85,7 +87,7 @@ export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel
             rows={zeilen.map((z, i) => ({ id: schluessel.map((s) => String(z[s])).join("|") || i, zeile: z, ...anzeige(z) }))}
           />
         ) : (
-          <EmptyState title="Noch nichts erfasst" text="Bis dahin stehen die Kosten als [Preis]." />
+          <EmptyState title="Noch nichts erfasst" text={leerText} />
         )
       ) : (
         (ladefehler ? <p className="pl-muted" role="status">Keine Daten.</p> : <Skeleton variant="zeile" label="Wird geladen" />)

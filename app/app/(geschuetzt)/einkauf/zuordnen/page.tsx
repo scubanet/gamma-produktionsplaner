@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { formatZahl } from "@/lib/format";
 import { filtern, gruppieren, vorschlagDetail, type ArtikelVorschlag, type KomponenteOffen, type VorschlagZeile } from "@/lib/artikel-vorschlag";
 import { ArtikelZuordnen, type Ziel } from "@/components/einkauf/ArtikelZuordnen";
@@ -11,9 +12,11 @@ import { fehlerText } from "@/lib/fehler";
 type Daten = { saison: string; liste: KomponenteOffen[] };
 
 async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, die jüngste (wie in der Einkaufsliste).
+  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell), wie in der Einkaufsliste.
   // Direkt aus der Tabelle: die View einkauf_summe rechnet dafür den ganzen Einkauf.
-  const s = await supabase.from("saison").select("id, name").order("name", { ascending: false }).limit(1).maybeSingle();
+  const aktuell = await saisonAktuell();
+  if (!aktuell) return null;
+  const s = await supabase.from("saison").select("id, name").eq("id", aktuell).maybeSingle();
   if (s.error) throw s.error;
   if (!s.data?.id) return null;
   const v = await supabase.rpc("komponente_artikel_vorschlag", { p_saison: s.data.id });

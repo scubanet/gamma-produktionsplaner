@@ -9,10 +9,10 @@ import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, SERVICE_ARTEN, standardFe
 import { Stammtabelle } from "@/components/stammdaten/Stammtabelle";
 import { fehlerText } from "@/lib/fehler";
 
-type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[] };
+type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[]; saison: Zeile[] };
 
 async function laden(): Promise<Daten> {
-  const [l, e, f, g, gb, sa, gs] = await Promise.all([
+  const [l, e, f, g, gb, sa, gs, sn] = await Promise.all([
     supabase.from("lohnsatz").select("*").order("rolle").order("gueltig_ab", { ascending: false }),
     supabase.from("energiepreis").select("*").order("gueltig_ab", { ascending: false }),
     supabase.from("fixkosten").select("*").order("kategorie").order("bezeichnung"),
@@ -20,9 +20,10 @@ async function laden(): Promise<Daten> {
     supabase.from("gebinde").select("*").order("name"),
     supabase.from("service_artikel").select("*").order("art").order("name"),
     supabase.from("geschirr_standard").select("*").order("angebotsform").order("gang"),
+    supabase.from("saison").select("id, name, produktion_ab, anlass(count)").order("name"),
   ]);
-  for (const x of [l, e, f, g, gb, sa, gs]) if (x.error) throw x.error;
-  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [] };
+  for (const x of [l, e, f, g, gb, sa, gs, sn]) if (x.error) throw x.error;
+  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [], saison: (sn.data ?? []) as Zeile[] };
 }
 
 const datum = (v: unknown) => (v ? formatDatum(v as string) : "–");
@@ -64,7 +65,7 @@ export default function Stammdaten() {
     <>
       <header className="pl-head">
         <div>
-          <div className="pl-crumb">Kostensätze und Geräte</div>
+          <div className="pl-crumb">Saisons, Kostensätze und Geräte</div>
           <h1 className="pl-h1">Stammdaten</h1>
         </div>
       </header>
@@ -74,6 +75,28 @@ export default function Stammdaten() {
       <Notice title="Echte Werte eintragen">
         Lohnsätze kommen aus der Lohnbuchhaltung, Fixkosten aus Mietvertrag und Buchhaltung, der Strompreis aus der Stromrechnung. Die App schätzt nichts: Fehlt ein Satz, steht bei den Kosten [Preis].
       </Notice>
+
+      <Stammtabelle
+        tabelle="saison"
+        titel="Saisons"
+        meta="fasst die Anlässe zusammen, die gemeinsam in Wellen produziert werden; Kleinanlässe haben keine Saison"
+        einzahl="Saison"
+        felder={FELDER.saison}
+        schluessel={["id"]}
+        zeilen={daten?.saison ?? null}
+        spalten={[
+          { key: "name", label: "Saison" },
+          { key: "ab", label: "Produktion ab", numeric: true },
+          { key: "anlaesse", label: "Anlässe", numeric: true },
+        ]}
+        anzeige={(z) => ({
+          name: z.name,
+          ab: z.produktion_ab ? datum(z.produktion_ab) : "[Datum]",
+          anlaesse: formatZahl(((z.anlass as { count: number }[] | null)?.[0]?.count ?? 0)),
+        })}
+        leerText="Ohne Saison gibt es keine Produktionswellen."
+        {...gemeinsam}
+      />
 
       <Stammtabelle
         tabelle="lohnsatz"
