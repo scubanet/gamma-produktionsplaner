@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { suchen } from "@/lib/suche";
 import { useSchmal } from "@/lib/schmal";
@@ -14,6 +14,8 @@ import { aufgabenAus, fortschritt, fortschrittText, personen as personenAus, sch
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { alleSeiten } from "@/lib/seiten";
 import { RezeptLink } from "@/components/RezeptLink";
+import { KleinanlassProduktion } from "@/components/produktion/KleinanlassProduktion";
+import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
 import { ZustaendigDialog } from "@/components/produktion/ZustaendigDialog";
 import { KomponenteBearbeiten } from "@/components/KomponenteBearbeiten";
 import { useEingabenSchutz } from "@/components/EingabenSchutz";
@@ -84,7 +86,44 @@ async function laden(): Promise<Daten> {
   };
 }
 
+const ANSICHT_SPEICHER = "gamma.produktionsliste.ansicht";
+
+/** Ansicht beim Öffnen: aus der Adresse, sonst wie zuletzt auf diesem Gerät, sonst die Saison (wie im Küchenpass). */
+function ansichtStart(): PassAnsicht {
+  if (typeof window === "undefined") return "saison";
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("ansicht")) return ansichtLesen(p.get("ansicht"));
+  try {
+    return ansichtLesen(window.localStorage.getItem(ANSICHT_SPEICHER));
+  } catch {
+    return "saison";
+  }
+}
+
+/** Produktionsliste: oben die Wahl «Saison» (Wellen) oder «Kleinanlässe» (Produktion pro Anlass). Die Wahl bleibt pro Gerät. */
 export default function Produktionsliste() {
+  const [ansicht, setAnsicht] = useState<PassAnsicht>(ansichtStart);
+  const umschalter = (
+    <SegmentedControl
+      label="Produktion"
+      value={ansicht}
+      onChange={(v) => {
+        const a = ansichtLesen(v);
+        setAnsicht(a);
+        try {
+          window.localStorage.setItem(ANSICHT_SPEICHER, a);
+        } catch {
+          // Ohne Speicher (privates Fenster) gilt die Wahl bis zum Neuladen.
+        }
+        window.history.replaceState(null, "", a === "anlaesse" ? "/produktion/?ansicht=anlaesse" : "/produktion/");
+      }}
+      options={[{ value: "saison", label: "Saison" }, { value: "anlaesse", label: "Kleinanlässe" }]}
+    />
+  );
+  return ansicht === "anlaesse" ? <KleinanlassProduktion umschalter={umschalter} /> : <ProduktionslisteSaison umschalter={umschalter} />;
+}
+
+function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
   const stufe = useStufe();
   const planen = darf(stufe, "planen");
   const [daten, setDaten] = useState<Daten | null>(null);
@@ -357,6 +396,7 @@ export default function Produktionsliste() {
         </div>
       </header>
 
+      <div className="pl-print-hide">{umschalter}</div>
       {fehler ? <Notice role="alert" title="Produktionsliste nicht geladen">{fehler}</Notice> : null}
       {exportFehler ? <Notice role="alert" title="Excel-Export fehlgeschlagen">{exportFehler}</Notice> : null}
       {aktionsFehler ? <Notice role="alert" title="Nicht gespeichert">{aktionsFehler}</Notice> : null}

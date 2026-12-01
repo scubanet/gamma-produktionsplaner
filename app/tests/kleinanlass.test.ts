@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassSchluessel, anlassStand, ansichtLesen, artText, heuteZuerich,
-  passAnlaesse, plusTage, type AnlassZeile,
+  passAnlaesse, plusTage, zuteilungFehlt, zuteilungHref, zuteilungZurueck, type AnlassZeile,
 } from "../lib/kleinanlass";
 
 const z = (p: Partial<AnlassZeile>): AnlassZeile =>
@@ -62,5 +62,26 @@ describe("Küchenpass Kleinanlässe", () => {
     expect(plusTage("2026-12-31", 1)).toBe("2027-01-01");
     expect(heuteZuerich(new Date("2026-12-03T23:30:00Z"))).toBe("2026-12-04");
     expect([ansichtLesen("anlaesse"), ansichtLesen("x"), ansichtLesen(null)]).toEqual(["anlaesse", "saison", "saison"]);
+  });
+});
+
+describe("Sprung in die Systemzuteilung", () => {
+  it("braucht die Zuteilung bei Status offen oder ok ohne Haltbarkeit", () => {
+    expect(zuteilungFehlt({ art: "offen", haltbarkeit_tage: null })).toBe(true);
+    expect(zuteilungFehlt({ art: "ok", haltbarkeit_tage: null })).toBe(true);
+    expect(zuteilungFehlt({ art: "ok", haltbarkeit_tage: 3 })).toBe(false);
+    expect(zuteilungFehlt({ art: "zukauf", haltbarkeit_tage: null })).toBe(false);
+    expect(zuteilungFehlt({ art: "vor_ort", haltbarkeit_tage: null })).toBe(false);
+  });
+
+  it("öffnet die Komponente mit Anlass und Rückweg", () => {
+    expect(zuteilungHref("k 1", "a1", "kueche")).toBe("/systemzuteilung/?k=k%201&anlass=a1&von=kueche");
+  });
+
+  it("führt nur zu bekannten Seiten zurück", () => {
+    expect(zuteilungZurueck("?k=x&anlass=a1&von=kueche")).toEqual({ href: "/kueche/?ansicht=anlaesse&anlass=a1", label: "Zurück zum Küchenpass" });
+    expect(zuteilungZurueck("?anlass=a1&von=produktion")).toEqual({ href: "/produktion/?ansicht=anlaesse&anlass=a1", label: "Zurück zur Produktionsliste" });
+    expect(zuteilungZurueck("?von=https://boese.example")).toBeNull();
+    expect(zuteilungZurueck("")).toBeNull();
   });
 });
