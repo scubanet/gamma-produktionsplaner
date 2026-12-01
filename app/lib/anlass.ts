@@ -123,6 +123,20 @@ export function geaenderteDaten(services: Pick<Service, "id" | "name" | "datum">
     .map((s) => ({ id: s.id, name: s.name, datum: werte[s.id] || null }));
 }
 
+/**
+ * Vorschlag für einen neuen Service. Ein Service ist ein Termin mit Gästen und Menülinie, kein Spiel:
+ * Beim ersten übernimmt er Datum und Gäste des Anlasses (ein eintägiger Anlass braucht nur diesen einen),
+ * danach die Gäste des letzten Services und kein Datum.
+ */
+export function serviceVorschlag(
+  anlass: Pick<Anlass, "datum" | "gaeste">,
+  services: Pick<Service, "gaeste" | "reihenfolge">[],
+): { datum: string; gaeste: string } {
+  const letzter = [...services].sort((a, b) => b.reihenfolge - a.reihenfolge)[0];
+  if (!letzter) return { datum: anlass.datum ?? "", gaeste: anlass.gaeste == null ? "" : String(anlass.gaeste) };
+  return { datum: "", gaeste: String(letzter.gaeste) };
+}
+
 /** Erstes ungültiges Datum (nicht JJJJ-MM-TT oder kein Kalendertag) oder null. */
 export function ungueltigesDatum(werte: Record<string, string>): string | null {
   return Object.values(werte).find((w) => w !== "" && !(/^\d{4}-\d{2}-\d{2}$/.test(w) && !Number.isNaN(Date.parse(w)))) ?? null;

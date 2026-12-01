@@ -62,7 +62,7 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
     if (!b) return;
     let r: { error: { message: string; code?: string } | null };
     if (b.art === "linie") {
-      if (b.text.trim() === "") return setB({ ...b, fehler: "Bezeichnung eingeben, z.B. «Spiel 1 und 6»." });
+      if (b.text.trim() === "") return setB({ ...b, fehler: "Bezeichnung eingeben, z.B. «Hauptmenü» oder «Spiel 1 und 6»." });
       r = b.id
         ? await supabase.from("menuelinie").update({ name: b.text.trim() }).eq("id", b.id)
         : await supabase.from("menuelinie").insert({ anlass_id: anlassId, name: b.text.trim(), reihenfolge: Math.max(0, ...linien.map((l) => l.reihenfolge)) + 1 });
@@ -222,7 +222,7 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
           ) : null}
         </>
       ) : (
-        <EmptyState title="Noch keine Menülinie" text={planen ? "«Menülinie» legt eine an, z.B. «Spiel 1 und 6»." : undefined} />
+        <EmptyState title="Noch keine Menülinie" text={planen ? "«Menülinie» legt eine an, z.B. «Hauptmenü» oder, wenn ein Menü für mehrere Services gilt, «Spiel 1 und 6»." : undefined} />
       )}
 
       <Dialog
