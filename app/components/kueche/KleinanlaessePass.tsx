@@ -13,10 +13,13 @@ import {
   artText, heuteZuerich, passAnlaesse, zuteilungFehlt, zuteilungHref, type AnlassKopf, type AnlassZeile,
 } from "@/lib/kleinanlass";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
+import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
+import type { EtikettGrundlage } from "@/lib/etikett";
+import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
 import { useStufe } from "@/components/Anmeldung";
 import { sichtbar } from "@/lib/stufe";
 
-type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
+type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string>; teile: Map<string, TeilStand> };
 
 async function laden(): Promise<Daten> {
   const zeilen = await alleSeiten<AnlassZeile>((von, bis) =>
@@ -25,12 +28,14 @@ async function laden(): Promise<Daten> {
   const ids = [...new Set(zeilen.flatMap((z) => (z.anlass_id ? [z.anlass_id] : [])))];
   const kompIds = [...new Set(zeilen.flatMap((z) => (z.komponente_id ? [z.komponente_id] : [])))];
   const rezeptIds = [...new Set(zeilen.flatMap((z) => (z.rezept_id ? [z.rezept_id] : [])))];
-  const [k, zu, r] = await Promise.all([
+  const [k, zu, r, t] = await Promise.all([
     ids.length ? supabase.from("anlass").select("id, ort, gaeste, bemerkung").in("id", ids) : Promise.resolve({ data: [], error: null }),
     kompIds.length
       ? supabase.from("komponente_zuteilung").select("id, produktion, lager_0_2, lager_tk, lager_trocken, rezept_id").in("id", kompIds)
       : Promise.resolve({ data: [], error: null }),
     rezeptIds.length ? supabase.from("rezept").select("id, slug").in("id", rezeptIds) : Promise.resolve({ data: [], error: null }),
+    // Teilmengen (Migration 20261201170000). Fehlt die View noch, läuft der Pass ohne Teilmengen.
+    ids.length ? supabase.from("teilproduktion_stand").select("*").in("anlass_id", ids) : Promise.resolve({ data: [], error: null }),
   ]);
   if (k.error) throw k.error;
   return {
@@ -39,6 +44,7 @@ async function laden(): Promise<Daten> {
     // Lagerung und Rezept sind Zusatz: fehlen sie, läuft der Pass trotzdem.
     zuteilung: new Map(((zu.data ?? []) as ZuteilungKurz[]).flatMap((z) => (z.id ? [[z.id, z] as const] : []))),
     slug: new Map(((r.data ?? []) as { id: string; slug: string }[]).map((x) => [x.id, x.slug])),
+    teile: standNach(t.error ? [] : ((t.data ?? []) as TeilStand[])),
   };
 }
 
@@ -60,6 +66,8 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const [wahl, setWahl] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass")));
   const [melde, setMelde] = useState<Melde | null>(null);
   const [etiketten, setEtiketten] = useState<AnlassZeile | null>(null);
+  const [teilZeile, setTeilZeile] = useState<AnlassZeile | null>(null);
+  const [teilEtiketten, setTeilEtiketten] = useState<{ z: AnlassZeile; teil: Teil; grundlage: EtikettGrundlage } | null>(null);
   const [stand0, setStand0] = useState<Date | null>(null);
   const [laedtNach, setLaedtNach] = useState(false);
   const laeuft = useRef(new Set<string>());
@@ -200,6 +208,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                   const art = artText(z.art);
                   // Haltbarkeit nur, wenn der geladene Stand zum Häkchen passt (sonst wäre die Grundlage falsch).
                   const passt = (z.haltbar_grundlage === "produziert") === fertig;
+                  const teil = z.anlass_id && z.komponente_id ? daten?.teile.get(teilSchluessel({ art: "anlass", anlassId: z.anlass_id, anlass: "" }, z.komponente_id)) : undefined;
                   return (
                     <div key={`${z.komponente_id}|${z.einheit_total}`} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <label className="pl-pass__haken">
@@ -216,11 +225,24 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                             </span>
                           ) : null}
                           {z.zustaendig ? <span className="pl-small">{z.zustaendig}</span> : null}
+                          {teil ? (
+                            <span className="pl-small" title={teil.herleitung ?? undefined}>
+                              {teil.stand_text}
+                              <span className="pl-progress" role="progressbar" aria-label={`${z.komponente} produziert`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={balkenBreite(teil)}>
+                                <span className="pl-progress__bar" style={{ width: `${balkenBreite(teil)}%` }} />
+                              </span>
+                            </span>
+                          ) : null}
                         </span>
                         <span className="pl-pass__menge">
                           {z.menge === null ? `[Menge]${z.zeilen_ohne_menge ? ` (${z.zeilen_ohne_menge} ohne Menge)` : ""}` : formatMenge(z.menge, z.einheit_total)}
                         </span>
                       </label>
+                      {(!fertig || teil) && z.einheit_total && (z.art === "ok" || z.art === "offen") ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setTeilZeile(z)} aria-label={`Teilmenge für ${z.komponente} erfassen`}>
+                          {teil ? "Teilmengen" : "Teilmenge"}
+                        </button>
+                      ) : null}
                       {fertig && z.erledigt_am ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
                       ) : null}
@@ -256,6 +278,40 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
           einheit={etiketten.einheit_total}
           grundlage={{ produziert_am: etiketten.produziert_am, haltbar_bis: etiketten.haltbar_bis, haltbarkeit_tage: etiketten.haltbarkeit_tage }}
           onClose={() => setEtiketten(null)}
+          onErstellt={() => nachladen(false)}
+        />
+      ) : null}
+
+      {teilZeile && teilZeile.anlass_id && teilZeile.komponente_id && teilZeile.einheit_total ? (
+        <TeilproduktionDialog
+          key={`teil|${anlassSchluessel(teilZeile.anlass_id, teilZeile.komponente_id)}`}
+          herkunft={{ art: "anlass", anlassId: teilZeile.anlass_id, anlass: teilZeile.anlass ?? "[Anlass]" }}
+          komponenteId={teilZeile.komponente_id}
+          komponente={teilZeile.komponente ?? "[Komponente]"}
+          einheit={teilZeile.einheit_total}
+          bedarf={teilZeile.menge}
+          onClose={() => setTeilZeile(null)}
+          onGeaendert={() => nachladen(false)}
+          onEtiketten={(teil, grundlage) => {
+            setTeilEtiketten({ z: teilZeile, teil, grundlage });
+            setTeilZeile(null);
+          }}
+        />
+      ) : null}
+
+      {teilEtiketten && teilEtiketten.z.anlass_id && teilEtiketten.z.komponente_id ? (
+        <EtikettenDialog
+          key={`teil|${teilEtiketten.teil.id}`}
+          herkunft={{
+            art: "teil",
+            teilId: teilEtiketten.teil.id,
+            label: teilLabel({ art: "anlass", anlassId: teilEtiketten.z.anlass_id, anlass: teilEtiketten.z.anlass ?? "[Anlass]" }, teilEtiketten.teil.produziert_am),
+          }}
+          komponenteId={teilEtiketten.z.komponente_id}
+          komponente={teilEtiketten.z.komponente ?? "[Komponente]"}
+          einheit={teilEtiketten.teil.einheit}
+          grundlage={teilEtiketten.grundlage}
+          onClose={() => setTeilEtiketten(null)}
           onErstellt={() => nachladen(false)}
         />
       ) : null}

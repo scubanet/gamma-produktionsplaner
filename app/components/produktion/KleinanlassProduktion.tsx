@@ -10,8 +10,16 @@ import { passKonservierung } from "@/lib/kueche";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { anlassHaltbar, anlassNachKategorie, anlassUnterzeile, artText, heuteZuerich, passAnlaesse, zuteilungFehlt, zuteilungHref, type AnlassKopf, type AnlassZeile } from "@/lib/kleinanlass";
 import { RezeptLink } from "@/components/RezeptLink";
+import { standNach, teilSchluessel, type TeilStand } from "@/lib/teilproduktion";
 
-type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; rezepte: Map<string, { slug: string; status: string }> };
+type Daten = {
+  zeilen: AnlassZeile[];
+  koepfe: Map<string, AnlassKopf>;
+  zuteilung: Map<string, ZuteilungKurz>;
+  rezepte: Map<string, { slug: string; status: string }>;
+  /** Teilmengen pro Anlass und Komponente (teilSchluessel), Stand aus der Datenbank. */
+  teile: Map<string, TeilStand>;
+};
 
 async function laden(): Promise<Daten> {
   const zeilen = await alleSeiten<AnlassZeile>((von, bis) =>
@@ -20,12 +28,13 @@ async function laden(): Promise<Daten> {
   const ids = [...new Set(zeilen.flatMap((z) => (z.anlass_id ? [z.anlass_id] : [])))];
   const kompIds = [...new Set(zeilen.flatMap((z) => (z.komponente_id ? [z.komponente_id] : [])))];
   const rezeptIds = [...new Set(zeilen.flatMap((z) => (z.rezept_id ? [z.rezept_id] : [])))];
-  const [k, zu, r] = await Promise.all([
+  const [k, zu, r, t] = await Promise.all([
     ids.length ? supabase.from("anlass").select("id, ort, gaeste, bemerkung").in("id", ids) : Promise.resolve({ data: [], error: null }),
     kompIds.length
       ? supabase.from("komponente_zuteilung").select("id, produktion, lager_0_2, lager_tk, lager_trocken, rezept_id").in("id", kompIds)
       : Promise.resolve({ data: [], error: null }),
     rezeptIds.length ? supabase.from("rezept").select("id, slug, status").in("id", rezeptIds) : Promise.resolve({ data: [], error: null }),
+    ids.length ? supabase.from("teilproduktion_stand").select("*").in("anlass_id", ids) : Promise.resolve({ data: [], error: null }),
   ]);
   if (k.error) throw k.error;
   return {
@@ -33,6 +42,8 @@ async function laden(): Promise<Daten> {
     koepfe: new Map(((k.data ?? []) as AnlassKopf[]).map((a) => [a.id, a])),
     zuteilung: new Map(((zu.data ?? []) as ZuteilungKurz[]).flatMap((z) => (z.id ? [[z.id, z] as const] : []))),
     rezepte: new Map(((r.data ?? []) as { id: string; slug: string; status: string }[]).map((x) => [x.id, { slug: x.slug, status: x.status }])),
+    // Fehlt die View (Migration noch nicht eingespielt), ohne Teilmengen.
+    teile: standNach(t.error ? [] : ((t.data ?? []) as TeilStand[])),
   };
 }
 
@@ -149,6 +160,7 @@ export function KleinanlassProduktion({ umschalter }: { umschalter: ReactNode })
                 ]}
                 rows={g.zeilen.map((z) => {
                   const rezept = z.rezept_id ? daten?.rezepte.get(z.rezept_id) : undefined;
+                  const teil = z.anlass_id && z.komponente_id ? daten?.teile.get(teilSchluessel({ art: "anlass", anlassId: z.anlass_id, anlass: "" }, z.komponente_id)) : undefined;
                   return {
                     id: `${z.komponente_id}-${z.einheit_total}`,
                     komponente: <RezeptLink name={z.komponente ?? "[Komponente]"} slug={rezept?.slug} status={rezept?.status} />,
@@ -159,12 +171,13 @@ export function KleinanlassProduktion({ umschalter }: { umschalter: ReactNode })
                     zuteilenHref: z.komponente_id && z.anlass_id && zuteilungFehlt(z) ? zuteilungHref(z.komponente_id, z.anlass_id, "produktion") : null,
                     haltbar: anlassHaltbar(z),
                     zustaendig: z.zustaendig ?? "–",
-                    stand: z.erledigt_am ? `erledigt ${formatDatum(z.produziert_am ?? null)}` : "offen",
+                    stand: z.erledigt_am ? `erledigt ${formatDatum(z.produziert_am ?? null)}` : teil ? `teilweise: ${teil.stand_text}` : "offen",
                     herleitung: [
                       `${formatMenge(z.menge, z.einheit_total ?? "")} = Gäste × Anteil × Quantum aus der Menülinie (Produktionsliste pro Anlass)`,
                       z.zeilen_ohne_menge ? `${z.zeilen_ohne_menge} Zeile(n) ohne Quantum` : null,
                       anlass.produktionAm ? `Produktionstag ${formatDatum(anlass.produktionAm)}` : "Service ohne Datum",
                       z.haltbarkeit_tage != null ? `Haltbarkeit ${z.haltbarkeit_tage} Tag(e) aus der Systemzuteilung` : "Haltbarkeit fehlt",
+                      teil?.herleitung ?? null,
                     ]
                       .filter(Boolean)
                       .join("; "),
