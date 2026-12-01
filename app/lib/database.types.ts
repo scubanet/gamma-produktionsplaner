@@ -8315,6 +8315,10 @@ export type Database = {
         Args: { p_anlass: string; p_saison: string }
         Returns: string
       }
+      offerte_bestaetigen_produktion: {
+        Args: { p_anlass: string; p_produktion: string; p_saison?: string }
+        Returns: string
+      }
       produkt_einlagern: {
         Args: {
           p_anzahl: number
@@ -8375,6 +8379,7 @@ export type Database = {
           skal_pct: number
         }[]
       }
+      saison_aktuell: { Args: Record<PropertyKey, never>; Returns: string }
       saison_rezepte: { Args: { p_saison: string }; Returns: string[] }
       scan_erfassen: {
         Args: {

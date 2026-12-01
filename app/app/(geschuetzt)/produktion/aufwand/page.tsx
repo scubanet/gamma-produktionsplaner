@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, DataTable, KpiTile, Notice, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { nichtFreigegeben, statusText } from "@/lib/rezepte";
@@ -15,8 +16,10 @@ import { fehlerText } from "@/lib/fehler";
 type Daten = { saison: string; produktion: ProduktionZeile[]; rollen: RolleZeile[]; geraete: GeraetZeile[]; service: ServiceZeile[] };
 
 async function laden(): Promise<Daten | null> {
-  // Pilot: eine Saison. Gibt es mehrere, die jüngste (wie im Wellenplan).
-  const u = await supabase.from("wellen_uebersicht").select("saison_id, saison").order("saison", { ascending: false }).limit(1).maybeSingle();
+  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell), wie im Wellenplan.
+  const id = await saisonAktuell();
+  if (!id) return null;
+  const u = await supabase.from("wellen_uebersicht").select("saison_id, saison").eq("saison_id", id).maybeSingle();
   if (u.error) throw u.error;
   if (!u.data?.saison_id) return null;
   const s = u.data.saison_id;

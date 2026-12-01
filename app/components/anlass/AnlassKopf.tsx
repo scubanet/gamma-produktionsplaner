@@ -53,7 +53,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
       ["Datum bis", anlass.datum_bis ? formatDatum(anlass.datum_bis) : null],
       ["Ort", anlass.ort],
       ["Produktion", produktionLabel(anlass.produktion)],
-      ["Saison", stamm.saisons.find((s) => s.id === anlass.saison_id)?.name],
+      ["Saison", anlass.produktion === "anlass" ? "keine (Kleinanlass)" : stamm.saisons.find((s) => s.id === anlass.saison_id)?.name],
       ["Vorlauf (Tage)", String(anlass.vorlauf_tage)],
       ["Status", statusLabel(anlass.status)],
       ["Betrieb", stamm.betriebe.find((b) => b.code === anlass.betrieb)?.name],
@@ -62,7 +62,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
       ["Interne Bemerkung", anlass.bemerkung],
     ];
     return (
-      <Card title="Anlass" meta="Saison und Datum bestimmen die Produktionswellen">
+      <Card title="Anlass" meta={anlass.produktion === "anlass" ? "Kleinanlass: produziert für sich im Küchenpass «Kleinanlässe»" : "Saison und Datum bestimmen die Produktionswellen"}>
         <div className="pl-grid-3">
           {felder.map(([label, text]) => (
             <div key={label}>
@@ -76,7 +76,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
   }
 
   return (
-    <Card title="Anlass" meta="Saison und Datum bestimmen die Produktionswellen">
+    <Card title="Anlass" meta={anlass.produktion === "anlass" ? "Kleinanlass: produziert für sich im Küchenpass «Kleinanlässe»" : "Saison und Datum bestimmen die Produktionswellen"}>
       <Ungespeichert geaendert={geaendert && !speichert} />
       <form
         onSubmit={(e) => {
@@ -99,7 +99,13 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
             options={PRODUKTION.map((p) => ({ value: p.wert, label: p.label }))}
             hint={k.produktion === "anlass" ? "Küchenpass «Kleinanlässe»; zählt nicht für die Wellen der Saison" : "in den Wellen der Saison"}
           />
-          {k.produktion === "anlass" ? null : (
+          {k.produktion === "anlass" ? (
+            <div>
+              <div className="pl-label">Saison</div>
+              <div>keine (Kleinanlass)</div>
+              <div className="pl-field__hint">Ein Kleinanlass hat bewusst keine Saison und zählt nicht für die Wellen. Für die Wellen oben «in Wellen (Saison)» wählen.</div>
+            </div>
+          ) : (
             <Select
               id="saison"
               label="Saison"
