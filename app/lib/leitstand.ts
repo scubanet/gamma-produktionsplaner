@@ -20,6 +20,16 @@ export function naechsterAnlass<T extends LeitAnlass>(anlaesse: T[], heute: Date
   );
 }
 
+/** Kleinanlässe (Produktion pro Anlass), die laufen oder kommen, nach Datum; ohne Datum zuletzt. Vorbei = 2 Tage nach dem Anlass. */
+export function kleinanlaesseKommend<T extends LeitAnlass & { produktion: string }>(anlaesse: T[], heute: Date = new Date()): T[] {
+  const grenze = new Date(heute);
+  grenze.setDate(grenze.getDate() - 2);
+  const g = isoHeute(grenze);
+  return anlaesse
+    .filter((a) => a.produktion === "anlass" && (a.datum === null || (a.datum_bis ?? a.datum) >= g))
+    .sort((a, b) => (a.datum ?? "9999").localeCompare(b.datum ?? "9999"));
+}
+
 /** «in 41 Tagen», «morgen», «heute», «läuft». */
 export function wannText(a: LeitAnlass, heute: Date = new Date()): string {
   if (!a.datum) return "[Datum]";

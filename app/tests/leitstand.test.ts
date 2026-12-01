@@ -46,3 +46,12 @@ describe("Leitstand", () => {
     expect(rezepteStand(z, null)).toEqual({ rezepte: 0, freigegeben: 0 });
   });
 });
+
+describe("Kleinanlässe im Leitstand", () => {
+  it("zeigt kommende Kleinanlässe nach Datum, bis 2 Tage danach", async () => {
+    const { kleinanlaesseKommend } = await import("../lib/leitstand");
+    const a = (id: string, datum: string | null, produktion = "anlass") => ({ id, name: id, datum, datum_bis: null, saison_id: null, produktion });
+    const heute = new Date(2026, 11, 6);
+    expect(kleinanlaesseKommend([a("spaeter", "2026-12-20"), a("roffi", "2026-12-05"), a("alt", "2026-12-03"), a("ohne", null), a("cup", "2026-12-26", "wellen")], heute).map((x) => x.id)).toEqual(["roffi", "spaeter", "ohne"]);
+  });
+});

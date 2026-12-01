@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
-import { naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
+import { kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
 import { fehlerText } from "@/lib/fehler";
+import { statusLabel } from "@/lib/anlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 
-type Anlass = LeitAnlass & { status: string; saison: { name: string } | null };
+type Anlass = LeitAnlass & { status: string; produktion: string; saison: { name: string } | null };
 type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null };
 type Rezepte = { saison_id: string | null; rezepte: number | null; freigegeben: number | null };
 type Daten = { ok: number; offen: number; zukauf: number; hinweise: number; anlaesse: Anlass[]; wellen: Welle[]; rezepte: Rezepte[] };
@@ -38,7 +39,7 @@ async function laden(): Promise<Daten> {
     zaehlen("offen"),
     zaehlen("Zukauf"),
     supabase.from("komponente_pruefhinweis").select("komponente_id", { count: "exact", head: true }),
-    supabase.from("anlass").select("id, name, datum, datum_bis, saison_id, status, saison(name)").order("datum"),
+    supabase.from("anlass").select("id, name, datum, datum_bis, saison_id, status, produktion, saison(name)").order("datum"),
     supabase.from("leitstand_wellen").select("*").order("welle_nr"),
     supabase.from("leitstand_rezepte").select("*"),
   ]);
@@ -77,6 +78,7 @@ export default function Leitstand() {
   const stand = summe(wellen);
   const rez = rezepteStand(d?.rezepte ?? [], saisonId);
   const saisonAnlaesse = d ? anlaesse.filter((a) => (saisonId ? a.saison_id === saisonId : true)) : [];
+  const kleinanlaesse = d ? kleinanlaesseKommend(anlaesse) : [];
   const zahl = (n: number | undefined) => (d ? formatZahl(n ?? 0) : fehler ? "–" : <Skeleton variant="zahl" />);
   const zuteilung = d ? d.ok + d.offen + d.zukauf : 0;
   const zutatenStand = zusatz?.zutaten?.find((z) => z.saison_id === saisonId) ?? null;
@@ -182,6 +184,25 @@ export default function Leitstand() {
             ) : (
               (d || fehler ? <p className="pl-muted" role="status">{d ? "Noch keine Anlässe erfasst." : "Keine Daten."}</p> : <Skeleton variant="zeile" rows={4} />)
             )}
+          </section>
+
+          <section>
+            <h2 className="pl-section-title">Kleinanlässe</h2>
+            {kleinanlaesse.length ? (
+              kleinanlaesse.map((a) => (
+                <a key={a.id} className="pl-list-row" href={`/kueche/?ansicht=anlaesse&anlass=${a.id}`} aria-current={a.id === naechster?.id ? "true" : undefined}>
+                  <span className="pl-list-row__titel">
+                    {a.name}
+                    <br />
+                    <span className="pl-small">{a.status === "bestaetigt" || a.status === "durchgefuehrt" ? `Küchenpass · ${wannText(a)}` : `${statusLabel(a.status)} · erscheint im Küchenpass, sobald bestätigt`}</span>
+                  </span>
+                  <span className="pl-mono">{zeitraum(a)}</span>
+                </a>
+              ))
+            ) : (
+              (d || fehler ? <p className="pl-muted" role="status">{d ? "Keine kommenden Kleinanlässe." : "Keine Daten."}</p> : <Skeleton variant="zeile" rows={2} />)
+            )}
+            <p className="pl-small">Produktion pro Anlass, nicht in den Wellen der Saison. Antippen öffnet den Küchenpass dieses Anlasses.</p>
           </section>
 
           <section>

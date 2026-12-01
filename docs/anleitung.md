@@ -138,6 +138,7 @@ Kleine Anlässe (z.B. ein Leidessen) laufen nicht über die Wellen der Saison, s
 - Pro Komponente: Menge aus dem Menü des Anlasses, abhaken, «Rezept», nach dem Abhaken «Etiketten» – wie bei den Wellen. Zukauf, «à la minute vor Ort» und «Systemzuteilung offen» sind gekennzeichnet.
 - Ohne Systemzuteilung fehlt die Haltbarkeit («haltbar bis [Haltbarkeit]»); ohne Füllmenge pro Beutel am Rezept gibt es keinen Vorschlag für die Anzahl Beutel.
 - Nicht dabei: Einkauf, Packliste, Scannen und Aufwand pro Anlass.
+- **Im Leitstand** stehen die kommenden Kleinanlässe in der Seitenspalte unter «Kleinanlässe». Antippen öffnet den Küchenpass direkt bei diesem Anlass.
 
 ## Lager
 
