@@ -7,13 +7,13 @@ import { useBestaetigen } from "@/components/Bestaetigen";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
-import { fehlerText, ganzzahl, geaenderteDaten, ungueltigesDatum, type Menuelinie, type Service } from "@/lib/anlass";
+import { fehlerText, ganzzahl, geaenderteDaten, serviceVorschlag, ungueltigesDatum, type Anlass, type Menuelinie, type Service } from "@/lib/anlass";
 
 type Form = { id: string | null; name: string; datum: string; gaeste: string; menuelinie_id: string; fehler: string | null };
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
-export function Services({ anlassId, services, linien, onGeaendert, onMeldung, onFehler }: {
-  anlassId: string;
+export function Services({ anlass, services, linien, onGeaendert, onMeldung, onFehler }: {
+  anlass: Pick<Anlass, "id" | "datum" | "gaeste">;
   services: Service[];
   linien: Menuelinie[];
   onGeaendert: () => Promise<void>;
@@ -38,20 +38,20 @@ export function Services({ anlassId, services, linien, onGeaendert, onMeldung, o
     setForm(
       s
         ? { id: s.id, name: s.name, datum: s.datum ?? "", gaeste: String(s.gaeste), menuelinie_id: s.menuelinie_id ?? "", fehler: null }
-        : { id: null, name: "", datum: "", gaeste: "", menuelinie_id: linien[0]?.id ?? "", fehler: null },
+        : { id: null, name: "", ...serviceVorschlag(anlass, services), menuelinie_id: linien[0]?.id ?? "", fehler: null },
     );
     setOffen(true);
   }
 
   async function speichern() {
     if (!form) return;
-    if (form.name.trim() === "") return setForm({ ...form, fehler: "Bezeichnung eingeben, z.B. «Spiel 1»." });
+    if (form.name.trim() === "") return setForm({ ...form, fehler: "Bezeichnung eingeben, z.B. «Abendessen», «Tag 1» oder «Spiel 1»." });
     if (gaeste === undefined || gaeste === null) return setForm({ ...form, fehler: "Gäste: ganze Zahl ab 0." });
     const daten = { name: form.name.trim(), datum: form.datum || null, gaeste, menuelinie_id: form.menuelinie_id || null };
     setSpeichert(true);
     const r = form.id
       ? await supabase.from("service").update(daten).eq("id", form.id)
-      : await supabase.from("service").insert({ ...daten, anlass_id: anlassId, reihenfolge: Math.max(0, ...services.map((s) => s.reihenfolge)) + 1 });
+      : await supabase.from("service").insert({ ...daten, anlass_id: anlass.id, reihenfolge: Math.max(0, ...services.map((s) => s.reihenfolge)) + 1 });
     setSpeichert(false);
     if (r.error) return setForm({ ...form, fehler: fehlerText(r.error) });
     setOffen(false);
@@ -91,7 +91,7 @@ export function Services({ anlassId, services, linien, onGeaendert, onMeldung, o
   }
 
   return (
-    <Card title="Services" meta="je Spiel oder Tag mit Gästen und Menülinie" actions={
+    <Card title="Services" meta="Termine mit Datum, Gästen und Menülinie" actions={
         !planen ? undefined :
         <span className="pl-actions">
           {services.length > 1 ? <Button onClick={datenOeffnen}>{ohneDatum ? `Daten erfassen (${ohneDatum} fehlen)` : "Daten ändern"}</Button> : null}
@@ -127,7 +127,10 @@ export function Services({ anlassId, services, linien, onGeaendert, onMeldung, o
           }))}
         />
       ) : (
-        <EmptyState title="Noch keine Services" text="Ohne Service zählt eine Menülinie keine Gäste." />
+        <EmptyState
+          title="Noch keine Services"
+          text="Ein Service ist ein Termin mit Gästen, z.B. ein Abendessen, ein Tag oder ein Spiel. Ein eintägiger Anlass braucht einen, ein mehrtägiger einen pro Termin. Ohne Service zählt eine Menülinie keine Gäste."
+        />
       )}
 
       <Dialog
@@ -146,7 +149,7 @@ export function Services({ anlassId, services, linien, onGeaendert, onMeldung, o
         {form ? (
           <>
             <div className="pl-grid-2">
-              <TextField id="service-name" label="Service" value={form.name} onChange={(e) => setForm({ ...form, name: wert(e), fehler: null })} placeholder="Spiel 1" />
+              <TextField id="service-name" label="Service" value={form.name} onChange={(e) => setForm({ ...form, name: wert(e), fehler: null })} placeholder="Abendessen" />
               <TextField id="service-datum" type="date" label="Datum" value={form.datum} onChange={(e) => setForm({ ...form, datum: wert(e), fehler: null })} />
               <TextField
                 id="service-gaeste"

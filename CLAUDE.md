@@ -25,7 +25,7 @@ Vor jeder Arbeit lesen: `docs/uebergabe-claude-code.md` (Stand, Aufgaben, Reihen
 - **Basiskomponente:** Komponente, die in mehreren Gerichten vorkommt und nur einmal zugeteilt wird. Ein «Verweis» in der Excel ist in der Datenbank eine Verknüpfung Gericht → Komponente.
 - **Quantum:** Gramm oder ml pro Gast und Gangtyp je Angebotsform (3-Gang-Menü, Buffet, Live Station, Flying Dinner).
 - **Faktor:** Verkaufspreis = Warenkosten × Faktor (Catering 3.5, Theater Casino 4).
-- **Menülinie:** Menü, das für mehrere Services gilt (Spengler Cup: «Spiel 1 und 6»). **Service:** ein Spiel oder Tag mit Gästezahl.
+- **Menülinie:** Menü, das für mehrere Services gilt (Spengler Cup: «Spiel 1 und 6»). **Service:** ein Termin mit Datum, Gästezahl und Menülinie (Abendessen, Tag oder Spiel); ein eintägiger Anlass hat einen.
 - **Welle:** Produktionsdurchgang in Hünenberg; Anzahl ergibt sich aus Haltbarkeit und Anlassdaten der Saison.
 - **Prüfhinweis:** Plausibilitätsregel rot oder gelb, wird angezeigt, sperrt aber nichts.
 
