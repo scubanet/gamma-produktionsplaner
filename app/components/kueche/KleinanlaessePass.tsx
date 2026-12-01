@@ -52,7 +52,8 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
   const [filter, setFilter] = useState<PassFilter>("offen");
-  const [wahl, setWahl] = useState<string | null>(null);
+  // Aus dem Leitstand: /kueche/?ansicht=anlaesse&anlass=<id> öffnet diesen Anlass.
+  const [wahl, setWahl] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass")));
   const [melde, setMelde] = useState<Melde | null>(null);
   const [etiketten, setEtiketten] = useState<AnlassZeile | null>(null);
   const [stand0, setStand0] = useState<Date | null>(null);
