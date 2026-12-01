@@ -157,7 +157,7 @@ function Bearbeiten() {
               melden("Anlass gespeichert.");
             }}
           />
-          <Services anlassId={a.id} services={daten.services} linien={daten.linien} onGeaendert={neuLaden} onMeldung={melden} onFehler={fehler} />
+          <Services anlass={a} services={daten.services} linien={daten.linien} onGeaendert={neuLaden} onMeldung={melden} onFehler={fehler} />
           <Menuelinien
             anlassId={a.id}
             linien={daten.linien}

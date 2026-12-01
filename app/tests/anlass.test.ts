@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dezimal, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
+import { dezimal, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
 import { formatDatum } from "../lib/format";
 
 const anlass: Anlass = {
@@ -82,5 +82,18 @@ describe("Rezept-Link", () => {
     expect(rezeptHref("croûtons & co")).toBe("/rezepte/?r=cro%C3%BBtons%20%26%20co");
     expect(rezeptHref(undefined)).toBeNull();
     expect(rezeptHref("")).toBeNull();
+  });
+});
+
+describe("Service-Vorschlag", () => {
+  it("erster Service übernimmt Datum und Gäste des Anlasses (Kleinanlass ohne Spiele)", () => {
+    expect(serviceVorschlag({ datum: "2026-12-05", gaeste: 33 }, [])).toEqual({ datum: "2026-12-05", gaeste: "33" });
+  });
+  it("ohne Angaben im Anlass bleiben die Felder leer", () => {
+    expect(serviceVorschlag({ datum: null as unknown as string, gaeste: null }, [])).toEqual({ datum: "", gaeste: "" });
+  });
+  it("weitere Services übernehmen die Gäste des letzten, aber kein Datum", () => {
+    const s = [{ gaeste: 550, reihenfolge: 1 }, { gaeste: 480, reihenfolge: 2 }];
+    expect(serviceVorschlag({ datum: "2026-12-26", gaeste: 550 }, s)).toEqual({ datum: "", gaeste: "480" });
   });
 });
