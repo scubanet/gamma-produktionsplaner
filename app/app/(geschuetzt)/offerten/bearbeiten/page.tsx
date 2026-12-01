@@ -172,7 +172,7 @@ function Bearbeiten() {
     const wellen = bestaetigen.produktion === "wellen";
     const saison = wellen ? bestaetigen.saison || stamm?.saisons[0]?.id || "" : "";
     setBestaetigen({ ...bestaetigen, saison, laeuft: true, fehler: null });
-    const r = await supabase.rpc("offerte_bestaetigen", { p_anlass: id, p_produktion: bestaetigen.produktion, ...(wellen ? { p_saison: saison } : {}) });
+    const r = await supabase.rpc("offerte_bestaetigen_produktion", { p_anlass: id, p_produktion: bestaetigen.produktion, ...(wellen ? { p_saison: saison } : {}) });
     if (r.error) return setBestaetigen({ ...bestaetigen, saison, laeuft: false, fehler: fehlerText(r.error) });
     router.push(`/anlaesse/bearbeiten/?id=${id}`);
   }

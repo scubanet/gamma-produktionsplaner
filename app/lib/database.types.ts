@@ -8312,7 +8312,11 @@ export type Database = {
         Returns: string
       }
       offerte_bestaetigen: {
-        Args: { p_anlass: string; p_produktion?: string; p_saison?: string }
+        Args: { p_anlass: string; p_saison: string }
+        Returns: string
+      }
+      offerte_bestaetigen_produktion: {
+        Args: { p_anlass: string; p_produktion: string; p_saison?: string }
         Returns: string
       }
       produkt_einlagern: {

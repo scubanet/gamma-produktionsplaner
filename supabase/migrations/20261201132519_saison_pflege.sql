@@ -1,7 +1,7 @@
 -- Saison aufräumen (Entscheid Dominik, 01.12.2026): Die Saison bleibt der Schlüssel, der Anlässe zu Produktionswellen
 -- zusammenfasst. Ein Kleinanlass (anlass.produktion = 'anlass') hat weiterhin keine Saison (Check anlass_kleinanlass_ohne_saison).
 --
---  1. offerte_bestaetigen fragt zuerst die Produktion: «wellen» braucht eine Saison, «anlass» (Kleinanlass) bekommt keine.
+--  1. offerte_bestaetigen_produktion (neu) fragt zuerst die Produktion: «wellen» braucht eine Saison, «anlass» (Kleinanlass) bekommt keine.
 --     Bisher verlangte das Bestätigen immer eine Saison; eine bestätigte Offerte landete so stets in den Wellen.
 --  2. saison_aktuell(): eine Regel für alle Seiten, welche Saison gilt. Bisher nahmen Küchenpass, Wellen, Aufwand, Einkauf,
 --     Zutaten, Zuordnen und Systemzuteilung «die jüngste nach Name», die Produktion den ersten Anlass mit Saison und der
@@ -15,9 +15,8 @@
 --     sich wegen anlass.saison_id nicht löschen).
 
 -- 1. Offerte bestätigen mit Produktion ---------------------------------------------------------------------------------
-drop function public.offerte_bestaetigen(uuid, uuid);
-
-create function public.offerte_bestaetigen(p_anlass uuid, p_saison uuid default null, p_produktion text default 'wellen')
+-- Neue Funktion statt Signaturwechsel: die alte offerte_bestaetigen(uuid, uuid) bleibt und ruft die neue mit «wellen» auf.
+create function public.offerte_bestaetigen_produktion(p_anlass uuid, p_produktion text, p_saison uuid default null)
 returns uuid
 language plpgsql
 set search_path = public
@@ -79,8 +78,17 @@ begin
 end
 $$;
 
-revoke execute on function public.offerte_bestaetigen(uuid, uuid, text) from public, anon;
-grant execute on function public.offerte_bestaetigen(uuid, uuid, text) to authenticated;
+revoke execute on function public.offerte_bestaetigen_produktion(uuid, text, uuid) from public, anon;
+grant execute on function public.offerte_bestaetigen_produktion(uuid, text, uuid) to authenticated;
+
+create or replace function public.offerte_bestaetigen(p_anlass uuid, p_saison uuid)
+returns uuid
+language sql
+set search_path = public
+as $$
+  select offerte_bestaetigen_produktion(p_anlass, 'wellen', p_saison);
+$$;
+comment on function public.offerte_bestaetigen(uuid, uuid) is 'Alte Form: bestätigt in die Wellen der Saison. Neu offerte_bestaetigen_produktion mit Produktion «wellen» oder «anlass».';
 
 -- 2. Aktuelle Saison ---------------------------------------------------------------------------------------------------
 create function public.saison_aktuell()
