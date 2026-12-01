@@ -41,8 +41,9 @@ async function laden(): Promise<Daten> {
     .select("id, name, datum, datum_bis, saison_id, saison(name), menuelinie(id, name)")
     .order("datum");
   if (a.error) throw a.error;
-  const anlass = (a.data as unknown as Anlass[]).find((x) => x.menuelinie.length > 0);
-  if (!anlass?.saison_id) throw new Error("Kein Anlass mit Menülinien gefunden.");
+  // Nur Anlässe mit Saison: Kleinanlässe (produktion = 'anlass') haben keine Saison und laufen nicht in den Wellen.
+  const anlass = (a.data as unknown as Anlass[]).find((x) => x.saison_id && x.menuelinie.length > 0);
+  if (!anlass?.saison_id) throw new Error("Kein Anlass mit Saison und Menülinien gefunden.");
 
   const saisonId = anlass.saison_id;
   // Checkliste: eine Zeile pro Komponente und Welle, kann über 1000 Zeilen haben.
