@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
+import { entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "../lib/scan-code";
 
 describe("Scan-Code lesen", () => {
@@ -52,6 +52,12 @@ describe("Packliste", () => {
     expect(kisteGewichtText({ beutel: 0, brutto_kg: null, netto_kg: 0 })).toBe("–");
     expect(kisteGewichtText(undefined)).toBe("–");
     expect(kisteTitel(k({ laufnummer: 2, kisten_im_spiel: 5 }))).toBe("Kiste 2 von 5");
+    expect(kisteTitel(k({ laufnummer: 3, kisten_im_spiel: 5, gebinde_art: "kuehlbox" }))).toBe("Kühlbox 3 von 5");
+  });
+  it("nennt den Inhalt einer Kiste oder Kühlbox", () => {
+    expect(kisteInhalt(k({ produkt: "Beeren", produkt_code: "P0003", produkte: 1 }))).toBe("Beeren · P0003");
+    expect(kisteInhalt(k({ produkt: "Beeren, Cornichons", produkt_code: null, produkte: 2, gebinde_art: "kuehlbox" }))).toBe("2 Produkte: Beeren, Cornichons");
+    expect(kisteInhalt(k({ produkt: null, produkt_code: null, produkte: 0 }))).toBe("leer");
   });
   it("Abschluss: nur Kisten mit Inhalt ohne Ankunfts-Scan brauchen einen Entscheid; zurück ins Lager nur für offene", () => {
     const kisten = [k({ laufnummer: 1 }), k({ laufnummer: 2, zustand: "verladen" }), k({ laufnummer: 3, zustand: "angekommen" }), k({ laufnummer: 4, beutel: 0 }), k({ laufnummer: 5, zustand: "aufgeloest" })];

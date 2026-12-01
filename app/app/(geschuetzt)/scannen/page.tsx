@@ -10,7 +10,7 @@ import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
-import { kistenZustand, standText, type ScanAntwort, type Zeile } from "@/lib/packliste";
+import { kisteTitel, kistenZustand, standText, type ScanAntwort, type Zeile } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import { kameraFehler, kameraStarten, signal, type Kamera } from "@/lib/scan-kamera";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/lib/scan-offline";
 
 type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string } };
-type Gebinde = { id: string; name: string };
+type Gebinde = { id: string; name: string; art: string };
 type Modus = ScanStufe | "nachschlagen";
 type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
@@ -36,7 +36,7 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 /** Packliste und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
 async function vorratLaden(service: string): Promise<{ vorrat: Vorrat; zeilen: Zeile[] }> {
   const [kisten, zeilen, beutel] = await Promise.all([
-    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel").eq("service_id", service).order("laufnummer"),
+    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art").eq("service_id", service).order("laufnummer"),
     supabase.from("packliste").select("*").eq("service_id", service).order("produkt").order("produkt_id").order("einheit"),
     alleSeiten<{ seriennummer: string; zustand: string; kiste: { code: string } | null; charge: { produkt_id: string; produkt: { name: string } | null } | null }>((von, bis) =>
       supabase.from("lagereinheit").select("seriennummer, zustand, kiste(code), charge(produkt_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
@@ -46,7 +46,7 @@ async function vorratLaden(service: string): Promise<{ vorrat: Vorrat; zeilen: Z
   return {
     zeilen: zeilen.data ?? [],
     vorrat: {
-      kisten: (kisten.data ?? []).map((k) => ({ code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0 })),
+      kisten: (kisten.data ?? []).map((k) => ({ code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0, gebinde_art: k.gebinde_art })),
       soll: (zeilen.data ?? []).filter((z) => z.status !== "zusaetzlich" && z.produkt_id).map((z) => z.produkt_id as string),
       beutel: beutel.map((b) => ({ seriennummer: b.seriennummer, zustand: b.zustand, kiste: b.zustand === "in_kiste" ? b.kiste?.code ?? null : null, produkt_id: b.charge?.produkt_id ?? "", produkt: b.charge?.produkt?.name ?? "[Produkt]" })),
     },
@@ -87,7 +87,7 @@ export default function Scannen() {
   useEffect(() => {
     Promise.all([
       supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status)").order("datum").order("reihenfolge"),
-      supabase.from("gebinde").select("id, name").eq("aktiv", true).order("name"),
+      supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
       offeneLesen(),
     ]).then(
       ([s, g, o]) => {
@@ -197,9 +197,9 @@ export default function Scannen() {
               k = neu?.vorrat.kisten.find((x) => x.code === c.code);
             }
             if (!k) return zeigen({ ergebnis: "anderes_spiel", farbe: "rot", meldung: `Kiste ${c.code} gehört nicht zu diesem Spiel.` });
-            if (k.zustand !== "offen") return zeigen({ ergebnis: "kiste_nicht_offen", farbe: "rot", meldung: `Kiste ${k.laufnummer} ist ${kistenZustand(k.zustand).text}: einpacken geht nur in offene Kisten.` });
+            if (k.zustand !== "offen") return zeigen({ ergebnis: "kiste_nicht_offen", farbe: "rot", meldung: `${kisteTitel(k)} ist ${kistenZustand(k.zustand).text}: einpacken geht nur in offene Kisten.` });
             setAktiv(k.code);
-            return zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `Kiste ${k.laufnummer} gewählt. Jetzt Beutel scannen.` });
+            return zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `${kisteTitel(k)} gewählt. Jetzt Beutel scannen.` });
           }
           if (!aktiv) return zeigen({ ergebnis: "keine_kiste", farbe: "rot", meldung: "Zuerst das Etikett einer Kiste scannen oder eine Kiste anlegen." });
           const r = await supabase.rpc("beutel_einpacken", { p_seriennummer: c.seriennummer, p_kiste: aktiv, p_bestaetigt: bestaetigt });
@@ -283,10 +283,11 @@ export default function Scannen() {
     const r = await supabase.rpc("kiste_erstellen", { p_service: spielId, p_gebinde: wahl });
     if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Kisten lassen sich nur mit Netz anlegen." : fehlerText(r.error) });
     const k = r.data as unknown as { code: string; laufnummer: number };
+    const art = gebinde.find((g) => g.id === wahl)?.art;
     await standLaden(spielId);
     setAktiv(k.code);
     setNeueKiste(false);
-    zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `Kiste ${k.laufnummer} angelegt (${k.code}). Etikett aufkleben, dann Beutel scannen.` });
+    zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}). Etikett aufkleben, dann Beutel scannen.` });
   }
 
   const aktiveKiste = stand?.vorrat.kisten.find((k) => k.code === aktiv) ?? null;
@@ -381,7 +382,7 @@ export default function Scannen() {
           ) : (
             <DataTable
               columns={[
-                { key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => `Kiste ${r.laufnummer as number}` },
+                { key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => kisteTitel(r as { laufnummer: number; gebinde_art?: string | null }) },
                 { key: "produkt", label: "Inhalt", render: (r) => (r.produkt as string | null) ?? "leer" },
                 { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
                 { key: "zustand", label: "Zustand", render: (r) => kistenZustand(r.zustand as string).text },
@@ -403,7 +404,7 @@ export default function Scannen() {
   const zaehler =
     modus === "packen"
       ? aktiveKiste
-        ? `Kiste ${aktiveKiste.laufnummer} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel`
+        ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel`
         : "Keine Kiste"
       : scanModus && stand
         ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
@@ -462,7 +463,7 @@ export default function Scannen() {
         <div className="pl-scan__eingabe">
           {neueKiste ? (
             <div className="pl-stack">
-              <Select id="scannen-gebinde" label="Gebinde der neuen Kiste" value={gebindeWahl || (gebinde.length === 1 ? gebinde[0].id : "")} onChange={setGebindeWahl} options={[{ value: "", label: "Bitte wählen" }, ...gebinde.map((g) => ({ value: g.id, label: g.name }))]} />
+              <Select id="scannen-gebinde" label="Gebinde der neuen Kiste (IFCO oder Kühlbox)" value={gebindeWahl || (gebinde.length === 1 ? gebinde[0].id : "")} onChange={setGebindeWahl} options={[{ value: "", label: "Bitte wählen" }, ...gebinde.map((g) => ({ value: g.id, label: g.name }))]} />
               <div className="pl-actions">
                 <Button variant="primary" onClick={() => void kisteAnlegen()}>Kiste anlegen</Button>
                 <Button onClick={() => setNeueKiste(false)}>Abbrechen</Button>

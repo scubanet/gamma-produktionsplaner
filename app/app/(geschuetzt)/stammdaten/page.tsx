@@ -5,7 +5,7 @@ import { Notice, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { chf } from "@/lib/ressourcen";
-import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, SERVICE_ARTEN, standardFelder, type Zeile } from "@/lib/stammdaten";
+import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, GEBINDE_ARTEN, SERVICE_ARTEN, standardFelder, type Zeile } from "@/lib/stammdaten";
 import { Stammtabelle } from "@/components/stammdaten/Stammtabelle";
 import { fehlerText } from "@/lib/fehler";
 
@@ -169,6 +169,7 @@ export default function Stammdaten() {
         zeilen={daten?.gebinde ?? null}
         spalten={[
           { key: "name", label: "Gebinde", subKey: "bemerkung" },
+          { key: "art", label: "Art" },
           { key: "mass", label: "Mass L × B × H", numeric: true },
           { key: "tara", label: "Tara", numeric: true },
           { key: "volumen", label: "Volumen", numeric: true },
@@ -176,6 +177,7 @@ export default function Stammdaten() {
         anzeige={(z) => ({
           name: z.name,
           bemerkung: z.bemerkung,
+          art: GEBINDE_ARTEN.find((a) => a.value === z.art)?.label ?? z.art,
           mass: z.laenge_mm && z.breite_mm && z.hoehe_mm ? `${z.laenge_mm} × ${z.breite_mm} × ${z.hoehe_mm} mm` : "[Mass]",
           tara: z.tara_g === null ? "[Tara]" : `${formatZahl((z.tara_g as number) / 1000, 2)} kg`,
           volumen: z.volumen_l === null ? "[Volumen]" : `${formatZahl(z.volumen_l as number, 1)} l`,

@@ -79,6 +79,11 @@ export const ANGEBOTSFORMEN = [
 ];
 /** Gänge wie in den Menülinien geschrieben; der Standard greift nur bei gleicher Schreibweise. */
 export const GAENGE = ["Vorspeise", "Suppe", "Spezialität", "Hauptgang", "Dessert", "Brunch"].map((g) => ({ value: g, label: g }));
+export const GEBINDE_ARTEN = [
+  { value: "ifco", label: "IFCO-Kiste" },
+  { value: "kuehlbox", label: "Kühlbox" },
+];
+
 export const SERVICE_ARTEN = [
   { value: "teller", label: "Teller und Schalen" },
   { value: "besteck", label: "Besteck" },
@@ -143,7 +148,8 @@ export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet"
     { key: "mietpreis_chf_tag", label: "Mietpreis CHF pro Tag", art: "betrag" },
   ],
   gebinde: [
-    { key: "name", label: "Gebinde", art: "text", pflicht: true, hint: "z.B. IFCO-Box, mit Typ oder Höhe" },
+    { key: "name", label: "Gebinde", art: "text", pflicht: true, hint: "z.B. IFCO-Box, mit Typ oder Höhe; Kühlbox mit Grösse" },
+    { key: "art", label: "Art", art: "auswahl", pflicht: true, optionen: GEBINDE_ARTEN, hint: "IFCO-Kiste: ein Produkt pro Kiste. Kühlbox: verschiedene Produkte erlaubt." },
     { key: "laenge_mm", label: "Länge mm", art: "ganz" },
     { key: "breite_mm", label: "Breite mm", art: "ganz" },
     { key: "hoehe_mm", label: "Höhe mm", art: "ganz" },

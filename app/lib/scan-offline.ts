@@ -10,7 +10,8 @@ export type ScanStufe = "packen" | "verladen" | "angekommen";
 export type ScanInhalt = { art: "einpacken"; seriennummer: string; kiste: string } | { art: "kiste"; code: string; stufe: "verladen" | "angekommen" };
 export type OffenerScan = { id: string; service: string; zeitpunkt: string; fehler?: string } & ScanInhalt;
 
-export type VorratKiste = { code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number };
+/** gebinde_art «kuehlbox»: nicht sortenrein, die Prüfung «anderes Produkt» entfällt (wie in der Datenbank). */
+export type VorratKiste = { code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number; gebinde_art?: string | null };
 export type VorratBeutel = { seriennummer: string; zustand: string; kiste: string | null; produkt_id: string; produkt: string };
 /** Stand des Spiels beim Öffnen: seine Kisten, die Produkte im Soll und alle Beutel im Lager oder in einer Kiste. */
 export type Vorrat = { kisten: VorratKiste[]; soll: string[]; beutel: VorratBeutel[] };
@@ -33,10 +34,10 @@ export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennum
   if (!beutel) return antwort("gelb", "unbekannt_vorlaeufig", `Beutel wird beim Abgleich geprüft.${WARTET}`, true);
   if (beutel.kiste === kisteCode) return antwort("gelb", "schon_in_kiste", "Beutel ist schon in dieser Kiste, schon gezählt.", false);
   if (beutel.kiste) return antwort("rot", "andere_kiste", `Beutel ist in einer anderen Kiste (${beutel.kiste}).`, false);
-  // Produkt der Kiste: aus dem Vorrat oder aus dem ersten Beutel, der ohne Netz hineingescannt wurde.
+  // Produkt der Kiste: aus dem Vorrat oder aus dem ersten Beutel, der ohne Netz hineingescannt wurde. Eine Kühlbox hat keines.
   const erster = wartend.find((s) => s.kiste === kisteCode);
   const inKiste = kiste.produkt_id ?? (erster ? vorrat.beutel.find((b) => b.seriennummer === erster.seriennummer)?.produkt_id ?? null : null);
-  if (inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
+  if (kiste.gebinde_art !== "kuehlbox" && inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
   if (!vorrat.soll.includes(beutel.produkt_id)) return antwort("gelb", "nicht_im_bedarf", `${beutel.produkt} steht nicht im Bedarf dieses Spiels: wird beim Abgleich geklärt.${WARTET}`, true);
   return antwort("gruen", "ok", `${beutel.produkt} eingepackt.${WARTET}`, true);
 }
