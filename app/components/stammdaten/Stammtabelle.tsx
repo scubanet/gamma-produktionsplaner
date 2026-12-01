@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { fehlerText, formularAus, werteAus, type Feld, type Formular, type Zeile } from "@/lib/stammdaten";
 
-type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "geschirr_standard";
+type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "geschirr_standard" | "koch";
 
 /** Eine Stammdaten-Tabelle mit Erfassen, Ändern und Löschen im Dialog. */
 export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel, zeilen, ladefehler, spalten, anzeige, onGeaendert, onMeldung }: {

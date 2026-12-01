@@ -9,10 +9,10 @@ import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, GEBINDE_ARTEN, SERVICE_AR
 import { Stammtabelle } from "@/components/stammdaten/Stammtabelle";
 import { fehlerText } from "@/lib/fehler";
 
-type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[] };
+type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[]; koch: Zeile[] };
 
 async function laden(): Promise<Daten> {
-  const [l, e, f, g, gb, sa, gs] = await Promise.all([
+  const [l, e, f, g, gb, sa, gs, ko] = await Promise.all([
     supabase.from("lohnsatz").select("*").order("rolle").order("gueltig_ab", { ascending: false }),
     supabase.from("energiepreis").select("*").order("gueltig_ab", { ascending: false }),
     supabase.from("fixkosten").select("*").order("kategorie").order("bezeichnung"),
@@ -20,9 +20,10 @@ async function laden(): Promise<Daten> {
     supabase.from("gebinde").select("*").order("name"),
     supabase.from("service_artikel").select("*").order("art").order("name"),
     supabase.from("geschirr_standard").select("*").order("angebotsform").order("gang"),
+    supabase.from("koch").select("*").order("aktiv", { ascending: false }).order("name"),
   ]);
-  for (const x of [l, e, f, g, gb, sa, gs]) if (x.error) throw x.error;
-  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [] };
+  for (const x of [l, e, f, g, gb, sa, gs, ko]) if (x.error) throw x.error;
+  return { lohnsatz: l.data ?? [], energiepreis: e.data ?? [], fixkosten: f.data ?? [], geraet: g.data ?? [], gebinde: gb.data ?? [], serviceArtikel: sa.data ?? [], standard: gs.data ?? [], koch: ko.data ?? [] };
 }
 
 const datum = (v: unknown) => (v ? formatDatum(v as string) : "–");
@@ -138,6 +139,23 @@ export default function Stammdaten() {
           mietpreis: betrag(z.mietpreis_chf_tag),
           leistung: z.leistung_kw === null ? "[Leistung]" : `${formatZahl(z.leistung_kw as number, 1)} kW`,
         })}
+        {...gemeinsam}
+      />
+
+      <Stammtabelle
+        tabelle="koch"
+        titel="Köche"
+        meta="Auswahl beim Anlegen der Etiketten; der Name steht auf jedem Beutel-Etikett"
+        einzahl="Koch"
+        felder={FELDER.koch}
+        schluessel={["id"]}
+        zeilen={daten?.koch ?? null}
+        spalten={[
+          { key: "name", label: "Name", subKey: "bemerkung" },
+          { key: "kuerzel", label: "Kürzel" },
+          { key: "aktiv", label: "Auswahl", render: (r) => <StatusPill status={r.aktiv ? "ok" : "neutral"}>{r.aktiv ? "aktiv" : "inaktiv"}</StatusPill> },
+        ]}
+        anzeige={(z) => ({ name: z.name, bemerkung: z.bemerkung, kuerzel: z.kuerzel ?? "–", aktiv: z.aktiv })}
         {...gemeinsam}
       />
 

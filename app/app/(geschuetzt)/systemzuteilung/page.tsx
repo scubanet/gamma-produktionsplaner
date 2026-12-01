@@ -15,6 +15,7 @@ import { useEingabenSchutz } from "@/components/EingabenSchutz";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
+import { zuteilungZurueck } from "@/lib/kleinanlass";
 
 type Daten = { zeilen: Zuteilung[]; hinweise: Hinweis[]; systeme: System[]; regenerationen: Regeneration[]; kategorien: string[]; kollektion: string };
 
@@ -51,12 +52,29 @@ async function bedarfLaden(): Promise<{ saison: string; ids: Set<string> } | nul
   return { saison: s.data.name, ids: new Set(p.flatMap((x) => (x.komponente_id ? [x.komponente_id] : []))) };
 }
 
+/** Komponenten eines Kleinanlasses (Produktion pro Anlass, ohne Saison): Link «In der Systemzuteilung erfassen» mit ?anlass=…. */
+async function bedarfAnlassLaden(anlassId: string): Promise<{ saison: string; ids: Set<string> } | null> {
+  const [a, p] = await Promise.all([
+    supabase.from("anlass").select("name").eq("id", anlassId).maybeSingle(),
+    supabase.from("produktionsliste_anlass").select("komponente_id").eq("anlass_id", anlassId),
+  ]);
+  if (a.error || p.error) throw a.error ?? p.error;
+  if (!a.data) return null;
+  return { saison: `Kleinanlass ${a.data.name}`, ids: new Set((p.data ?? []).flatMap((x) => (x.komponente_id ? [x.komponente_id] : []))) };
+}
+
+// Aus Küchenpass oder Produktionsliste «Kleinanlässe»: ?k=<komponente> öffnet diese Komponente gleich zum Bearbeiten.
+const komponenteAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("k"));
+
+const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
+
 export default function Systemzuteilung() {
   const planen = darf(useStufe(), "planen");
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   // Der Leitstand verlinkt mit Filter in der Adresse (?status=offen, ?hinweis=mit, ?bedarf=1).
-  const [filter, setFilter] = useState<Filter>(() => ({ kategorie: "", status: "", hinweis: "", suche: "", ...(typeof window === "undefined" ? {} : filterAusAdresse(window.location.search)) }));
+  // Aus der Produktionsliste «Kleinanlässe»: ?anlass=<id> filtert auf die Komponenten dieses Anlasses.
+  const [filter, setFilter] = useState<Filter>(() => ({ kategorie: "", status: "", hinweis: "", suche: "", ...(typeof window === "undefined" ? {} : filterAusAdresse(window.location.search)), ...(anlassAusAdresse() ? { bedarf: true } : {}) }));
   // Komponenten im Bedarf der jüngsten Saison (Produktionsliste); null = nicht geladen, dann filtert «im Bedarf» nicht.
   const [imBedarf, setImBedarf] = useState<{ saison: string; ids: Set<string> } | null>(null);
   const [bearbeiten, setBearbeiten] = useState<Zuteilung | null>(null);
@@ -75,8 +93,18 @@ export default function Systemzuteilung() {
   const neuLaden = () => laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   useEffect(() => {
     neuLaden();
-    bedarfLaden().then(setImBedarf, () => undefined);
+    const anlassId = anlassAusAdresse();
+    (anlassId ? bedarfAnlassLaden(anlassId) : bedarfLaden()).then(setImBedarf, () => undefined);
   }, []);
+
+  // ?k=…: die Komponente einmal öffnen, sobald die Liste geladen ist.
+  const [direkt, setDirekt] = useState<string | null>(komponenteAusAdresse);
+  const [zurueck] = useState(() => (typeof window === "undefined" ? null : zuteilungZurueck(window.location.search)));
+  if (direkt && daten) {
+    setDirekt(null);
+    const z = daten.zeilen.find((x) => x.id === direkt);
+    if (z) setBearbeiten(z);
+  }
 
   const hinweise = useMemo(() => hinweiseNachKomponente(daten?.hinweise ?? []), [daten]);
   const alle = useMemo(() => (daten ? sortieren(daten.zeilen, daten.kategorien) : []), [daten]);
@@ -165,6 +193,11 @@ export default function Systemzuteilung() {
           <div className="pl-crumb">{daten ? daten.kollektion : "Katalog"}</div>
           <h1 className="pl-h1">Systemzuteilung</h1>
         </div>
+        {zurueck ? (
+          <div className="pl-actions pl-print-hide">
+            <Button href={zurueck.href}>{zurueck.label}</Button>
+          </div>
+        ) : null}
       </header>
 
       {fehler ? <Notice role="alert" title="Systemzuteilung nicht geladen">{fehler}</Notice> : null}
@@ -215,7 +248,7 @@ export default function Systemzuteilung() {
 
       {imBedarf ? (
         <Checkbox
-          label={`nur Komponenten im Bedarf der Saison ${imBedarf.saison} (${formatZahl(imBedarf.ids.size)})`}
+          label={`nur Komponenten im Bedarf ${imBedarf.saison.startsWith("Kleinanlass ") ? "des" : "der Saison"} ${imBedarf.saison} (${formatZahl(imBedarf.ids.size)})`}
           checked={!!filter.bedarf}
           onChange={(e) => set({ bedarf: (e as { target: HTMLInputElement }).target.checked })}
         />

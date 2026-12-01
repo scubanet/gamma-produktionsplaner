@@ -1856,6 +1856,34 @@ export type Database = {
           },
         ]
       }
+      koch: {
+        Row: {
+          aktiv: boolean
+          bemerkung: string | null
+          erstellt_am: string
+          id: string
+          kuerzel: string | null
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name: string
+        }
+        Update: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name?: string
+        }
+        Relationships: []
+      }
       kuehlstelle: {
         Row: {
           aktiv: boolean
@@ -1978,6 +2006,7 @@ export type Database = {
           id: string
           kiste_id: string | null
           klaeren: string | null
+          koch_id: string | null
           laufnummer: number
           menge: number
           seriennummer: string
@@ -1991,6 +2020,7 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           klaeren?: string | null
+          koch_id?: string | null
           laufnummer: number
           menge: number
           seriennummer: string
@@ -2003,12 +2033,20 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           klaeren?: string | null
+          koch_id?: string | null
           laufnummer?: number
           menge?: number
           seriennummer?: string
           zustand?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "lagereinheit_koch_id_fkey"
+            columns: ["koch_id"]
+            isOneToOne: false
+            referencedRelation: "koch"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "lagereinheit_charge_id_fkey"
             columns: ["charge_id"]
@@ -4879,6 +4917,7 @@ export type Database = {
           charge_id: string | null
           datum_annahme: boolean | null
           einheit: string | null
+          koch: string | null
           kategorie: string | null
           lagereinheit_id: string | null
           lagerung: string | null
@@ -8131,6 +8170,7 @@ export type Database = {
         Returns: Json
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
+      einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }
       einkauf_summe_von: {
         Args: {
           p_artikel: Database["public"]["Views"]["einkauf_artikel"]["Row"][]
@@ -8173,6 +8213,33 @@ export type Database = {
           p_menge: number
           p_produziert_am?: string
           p_verbrauchen_bis?: string
+        }
+        Returns: Json
+      }
+      etiketten_erstellen_anlass_koch: {
+        Args: {
+          p_anlass: string
+          p_anzahl: number
+          p_einheit: string
+          p_koch?: string
+          p_komponente: string
+          p_menge: number
+          p_produziert_am?: string
+          p_verbrauchen_bis?: string
+        }
+        Returns: Json
+      }
+      etiketten_erstellen_koch: {
+        Args: {
+          p_anzahl: number
+          p_einheit: string
+          p_koch?: string
+          p_komponente: string
+          p_menge: number
+          p_produziert_am?: string
+          p_saison: string
+          p_verbrauchen_bis?: string
+          p_welle: number
         }
         Returns: Json
       }
