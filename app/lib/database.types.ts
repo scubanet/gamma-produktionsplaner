@@ -8124,6 +8124,7 @@ export type Database = {
         Returns: Json
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
+      einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }
       einkauf_summe_von: {
         Args: {
           p_artikel: Database["public"]["Views"]["einkauf_artikel"]["Row"][]
