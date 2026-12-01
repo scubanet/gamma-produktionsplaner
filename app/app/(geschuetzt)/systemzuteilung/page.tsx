@@ -15,6 +15,7 @@ import { useEingabenSchutz } from "@/components/EingabenSchutz";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
+import { zuteilungZurueck } from "@/lib/kleinanlass";
 
 type Daten = { zeilen: Zuteilung[]; hinweise: Hinweis[]; systeme: System[]; regenerationen: Regeneration[]; kategorien: string[]; kollektion: string };
 
@@ -62,6 +63,9 @@ async function bedarfAnlassLaden(anlassId: string): Promise<{ saison: string; id
   return { saison: `Kleinanlass ${a.data.name}`, ids: new Set((p.data ?? []).flatMap((x) => (x.komponente_id ? [x.komponente_id] : []))) };
 }
 
+// Aus Küchenpass oder Produktionsliste «Kleinanlässe»: ?k=<komponente> öffnet diese Komponente gleich zum Bearbeiten.
+const komponenteAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("k"));
+
 const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
 
 export default function Systemzuteilung() {
@@ -92,6 +96,15 @@ export default function Systemzuteilung() {
     const anlassId = anlassAusAdresse();
     (anlassId ? bedarfAnlassLaden(anlassId) : bedarfLaden()).then(setImBedarf, () => undefined);
   }, []);
+
+  // ?k=…: die Komponente einmal öffnen, sobald die Liste geladen ist.
+  const [direkt, setDirekt] = useState<string | null>(komponenteAusAdresse);
+  const [zurueck] = useState(() => (typeof window === "undefined" ? null : zuteilungZurueck(window.location.search)));
+  if (direkt && daten) {
+    setDirekt(null);
+    const z = daten.zeilen.find((x) => x.id === direkt);
+    if (z) setBearbeiten(z);
+  }
 
   const hinweise = useMemo(() => hinweiseNachKomponente(daten?.hinweise ?? []), [daten]);
   const alle = useMemo(() => (daten ? sortieren(daten.zeilen, daten.kategorien) : []), [daten]);
@@ -180,6 +193,11 @@ export default function Systemzuteilung() {
           <div className="pl-crumb">{daten ? daten.kollektion : "Katalog"}</div>
           <h1 className="pl-h1">Systemzuteilung</h1>
         </div>
+        {zurueck ? (
+          <div className="pl-actions pl-print-hide">
+            <Button href={zurueck.href}>{zurueck.label}</Button>
+          </div>
+        ) : null}
       </header>
 
       {fehler ? <Notice role="alert" title="Systemzuteilung nicht geladen">{fehler}</Notice> : null}

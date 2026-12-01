@@ -8,7 +8,7 @@ import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { passKonservierung } from "@/lib/kueche";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
-import { anlassHaltbar, anlassNachKategorie, anlassUnterzeile, artText, heuteZuerich, passAnlaesse, type AnlassKopf, type AnlassZeile } from "@/lib/kleinanlass";
+import { anlassHaltbar, anlassNachKategorie, anlassUnterzeile, artText, heuteZuerich, passAnlaesse, zuteilungFehlt, zuteilungHref, type AnlassKopf, type AnlassZeile } from "@/lib/kleinanlass";
 import { RezeptLink } from "@/components/RezeptLink";
 
 type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; rezepte: Map<string, { slug: string; status: string }> };
@@ -118,7 +118,7 @@ export function KleinanlassProduktion({ umschalter }: { umschalter: ReactNode })
         <div className="pl-print-hide">
           <Notice title={`${formatZahl(offen + ohneHaltbarkeit)} Komponente(n) noch ohne Systemzuteilung oder Haltbarkeit`}>
             Ohne Zuteilung und Haltbarkeit rechnet die Datenbank kein «haltbar bis», im Küchenpass gibt es keine Etiketten und die Packliste führt die
-            Komponente unter «ohne Etikett». <a className="pl-link" href={`/systemzuteilung/?anlass=${encodeURIComponent(anlass.anlassId)}`}>In der Systemzuteilung erfassen</a>
+            Komponente unter «ohne Etikett». <a className="pl-link" href={`/systemzuteilung/?anlass=${encodeURIComponent(anlass.anlassId)}&von=produktion`}>In der Systemzuteilung erfassen</a>
           </Notice>
         </div>
       ) : null}
@@ -132,7 +132,16 @@ export function KleinanlassProduktion({ umschalter }: { umschalter: ReactNode })
                 columns={[
                   { key: "komponente", label: "Komponente", subKey: "konservierung" },
                   { key: "menge", label: "Menge", numeric: true },
-                  { key: "status", label: "Status", render: (r) => (r.art ? <StatusPill status={r.artStatus as "warn" | "info"}>{r.art as string}</StatusPill> : <StatusPill status="ok">ok</StatusPill>) },
+                  {
+                    key: "status",
+                    label: "Status",
+                    render: (r) => (
+                      <>
+                        {r.art ? <StatusPill status={r.artStatus as "warn" | "info"}>{r.art as string}</StatusPill> : <StatusPill status="ok">ok</StatusPill>}
+                        {r.zuteilenHref ? <> <a className="pl-link pl-print-hide" href={r.zuteilenHref as string}>Zuteilen<span className="pl-sr"> – Systemzuteilung erfassen</span></a></> : null}
+                      </>
+                    ),
+                  },
                   { key: "haltbar", label: "Haltbarkeit" },
                   { key: "zustaendig", label: "Zuständig" },
                   { key: "stand", label: "Küchenpass" },
@@ -147,6 +156,7 @@ export function KleinanlassProduktion({ umschalter }: { umschalter: ReactNode })
                     menge: z.zeilen_ohne_menge ? "[Menge]" : formatMenge(z.menge, z.einheit_total ?? ""),
                     art: artText(z.art),
                     artStatus: z.art === "offen" ? "warn" : "info",
+                    zuteilenHref: z.komponente_id && z.anlass_id && zuteilungFehlt(z) ? zuteilungHref(z.komponente_id, z.anlass_id, "produktion") : null,
                     haltbar: anlassHaltbar(z),
                     zustaendig: z.zustaendig ?? "–",
                     stand: z.erledigt_am ? `erledigt ${formatDatum(z.produziert_am ?? null)}` : "offen",

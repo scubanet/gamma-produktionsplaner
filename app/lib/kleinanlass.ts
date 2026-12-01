@@ -126,3 +126,23 @@ export function ansichtLesen(text: string | null): PassAnsicht {
 export function anlassRezeptHref(slug: string): string {
   return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&ansicht=anlaesse`;
 }
+
+/** Braucht die Zeile noch die Systemzuteilung? Status offen, oder ok ohne Haltbarkeit (dann keine Etiketten). */
+export function zuteilungFehlt(z: Pick<AnlassZeile, "art" | "haltbarkeit_tage">): boolean {
+  return z.art === "offen" || (z.art === "ok" && z.haltbarkeit_tage == null);
+}
+
+/** Sprung in die Systemzuteilung dieser Komponente, gefiltert auf den Anlass, mit Rückweg (kueche oder produktion). */
+export function zuteilungHref(komponenteId: string, anlassId: string, von: "kueche" | "produktion"): string {
+  return `/systemzuteilung/?k=${encodeURIComponent(komponenteId)}&anlass=${encodeURIComponent(anlassId)}&von=${von}`;
+}
+
+/** Rückweg aus der Systemzuteilung zur Seite, von der man kam (nur bekannte Ziele). */
+export function zuteilungZurueck(search: string): { href: string; label: string } | null {
+  const p = new URLSearchParams(search);
+  const anlass = p.get("anlass");
+  const q = anlass ? `&anlass=${encodeURIComponent(anlass)}` : "";
+  if (p.get("von") === "kueche") return { href: `/kueche/?ansicht=anlaesse${q}`, label: "Zurück zum Küchenpass" };
+  if (p.get("von") === "produktion") return { href: `/produktion/?ansicht=anlaesse${q}`, label: "Zurück zur Produktionsliste" };
+  return null;
+}
