@@ -100,7 +100,13 @@ export function standardFelder(artikel: { value: string; label: string }[]): Fel
   ];
 }
 
-export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel", Feld[]> = {
+export const FELDER: Record<"lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "koch", Feld[]> = {
+  koch: [
+    { key: "name", label: "Name auf dem Etikett", art: "text", pflicht: true, hint: "höchstens 40 Zeichen, z.B. «M. Muster»" },
+    { key: "kuerzel", label: "Kürzel", art: "text", hint: "höchstens 6 Zeichen, z.B. MMU" },
+    { key: "bemerkung", label: "Bemerkung", art: "text", hint: "z.B. Freelancer" },
+    { key: "aktiv", label: "aktiv (in der Auswahl beim Etikett)", art: "ja_nein" },
+  ],
   service_artikel: [
     { key: "name", label: "Artikel", art: "text", pflicht: true, hint: "z.B. Teller flach 27 cm, Suppentasse, Menügabel" },
     { key: "art", label: "Art", art: "auswahl", pflicht: true, optionen: SERVICE_ARTEN },

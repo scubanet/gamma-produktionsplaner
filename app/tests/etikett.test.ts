@@ -7,11 +7,13 @@ const v = (p: Partial<EtikettVorschlag>): EtikettVorschlag => ({
   produkt_code: "P0123", regeneration: "Herd", status: "gerechnet", tk: false, ...p,
 });
 const g = { produziert_am: "2026-12-22", haltbar_bis: "2027-01-12", haltbarkeit_tage: 21 };
-const f = { anzahl: "6", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "" };
+const f = { anzahl: "6", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "", koch_id: "" };
+const koeche = [{ id: "k1", name: "M. Muster" }, { id: "k2", name: "A. Beispiel" }];
 
 describe("Etiketten: Formular und Eingabe", () => {
   it("belegt Anzahl mit dem Rest und die Menge mit der Füllmenge vor", () => {
-    expect(etikettFormular(v({ beutel_rest: 4, beutel_vorhanden: 2 }), g)).toEqual({ anzahl: "4", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "" });
+    expect(etikettFormular(v({ beutel_rest: 4, beutel_vorhanden: 2 }), g)).toEqual({ anzahl: "4", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "", koch_id: "" });
+    expect(etikettFormular(null, g, "k2").koch_id).toBe("k2");
     expect(etikettFormular(null, g)).toMatchObject({ anzahl: "", menge: "" });
     expect(etikettFormular(v({ beutel_rest: 0 }), g).anzahl).toBe("");
   });
@@ -36,6 +38,23 @@ describe("Etiketten: Formular und Eingabe", () => {
   });
 });
 
+describe("Etiketten: Koch", () => {
+  it("verlangt einen Koch aus der Liste, sobald Köche erfasst sind", () => {
+    expect(etikettEingabe(f, g, koeche)).toEqual({ fehler: "Bitte den Koch wählen." });
+    expect(etikettEingabe({ ...f, koch_id: "weg" }, g, koeche)).toHaveProperty("fehler");
+    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, koeche)).toEqual({ p_anzahl: 6, p_menge: 2, p_koch: "k1" });
+  });
+  it("legt ohne erfasste Köche ohne Koch an", () => {
+    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, [])).toEqual({ p_anzahl: 6, p_menge: 2 });
+  });
+  it("zeigt den Namen auf dem Etikett, sonst einen Platzhalter", () => {
+    const wert = (ff: typeof f, k = koeche) => vorschauFelder(v({}), ff, "kg", k).find((x) => x.label === "Koch")?.wert;
+    expect(wert({ ...f, koch_id: "k1" })).toBe("M. Muster");
+    expect(wert(f)).toBe("[Koch]");
+    expect(wert(f, [])).toBe("–");
+  });
+});
+
 describe("Etiketten: Vorschau", () => {
   it("zeigt das Verbrauchsdatum der Datenbank und rechnet nicht selbst", () => {
     expect(vorschauDatum(f, g)).toBe("12.01.2027");
@@ -45,9 +64,9 @@ describe("Etiketten: Vorschau", () => {
   });
   it("nennt die Felder des Etiketts ohne Anlass und Menülinie", () => {
     const felder = vorschauFelder(v({}), f, "kg");
-    expect(felder.map((x) => x.label)).toEqual(["Menge", "Produziert", "Lagerung", "Regeneration", "Allergene"]);
-    expect(felder.map((x) => x.wert)).toEqual(["2.00 kg", "22.12.2026", "0–2 °C", "Herd", "siehe Rezept"]);
-    expect(vorschauFelder(null, { ...f, menge: "" }, "kg").map((x) => x.wert)).toEqual(["[Menge]", "22.12.2026", "[Lagerung]", "–", "siehe Rezept"]);
+    expect(felder.map((x) => x.label)).toEqual(["Menge", "Produziert", "Koch", "Lagerung", "Regeneration", "Allergene"]);
+    expect(felder.map((x) => x.wert)).toEqual(["2.00 kg", "22.12.2026", "–", "0–2 °C", "Herd", "siehe Rezept"]);
+    expect(vorschauFelder(null, { ...f, menge: "" }, "kg").map((x) => x.wert)).toEqual(["[Menge]", "22.12.2026", "–", "[Lagerung]", "–", "siehe Rezept"]);
   });
   it("zählt die Beutel und beschreibt den Vorschlag", () => {
     expect(vorschauZaehler(f)).toBe("Beutel 1 von 6");

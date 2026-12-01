@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Dialog, Etikett, Notice, Skeleton, TextField } from "@/lib/planer";
+import { Button, Dialog, Etikett, Notice, Select, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
 import {
   etikettEingabe, etikettFormular, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
-  type EtikettFormular, type EtikettGrundlage, type EtikettVorschlag,
+  type EtikettFormular, type EtikettGrundlage, type EtikettVorschlag, type Koch,
 } from "@/lib/etikett";
 
 /** Woher die Zeile kommt: eine Welle der Saison oder ein Kleinanlass. */
@@ -25,7 +25,24 @@ type Props = {
   onErstellt: () => void;
 };
 
-type Ergebnis = { anzahl: number; produziert_am: string; verbrauchen_bis: string; seriennummern: string[] };
+type Ergebnis = { anzahl: number; produziert_am: string; verbrauchen_bis: string; seriennummern: string[]; koch: string | null };
+
+/** Der zuletzt gewählte Koch auf diesem Gerät, damit er beim nächsten Etikett schon gewählt ist. */
+const KOCH_MERKEN = "gamma.etikett.koch";
+const gemerkterKoch = (): string => {
+  try {
+    return localStorage.getItem(KOCH_MERKEN) ?? "";
+  } catch {
+    return "";
+  }
+};
+const kochMerken = (id: string) => {
+  try {
+    localStorage.setItem(KOCH_MERKEN, id);
+  } catch {
+    /* ohne Speicher: beim nächsten Mal neu wählen */
+  }
+};
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 /**
@@ -40,6 +57,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
+  const [koeche, setKoeche] = useState<Koch[]>([]);
 
   useEffect(() => {
     let gilt = true;
@@ -47,17 +65,24 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
       herkunft.art === "welle"
         ? supabase.from("etikett_vorschlag").select("*").eq("saison_id", herkunft.saisonId).eq("komponente_id", komponenteId).eq("welle_nr", herkunft.welle)
         : supabase.from("etikett_vorschlag_anlass").select("*").eq("anlass_id", herkunft.anlassId).eq("komponente_id", komponenteId);
-    abfrage.then((r: { data: EtikettVorschlag[] | null; error: { message: string } | null }) => {
+    Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name")]).then(
+      ([r, k]: [{ data: EtikettVorschlag[] | null; error: { message: string } | null }, { data: Koch[] | null; error: { message: string } | null }]) => {
         if (!gilt) return;
-        if (r.error) {
+        const liste = k.data ?? [];
+        setKoeche(liste);
+        const gemerkt = gemerkterKoch();
+        const koch = liste.some((x) => x.id === gemerkt) ? gemerkt : "";
+        if (r.error || k.error) {
+          setF((alt) => ({ ...alt, koch_id: koch }));
           setVorschlag(null);
-          return setFehler(fehlerText(r.error));
+          return setFehler(fehlerText((r.error ?? k.error)!));
         }
         // Eine Komponente kann in zwei Einheiten im Bedarf stehen: die Zeile der Einheit dieser Pass-Zeile.
         const v = (r.data ?? []).find((x) => x.einheit === einheit) ?? r.data?.[0] ?? null;
         setVorschlag(v);
-        setF(etikettFormular(v, grundlage));
-      });
+        setF(etikettFormular(v, grundlage, koch));
+      },
+    );
     return () => {
       gilt = false;
     };
@@ -69,16 +94,17 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   const mengenEinheit = vorschlag?.einheit ?? einheit ?? "kg";
 
   async function anlegen() {
-    const a = etikettEingabe(f, grundlage);
+    const a = etikettEingabe(f, grundlage, koeche);
     if ("fehler" in a) return setFehler(a.fehler);
     setSpeichert(true);
     setFehler(null);
     const r =
       herkunft.art === "welle"
-        ? await supabase.rpc("etiketten_erstellen", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
-        : await supabase.rpc("etiketten_erstellen_anlass", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a });
+        ? await supabase.rpc("etiketten_erstellen_koch", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
+        : await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
+    if (a.p_koch) kochMerken(a.p_koch);
     setErgebnis(r.data as unknown as Ergebnis);
     onErstellt();
   }
@@ -109,7 +135,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
       {ergebnis ? (
         <>
           <Notice role="status" title={`${formatZahl(ergebnis.anzahl)} Beutel im Lager angelegt`}>
-            Produziert am {formatDatum(ergebnis.produziert_am)}, verbrauchen bis {formatDatum(ergebnis.verbrauchen_bis)}. Die Etiketten stehen in den
+            {ergebnis.koch ? `Koch ${ergebnis.koch}. ` : ""}Produziert am {formatDatum(ergebnis.produziert_am)}, verbrauchen bis {formatDatum(ergebnis.verbrauchen_bis)}. Die Etiketten stehen in den
             Druckaufträgen; gedruckt wird, sobald der Drucker angeschlossen ist.
           </Notice>
           <div>
@@ -124,6 +150,14 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
           <p className="pl-small">
             {vorschlagHinweis(vorschlag)} {vorschlag?.herleitung ?? ""}
           </p>
+          <Select
+            id="etikett-koch"
+            label="Koch"
+            value={f.koch_id}
+            onChange={(id: string) => set({ koch_id: id })}
+            options={[{ value: "", label: koeche.length ? "[Koch wählen]" : "Noch keine Köche erfasst" }, ...koeche.map((k) => ({ value: k.id, label: k.name }))]}
+            hint={koeche.length ? "steht auf jedem Etikett" : "Köche erfassen unter Verwaltung › Stammdaten › Köche"}
+          />
           <div className="pl-grid-2">
             <TextField id="etikett-anzahl" label="Anzahl Beutel" numeric value={f.anzahl} onChange={(e) => set({ anzahl: wert(e) })} required />
             <TextField
@@ -160,7 +194,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               zaehler={vorschauZaehler(f)}
               titel={vorschlag?.produkt ?? komponente}
               marke={vorschlag?.tk ? "TK" : undefined}
-              felder={vorschauFelder(vorschlag, f, mengenEinheit)}
+              felder={vorschauFelder(vorschlag, f, mengenEinheit, koeche)}
               datumLabel="Verbrauchen bis"
               datum={vorschauDatum(f, grundlage)}
               code={`${vorschlag?.produkt_code ?? "[Produkt]"} · Seriennummer`}
