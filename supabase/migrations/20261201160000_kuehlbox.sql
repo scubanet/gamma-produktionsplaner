@@ -4,8 +4,8 @@
 -- (Salat im Beutel, GN-Behälter mit Folie).
 -- Eine Kühlbox ist eine Kiste wie jede andere: eigener Code K-XXXXXX, Etikett, Laufnummer im Spiel, Scannen beim Verladen
 -- und bei der Ankunft, Transporttemperatur. Unterschiede:
---   * Sie ist nicht sortenrein: verschiedene Produkte dürfen in dieselbe Kühlbox (Annahme, so auf dem Foto; Rückfrage an
---     Dominik offen). kiste.produkt_id bleibt bei einer Kühlbox leer, darum greift die Prüfung «anderes Produkt» nicht.
+--   * Sie ist nicht sortenrein: verschiedene Produkte dürfen in dieselbe Kühlbox (bestätigt Dominik 01.12.2026: Kleinanlässe
+--     liegen meist nahe bei Hünenberg). kiste.produkt_id bleibt bei einer Kühlbox leer, darum greift die Prüfung «anderes Produkt» nicht.
 --   * Das Etikett nennt alle Produkte der Kühlbox.
 --   * Fährt Economat-Ware (ungekühlt) mit gekühlter Ware in derselben Kiste, gilt die Transportart «gekühlt» und deren
 --     Grenze (+5 °C). Das galt fachlich schon (Kommentar zu transportart, Migration 46), kam bei sortenreinen Kisten aber
@@ -24,7 +24,7 @@ comment on column public.gebinde.art is 'ifco: IFCO-Kiste, sortenrein (ein Produ
 
 insert into public.gebinde (name, art, bemerkung) values
   ('Kühlbox Frontlader GN 1/1', 'kuehlbox',
-   'Isolierte Thermobox mit Tür vorne für Gastronorm 1/1, für Kleinanlässe (Foto Dominik 01.12.2026). Mass, Tara und Höchstbeladung noch erfassen. Annahme: darf verschiedene Produkte enthalten.')
+   'Isolierte Thermobox mit Tür vorne für Gastronorm 1/1, für Kleinanlässe (Foto Dominik 01.12.2026). Mass, Tara und Höchstbeladung noch erfassen. Darf verschiedene Produkte enthalten (bestätigt Dominik 01.12.2026).')
 on conflict (name) do nothing;
 
 -- 2. Kühlbox ohne Produkt -----------------------------------------------------------------------------------------
