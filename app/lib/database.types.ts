@@ -1128,6 +1128,7 @@ export type Database = {
       gebinde: {
         Row: {
           aktiv: boolean
+          art: string
           bemerkung: string | null
           breite_mm: number | null
           hoehe_mm: number | null
@@ -1141,6 +1142,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aktiv?: boolean
+          art?: string
           bemerkung?: string | null
           breite_mm?: number | null
           hoehe_mm?: number | null
@@ -1153,6 +1155,7 @@ export type Database = {
         }
         Update: {
           aktiv?: boolean
+          art?: string
           bemerkung?: string | null
           breite_mm?: number | null
           hoehe_mm?: number | null
@@ -4913,6 +4916,9 @@ export type Database = {
           datum: string | null
           erstellt_am: string | null
           fruehestes_datum: string | null
+          gebinde: string | null
+          gebinde_art: string | null
+          gebinde_id: string | null
           kiste_id: string | null
           kisten_im_spiel: number | null
           lagerung: string | null
@@ -4922,6 +4928,7 @@ export type Database = {
           produkt: string | null
           produkt_code: string | null
           produkt_id: string | null
+          produkte: number | null
           qr_text: string | null
           reihenfolge: number | null
           service: string | null

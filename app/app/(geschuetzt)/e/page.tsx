@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { ablaufStatus, ablaufText, herkunftText, type Einheit } from "@/lib/lager";
-import { kisteGewichtText, kisteTitel, kistenZustand, type Kiste, type KisteGewicht } from "@/lib/packliste";
+import { kisteGewichtText, kisteInhalt, kisteTitel, kistenZustand, type Kiste, type KisteGewicht } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 
 type InKiste = { kiste: { code: string; laufnummer: number; service: { name: string; datum: string | null; anlass: { name: string } } } | null; klaeren: string | null };
@@ -168,7 +168,7 @@ function Seite() {
               </Feld>
               <Feld label="Spiel">{`${f.kiste.service}${f.kiste.datum ? ` · ${formatDatum(f.kiste.datum)}` : ""}`}</Feld>
               <Feld label="Code"><span className="pl-mono">{f.kiste.code}</span></Feld>
-              <Feld label="Inhalt">{f.kiste.produkt ? `${f.kiste.produkt} · ${f.kiste.produkt_code}` : "leer"}</Feld>
+              <Feld label="Inhalt">{kisteInhalt(f.kiste)}</Feld>
               <Feld label="Beutel und Menge">{`${formatZahl(f.kiste.beutel ?? 0)} Beutel${f.kiste.menge_text ? ` · ${f.kiste.menge_text}` : ""}`}</Feld>
               <Feld label="Frühestes Verbrauchsdatum">{formatDatum(f.kiste.fruehestes_datum)}</Feld>
               <Feld label="Lagerung">{f.kiste.lagerung ?? ((f.kiste.beutel ?? 0) > 0 ? "[Lagerung]" : "–")}</Feld>
