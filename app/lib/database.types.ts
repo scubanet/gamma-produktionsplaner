@@ -1705,6 +1705,34 @@ export type Database = {
           },
         ]
       }
+      koch: {
+        Row: {
+          aktiv: boolean
+          bemerkung: string | null
+          erstellt_am: string
+          id: string
+          kuerzel: string | null
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name: string
+        }
+        Update: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          erstellt_am?: string
+          id?: string
+          kuerzel?: string | null
+          name?: string
+        }
+        Relationships: []
+      }
       kollektion: {
         Row: {
           id: string
@@ -1855,34 +1883,6 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
-      }
-      koch: {
-        Row: {
-          aktiv: boolean
-          bemerkung: string | null
-          erstellt_am: string
-          id: string
-          kuerzel: string | null
-          name: string
-        }
-        ComputedFields: never
-        Insert: {
-          aktiv?: boolean
-          bemerkung?: string | null
-          erstellt_am?: string
-          id?: string
-          kuerzel?: string | null
-          name: string
-        }
-        Update: {
-          aktiv?: boolean
-          bemerkung?: string | null
-          erstellt_am?: string
-          id?: string
-          kuerzel?: string | null
-          name?: string
-        }
-        Relationships: []
       }
       kuehlstelle: {
         Row: {
@@ -2041,13 +2041,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "lagereinheit_koch_id_fkey"
-            columns: ["koch_id"]
-            isOneToOne: false
-            referencedRelation: "koch"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "lagereinheit_charge_id_fkey"
             columns: ["charge_id"]
             isOneToOne: false
@@ -2088,6 +2081,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "kiste_gewicht"
             referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "lagereinheit_koch_id_fkey"
+            columns: ["koch_id"]
+            isOneToOne: false
+            referencedRelation: "koch"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -4917,8 +4917,8 @@ export type Database = {
           charge_id: string | null
           datum_annahme: boolean | null
           einheit: string | null
-          koch: string | null
           kategorie: string | null
+          koch: string | null
           lagereinheit_id: string | null
           lagerung: string | null
           laufnummer: number | null
@@ -4977,6 +4977,13 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: [
+          {
+            foreignKeyName: "kiste_gebinde_id_fkey"
+            columns: ["gebinde_id"]
+            isOneToOne: false
+            referencedRelation: "gebinde"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "kiste_produkt_id_fkey"
             columns: ["produkt_id"]
@@ -8265,6 +8272,7 @@ export type Database = {
         Returns: Json
       }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
+      koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
       komponente_artikel_vorschlag: {
         Args: { p_anzahl?: number; p_saison: string; p_schwelle?: number }
         Returns: {
