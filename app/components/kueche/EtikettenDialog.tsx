@@ -10,11 +10,13 @@ import {
   type EtikettFormular, type EtikettGrundlage, type EtikettVorschlag,
 } from "@/lib/etikett";
 
+/** Woher die Zeile kommt: eine Welle der Saison oder ein Kleinanlass. */
+export type EtikettHerkunft = { art: "welle"; saisonId: string; welle: number } | { art: "anlass"; anlassId: string; anlass: string };
+
 type Props = {
-  saisonId: string;
+  herkunft: EtikettHerkunft;
   komponenteId: string;
   komponente: string;
-  welle: number;
   einheit: string | null;
   /** Stand der Zeile in der Checkliste: Tag des Abhakens und das daraus gerechnete Verbrauchsdatum. */
   grundlage: EtikettGrundlage;
@@ -30,7 +32,7 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
  * Etiketten für eine abgehakte Zeile des Küchenpasses anlegen: Vorschlag aus der Datenbank, übersteuerbar, mit Vorschau.
  * «Anlegen» legt Charge und Beutel im Lager an und stellt die Etiketten in die Druckaufträge.
  */
-export function EtikettenDialog({ saisonId, komponenteId, komponente, welle, einheit, grundlage, onClose, onErstellt }: Props) {
+export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, grundlage, onClose, onErstellt }: Props) {
   const [offen, setOffen] = useState(true);
   // undefined = lädt, null = kein Vorschlag für diese Zeile.
   const [vorschlag, setVorschlag] = useState<EtikettVorschlag | null | undefined>(undefined);
@@ -41,13 +43,11 @@ export function EtikettenDialog({ saisonId, komponenteId, komponente, welle, ein
 
   useEffect(() => {
     let gilt = true;
-    supabase
-      .from("etikett_vorschlag")
-      .select("*")
-      .eq("saison_id", saisonId)
-      .eq("komponente_id", komponenteId)
-      .eq("welle_nr", welle)
-      .then((r) => {
+    const abfrage =
+      herkunft.art === "welle"
+        ? supabase.from("etikett_vorschlag").select("*").eq("saison_id", herkunft.saisonId).eq("komponente_id", komponenteId).eq("welle_nr", herkunft.welle)
+        : supabase.from("etikett_vorschlag_anlass").select("*").eq("anlass_id", herkunft.anlassId).eq("komponente_id", komponenteId);
+    abfrage.then((r: { data: EtikettVorschlag[] | null; error: { message: string } | null }) => {
         if (!gilt) return;
         if (r.error) {
           setVorschlag(null);
@@ -73,7 +73,10 @@ export function EtikettenDialog({ saisonId, komponenteId, komponente, welle, ein
     if ("fehler" in a) return setFehler(a.fehler);
     setSpeichert(true);
     setFehler(null);
-    const r = await supabase.rpc("etiketten_erstellen", { p_saison: saisonId, p_komponente: komponenteId, p_welle: welle, p_einheit: mengenEinheit, ...a });
+    const r =
+      herkunft.art === "welle"
+        ? await supabase.rpc("etiketten_erstellen", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
+        : await supabase.rpc("etiketten_erstellen_anlass", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     setErgebnis(r.data as unknown as Ergebnis);
@@ -85,7 +88,7 @@ export function EtikettenDialog({ saisonId, komponenteId, komponente, welle, ein
       open={offen}
       id="etiketten"
       title={`Etiketten: ${komponente}`}
-      meta={`Welle ${welle} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`}
+      meta={`${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`}
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={

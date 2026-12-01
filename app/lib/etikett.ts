@@ -3,7 +3,12 @@
 import type { Database } from "./database.types";
 import { formatDatum, formatMenge } from "./format";
 
-export type EtikettVorschlag = Database["public"]["Views"]["etikett_vorschlag"]["Row"];
+/** Vorschlag aus etikett_vorschlag (Welle) oder etikett_vorschlag_anlass (Kleinanlass): die Spalten, die der Dialog liest. */
+export type EtikettVorschlag = Pick<
+  Database["public"]["Views"]["etikett_vorschlag"]["Row"],
+  | "einheit" | "menge_pro_beutel" | "beutel" | "liter_annahme" | "status" | "beutel_vorhanden" | "beutel_rest" | "menge_vorhanden"
+  | "herleitung" | "produkt_code" | "produkt" | "kategorie" | "tk" | "lagerung" | "regeneration" | "allergene"
+>;
 export type EtikettFormular = { anzahl: string; menge: string; produziert_am: string; verbrauchen_bis: string };
 /** Stand der Zeile in der Checkliste: Tag des Abhakens und das daraus gerechnete Verbrauchsdatum. */
 export type EtikettGrundlage = { produziert_am: string | null; haltbar_bis: string | null; haltbarkeit_tage: number | null };

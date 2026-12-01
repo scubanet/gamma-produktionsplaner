@@ -8177,10 +8177,10 @@ export type Database = {
           frueher_belegt: number
         }[]
       }
-      ist_admin: { Args: never; Returns: boolean }
-      ist_kueche: { Args: never; Returns: boolean }
-      ist_planer: { Args: never; Returns: boolean }
-      ist_scannen: { Args: never; Returns: boolean }
+      ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_kueche: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_planer: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ist_scannen: { Args: Record<PropertyKey, never>; Returns: boolean }
       karte_kopieren: {
         Args: { p_anlass: string; p_karte: string; p_name?: string }
         Returns: string
@@ -8309,7 +8309,7 @@ export type Database = {
         Args: { p_entscheide?: Json; p_service: string }
         Returns: Json
       }
-      stufe: { Args: never; Returns: string }
+      stufe: { Args: Record<PropertyKey, never>; Returns: string }
       temperatur_erfassen: {
         Args: {
           p_bemerkung?: string

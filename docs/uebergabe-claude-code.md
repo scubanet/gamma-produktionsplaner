@@ -449,3 +449,14 @@ Auftrag Dominik (01.12.2026): Die Temperaturkontrolle des GAMMA-Formulars F 5.4 
 - Rechte: erfassen alle, die packen und scannen dürfen (auch «Scannen»); Grenzen ändern Admin und Benutzer; stornieren nur Admin.
 - **Entscheid Dominik (01.12.2026):** Grenzen gekühlt höchstens +5 °C, tiefgekühlt höchstens −18 °C, ungekühlt (Economat) höchstens +18 °C; eine Stichprobe pro Spiel, Stufe und Transportart; die Warmhaltung vor Ort muss nicht rein.
 - **Nicht im Umfang:** Spalte «Betriebsende und Lagertemperatur» (Warmhaltung vor Ort, Entscheid Dominik: nicht nötig), Warenannahme von Lieferanten, Stempelfelder, Scan der Temperatur in der iPhone-App `gamma-scan` (die Web-Seite «Scannen» läuft auch auf dem iPhone).
+
+## Nachtrag 01.12.2026: Kleinanlässe im Küchenpass (Migration 20261201104129)
+
+Auftrag Dominik (01.12.2026), Spezifikation `docs/spezifikation-kleinanlaesse.md`. Auslöser: «Leidessen Roffi», 05.12.2026, 33 Gäste.
+
+- **Datenbank:** angewendet am 01.12.2026 (Version 20261201104129, über die Supabase-Schnittstelle, darum der Zeitstempel). Details in `docs/supabase.md`, Abschnitt «Kleinanlässe». Abweichung: ein Kleinanlass hat keine Saison (Check), statt jede Saison-View zu filtern.
+- **Daten:** «Leidessen Roffi» auf `produktion = 'anlass'` gestellt, Saison geleert. Kontrollwerte der Spezifikation stimmen (11 Services, 82 Komponenten mit Welle, 2 Wellen; 29 Zeilen, Produktionstag 04.12.2026). Mengen nach der Verdoppelung der Hauptgänge: Swiss Lachs 1.5 kg, Champagner-Risotto 2.4 kg (die Spezifikation nennt noch die Werte davor).
+- **App:** Küchenpass mit Umschaltung «Saison / Kleinanlässe» (pro Gerät gespeichert, `/kueche/?ansicht=anlaesse`), `components/kueche/KleinanlaessePass.tsx`, Logik in `lib/kleinanlass.ts` (Tests `tests/kleinanlass.test.ts`). Etiketten-Dialog für Welle oder Anlass. Feld «Produktion» im Kopf des Anlasses. Leitstand: «Nächster Anlass» zeigt auch Kleinanlässe; Wellen, Rezepte und Anlässe der Saison kommen von der nächsten Saison.
+- **Nicht gebaut:** Einkauf, Packliste, Scannen und Aufwand pro Anlass (Entscheid); Anlass auf dem Beutel-Etikett (das Beutel-Etikett zeigt auch keine Welle); «Produziert von» als eigene Person (gibt es für die Wellen auch noch nicht).
+- **Offen für Roffi:** 25 von 29 Komponenten ohne Systemzuteilung (keine Haltbarkeit), 24 ohne Füllmenge pro Beutel, 5 ohne Rezept. Abhaken geht trotzdem; Etiketten brauchen ein Produkt und eine Haltbarkeit oder ein Verbrauchsdatum von Hand.
+- Geprüft: Typen, Lint, alle Tests, Build; Abhaken als angemeldeter Benutzer in der Datenbank (zurückgerollt). Im Browser mit Anmeldung nicht gesehen.

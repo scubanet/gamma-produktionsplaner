@@ -7,7 +7,7 @@ type T = Database["public"]["Tables"];
 export type Anlass = Pick<
   T["anlass"]["Row"],
   | "id" | "nummer" | "name" | "kunde" | "datum" | "datum_bis" | "ort" | "gaeste" | "vorlauf_tage"
-  | "saison_id" | "status" | "betrieb" | "angebotsform" | "bemerkung"
+  | "saison_id" | "status" | "betrieb" | "angebotsform" | "bemerkung" | "produktion"
 >;
 export type Service = T["service"]["Row"];
 export type Menuelinie = T["menuelinie"]["Row"];
@@ -16,7 +16,7 @@ export type LinieKomponente = T["menuelinie_komponente"]["Row"];
 export type Karte = T["karte"]["Row"];
 export type KartenPosition = T["karte_position"]["Row"];
 
-export const ANLASS_SPALTEN = "id, nummer, name, kunde, datum, datum_bis, ort, gaeste, vorlauf_tage, saison_id, status, betrieb, angebotsform, bemerkung";
+export const ANLASS_SPALTEN = "id, nummer, name, kunde, datum, datum_bis, ort, gaeste, vorlauf_tage, saison_id, status, betrieb, angebotsform, bemerkung, produktion";
 
 /** Status ausser «offerte»: Offerten werden unter Offerten geführt und über «Offerte bestätigen» zum Anlass. */
 export const STATUS: { wert: string; label: string; pill: "ok" | "info" | "warn" | "neutral" }[] = [
@@ -28,9 +28,16 @@ export const STATUS: { wert: string; label: string; pill: "ok" | "info" | "warn"
 export const statusLabel = (s: string) => STATUS.find((x) => x.wert === s)?.label ?? s;
 export const statusPill = (s: string) => STATUS.find((x) => x.wert === s)?.pill ?? "neutral";
 
+/** Produktion in den Wellen der Saison oder pro Anlass (Kleinanlass, Küchenpass «Kleinanlässe»). Ein Kleinanlass hat keine Saison. */
+export const PRODUKTION: { wert: string; label: string }[] = [
+  { wert: "wellen", label: "in Wellen (Saison)" },
+  { wert: "anlass", label: "pro Anlass (Kleinanlass)" },
+];
+export const produktionLabel = (p: string) => PRODUKTION.find((x) => x.wert === p)?.label ?? p;
+
 export type Kopf = {
   nummer: string; name: string; kunde: string; datum: string; datum_bis: string; ort: string; gaeste: string;
-  vorlauf_tage: string; saison_id: string; status: string; betrieb: string; angebotsform: string; bemerkung: string;
+  vorlauf_tage: string; saison_id: string; status: string; betrieb: string; angebotsform: string; bemerkung: string; produktion: string;
 };
 
 const text = (v: string | null | undefined) => v ?? "";
@@ -41,6 +48,7 @@ export function kopfAus(a: Anlass): Kopf {
     nummer: text(a.nummer), name: a.name, kunde: text(a.kunde), datum: text(a.datum), datum_bis: text(a.datum_bis),
     ort: text(a.ort), gaeste: a.gaeste === null ? "" : String(a.gaeste), vorlauf_tage: String(a.vorlauf_tage),
     saison_id: text(a.saison_id), status: a.status, betrieb: text(a.betrieb), angebotsform: text(a.angebotsform), bemerkung: text(a.bemerkung),
+    produktion: a.produktion,
   };
 }
 
@@ -70,10 +78,12 @@ export function kopfUpdate(k: Kopf): { update: T["anlass"]["Update"] } | { fehle
   if (vorlauf === undefined || vorlauf === null) return { fehler: "Vorlauf: ganze Zahl Tage von 0 bis 60." };
   if (k.datum && k.datum_bis && k.datum_bis < k.datum) return { fehler: "Datum bis liegt vor dem Datum." };
   if (!STATUS.some((s) => s.wert === k.status)) return { fehler: "Status wählen." };
+  if (!PRODUKTION.some((p) => p.wert === k.produktion)) return { fehler: "Produktion wählen." };
+  const klein = k.produktion === "anlass";
   return {
     update: {
       nummer: leer(k.nummer), name: k.name.trim(), kunde: leer(k.kunde), datum: k.datum || null, datum_bis: k.datum_bis || null,
-      ort: leer(k.ort), gaeste, vorlauf_tage: vorlauf, saison_id: k.saison_id || null, status: k.status,
+      ort: leer(k.ort), gaeste, vorlauf_tage: vorlauf, saison_id: klein ? null : k.saison_id || null, status: k.status, produktion: k.produktion,
       betrieb: k.betrieb || null, angebotsform: k.angebotsform || null, bemerkung: leer(k.bemerkung),
     },
   };

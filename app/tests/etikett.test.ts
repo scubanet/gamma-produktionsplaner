@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { etikettEingabe, etikettFormular, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis, type EtikettVorschlag } from "../lib/etikett";
 
 const v = (p: Partial<EtikettVorschlag>): EtikettVorschlag => ({
-  allergene: "siehe Rezept", beutel: 6, beutel_g: 2000, beutel_rest: 6, beutel_vorhanden: 0, einheit: "kg", herleitung: "", kategorie: "Sauce",
-  komponente_id: "k", lagerung: "0–2 °C", liter_annahme: false, menge_pro_beutel: 2, menge_vorhanden: 0, menge_welle: 10, produkt: "Portweinjus",
-  produkt_code: "P0123", regeneration: "Herd", saison_id: "s", status: "gerechnet", tk: false, welle_nr: 1, ...p,
+  allergene: "siehe Rezept", beutel: 6, beutel_rest: 6, beutel_vorhanden: 0, einheit: "kg", herleitung: "", kategorie: "Sauce",
+  lagerung: "0–2 °C", liter_annahme: false, menge_pro_beutel: 2, menge_vorhanden: 0, produkt: "Portweinjus",
+  produkt_code: "P0123", regeneration: "Herd", status: "gerechnet", tk: false, ...p,
 });
 const g = { produziert_am: "2026-12-22", haltbar_bis: "2027-01-12", haltbarkeit_tage: 21 };
 const f = { anzahl: "6", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "" };

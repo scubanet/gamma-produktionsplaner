@@ -77,7 +77,8 @@ function Rezeptbibliothek() {
   const gespeichert = parameter.get("gespeichert") === "1";
   // Aus dem Küchenpass geöffnet (gleiches Fenster): Rückweg zur selben Welle.
   const welleZurueck = parameter.get("von") === "kueche" ? Number(parameter.get("welle")) : NaN;
-  const zurueckHref = Number.isInteger(welleZurueck) && welleZurueck > 0 ? `/kueche/?welle=${welleZurueck}` : null;
+  const anlaesseZurueck = parameter.get("von") === "kueche" && parameter.get("ansicht") === "anlaesse";
+  const zurueckHref = Number.isInteger(welleZurueck) && welleZurueck > 0 ? `/kueche/?welle=${welleZurueck}` : anlaesseZurueck ? "/kueche/?ansicht=anlaesse" : null;
   const [rezepte, setRezepte] = useState<Rezept[] | null>(null);
   const [listenFehler, setListenFehler] = useState<string | null>(null);
   const [suche, setSuche] = useState("");
@@ -145,7 +146,7 @@ function Rezeptbibliothek() {
     // Dasselbe Rezept nochmals: die Adresse ändert sich nicht, also gleich springen.
     if (neu === rezept?.slug) return zumKopf();
     gewaehlt.current = true;
-    router.replace(`/rezepte/?r=${encodeURIComponent(neu)}${zurueckHref ? `&von=kueche&welle=${welleZurueck}` : ""}`);
+    router.replace(`/rezepte/?r=${encodeURIComponent(neu)}${anlaesseZurueck ? "&von=kueche&ansicht=anlaesse" : zurueckHref ? `&von=kueche&welle=${welleZurueck}` : ""}`);
   };
   const zumKopfRef = useRef(zumKopf);
   const rezeptId = rezept?.id;

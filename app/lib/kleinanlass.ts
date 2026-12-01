@@ -1,0 +1,128 @@
+// Küchenpass «Kleinanlässe»: Produktion pro Anlass statt in Wellen (Migration kleinanlaesse, Spezifikation
+// docs/spezifikation-kleinanlaesse.md). Mengen, Produktionstag und Haltbarkeit rechnet die Datenbank
+// (View produktion_checkliste_anlass); hier wird nur gruppiert, gefiltert und Text gebildet.
+import type { Database } from "./database.types";
+import { formatDatum } from "./format";
+import type { PassFilter } from "./kueche";
+
+export type AnlassZeile = Database["public"]["Views"]["produktion_checkliste_anlass"]["Row"];
+export type AnlassKopf = { id: string; ort: string | null; gaeste: number | null; bemerkung: string | null };
+export type PassAnlass = {
+  anlassId: string;
+  nummer: string | null;
+  name: string;
+  datum: string | null;
+  produktionAm: string | null;
+  servicesOhneDatum: number;
+  zeilen: AnlassZeile[];
+};
+/** Ansicht des Küchenpasses: Wellen der Saison oder Kleinanlässe. Bleibt pro Gerät gespeichert. */
+export type PassAnsicht = "saison" | "anlaesse";
+
+export const anlassSchluessel = (anlassId: string, komponenteId: string) => `${anlassId}|${komponenteId}`;
+
+/** Wie lange ein Anlass nach seinem Datum noch im Pass steht (Spezifikation: 2 Tage). */
+export const NACHLAUF_TAGE = 2;
+
+/** Tag im Format JJJJ-MM-TT plus n Tage (ohne Zeitzone, reine Kalenderrechnung). */
+export function plusTage(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Heute in Zürich als JJJJ-MM-TT. */
+export function heuteZuerich(jetzt = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(jetzt);
+}
+
+/**
+ * Kleinanlässe für den Pass: nach Produktionstag (ohne Datum zuletzt), Zeilen nach Kategorie und Name.
+ * Vergangene Anlässe fallen NACHLAUF_TAGE nach dem Anlass weg; Anlässe ohne Datum bleiben stehen.
+ */
+export function passAnlaesse(zeilen: AnlassZeile[], heute: string): PassAnlass[] {
+  const m = new Map<string, PassAnlass>();
+  for (const z of zeilen) {
+    if (!z.anlass_id || !z.komponente_id) continue;
+    const a = m.get(z.anlass_id) ?? {
+      anlassId: z.anlass_id,
+      nummer: z.anlass_nummer,
+      name: z.anlass ?? "[Anlass]",
+      datum: z.anlass_datum,
+      produktionAm: z.produktion_am,
+      servicesOhneDatum: z.services_ohne_datum ?? 0,
+      zeilen: [],
+    };
+    a.zeilen.push(z);
+    m.set(z.anlass_id, a);
+  }
+  const grenze = plusTage(heute, -NACHLAUF_TAGE);
+  return [...m.values()]
+    .filter((a) => a.datum === null || a.datum >= grenze)
+    .sort((a, b) => (a.produktionAm ?? "9999").localeCompare(b.produktionAm ?? "9999") || a.name.localeCompare(b.name, "de-CH"))
+    .map((a) => ({
+      ...a,
+      zeilen: a.zeilen.sort(
+        (x, y) => (x.kategorie ?? "").localeCompare(y.kategorie ?? "", "de-CH") || (x.komponente ?? "").localeCompare(y.komponente ?? "", "de-CH"),
+      ),
+    }));
+}
+
+export function anlassErledigt(z: AnlassZeile, haken: Map<string, string | null>): boolean {
+  const k = anlassSchluessel(z.anlass_id ?? "", z.komponente_id ?? "");
+  return haken.has(k) ? haken.get(k) !== null : !!z.erledigt_am;
+}
+
+export function anlassStand(a: PassAnlass, haken: Map<string, string | null>): { erledigt: number; total: number } {
+  return { erledigt: a.zeilen.filter((z) => anlassErledigt(z, haken)).length, total: a.zeilen.length };
+}
+
+export function anlassFiltern(zeilen: AnlassZeile[], haken: Map<string, string | null>, filter: PassFilter): AnlassZeile[] {
+  if (filter === "alle") return zeilen;
+  return zeilen.filter((z) => anlassErledigt(z, haken) === (filter === "erledigt"));
+}
+
+export function anlassNachKategorie(zeilen: AnlassZeile[]): { kategorie: string; zeilen: AnlassZeile[] }[] {
+  const m = new Map<string, AnlassZeile[]>();
+  for (const z of zeilen) {
+    const k = z.kategorie ?? "[Kategorie]";
+    m.set(k, [...(m.get(k) ?? []), z]);
+  }
+  return [...m.entries()].map(([kategorie, zeilen]) => ({ kategorie, zeilen }));
+}
+
+/** Kennzeichen der Zeile wie «ohne Welle» im Wellenplan: Zukauf, à la minute vor Ort, Systemzuteilung offen. */
+export function artText(art: string | null): string | null {
+  if (art === "zukauf") return "Zukauf";
+  if (art === "vor_ort") return "à la minute vor Ort";
+  if (art === "offen") return "Systemzuteilung offen";
+  return null;
+}
+
+/** «Haltbar bis» einer Zeile, wie die Datenbank es rechnet (ab Tag des Abhakens, sonst ab Produktionstag). */
+export function anlassHaltbar(z: Pick<AnlassZeile, "haltbarkeit_tage" | "haltbar_bis" | "haltbar_grundlage" | "produziert_am">): string {
+  if (z.haltbarkeit_tage == null) return "haltbar bis [Haltbarkeit]";
+  if (!z.haltbar_bis) return "haltbar bis [Datum]";
+  const bis = `haltbar bis ${formatDatum(z.haltbar_bis)}`;
+  return z.haltbar_grundlage === "produziert" ? `produziert ${formatDatum(z.produziert_am ?? null)} · ${bis}` : bis;
+}
+
+/** Kopfzeile eines Anlasses: «Sa 05.12.2026 · Ort · 33 Gäste». */
+export function anlassUnterzeile(a: PassAnlass, kopf: AnlassKopf | undefined): string {
+  return [
+    a.datum ? formatDatum(a.datum) : "Service ohne Datum",
+    kopf?.ort || null,
+    kopf?.gaeste != null ? `${kopf.gaeste} Gäste` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function ansichtLesen(text: string | null): PassAnsicht {
+  return text === "anlaesse" ? "anlaesse" : "saison";
+}
+
+/** Sprung zur Rezeptkarte mit Rückweg zu den Kleinanlässen. */
+export function anlassRezeptHref(slug: string): string {
+  return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&ansicht=anlaesse`;
+}

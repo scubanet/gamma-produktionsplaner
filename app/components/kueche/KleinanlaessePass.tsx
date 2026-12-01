@@ -1,0 +1,265 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
+import { supabase } from "@/lib/supabase";
+import { alleSeiten } from "@/lib/seiten";
+import { fehlerText } from "@/lib/fehler";
+import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { passKonservierung, standText, type PassFilter } from "@/lib/kueche";
+import type { ZuteilungKurz } from "@/lib/produktionsliste";
+import {
+  anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassRezeptHref, anlassSchluessel, anlassStand, anlassUnterzeile,
+  artText, heuteZuerich, passAnlaesse, type AnlassKopf, type AnlassZeile,
+} from "@/lib/kleinanlass";
+import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
+
+type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
+
+async function laden(): Promise<Daten> {
+  const zeilen = await alleSeiten<AnlassZeile>((von, bis) =>
+    supabase.from("produktion_checkliste_anlass").select("*").order("produktion_am").order("anlass_id").order("komponente_id").range(von, bis),
+  );
+  const ids = [...new Set(zeilen.flatMap((z) => (z.anlass_id ? [z.anlass_id] : [])))];
+  const kompIds = [...new Set(zeilen.flatMap((z) => (z.komponente_id ? [z.komponente_id] : [])))];
+  const rezeptIds = [...new Set(zeilen.flatMap((z) => (z.rezept_id ? [z.rezept_id] : [])))];
+  const [k, zu, r] = await Promise.all([
+    ids.length ? supabase.from("anlass").select("id, ort, gaeste, bemerkung").in("id", ids) : Promise.resolve({ data: [], error: null }),
+    kompIds.length
+      ? supabase.from("komponente_zuteilung").select("id, produktion, lager_0_2, lager_tk, lager_trocken, rezept_id").in("id", kompIds)
+      : Promise.resolve({ data: [], error: null }),
+    rezeptIds.length ? supabase.from("rezept").select("id, slug").in("id", rezeptIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (k.error) throw k.error;
+  return {
+    zeilen,
+    koepfe: new Map(((k.data ?? []) as AnlassKopf[]).map((a) => [a.id, a])),
+    // Lagerung und Rezept sind Zusatz: fehlen sie, läuft der Pass trotzdem.
+    zuteilung: new Map(((zu.data ?? []) as ZuteilungKurz[]).flatMap((z) => (z.id ? [[z.id, z] as const] : []))),
+    slug: new Map(((r.data ?? []) as { id: string; slug: string }[]).map((x) => [x.id, x.slug])),
+  };
+}
+
+type Melde = { art: "ok" | "fehler"; text: string; z: AnlassZeile; an: boolean };
+
+/**
+ * Küchenpass «Kleinanlässe»: pro Anlass die Komponenten zum Abhaken und Etikettieren, kurz vor dem Anlass.
+ * Häkchen speichert produktion_aufgabe_anlass; Zeitpunkt, Person und Produktionstag setzt die Datenbank.
+ */
+export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
+  const [daten, setDaten] = useState<Daten | undefined>(undefined);
+  const [fehler, setFehler] = useState<string | null>(null);
+  // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
+  const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
+  const [filter, setFilter] = useState<PassFilter>("offen");
+  const [wahl, setWahl] = useState<string | null>(null);
+  const [melde, setMelde] = useState<Melde | null>(null);
+  const [etiketten, setEtiketten] = useState<AnlassZeile | null>(null);
+  const [stand0, setStand0] = useState<Date | null>(null);
+  const [laedtNach, setLaedtNach] = useState(false);
+  const laeuft = useRef(new Set<string>());
+  const laedt = useRef(false);
+
+  const nachladen = useCallback((melden: boolean) => {
+    if (laedt.current) return;
+    laedt.current = true;
+    setLaedtNach(true);
+    laden()
+      .then(
+        (d) => {
+          setDaten(d);
+          // Zeilen, die gerade gespeichert werden, behalten ihr Häkchen auf dem Gerät.
+          setHaken((jetzt) => new Map([...jetzt].filter(([k]) => laeuft.current.has(k))));
+          setStand0(new Date());
+          setFehler(null);
+        },
+        (e: Error) => melden && setFehler(fehlerText(e)),
+      )
+      .finally(() => {
+        laedt.current = false;
+        setLaedtNach(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    nachladen(true);
+    const sichtbar = () => document.visibilityState === "visible" && nachladen(false);
+    document.addEventListener("visibilitychange", sichtbar);
+    window.addEventListener("focus", sichtbar);
+    const takt = window.setInterval(sichtbar, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", sichtbar);
+      window.removeEventListener("focus", sichtbar);
+      window.clearInterval(takt);
+    };
+  }, [nachladen]);
+
+  const anlaesse = useMemo(() => passAnlaesse(daten?.zeilen ?? [], heuteZuerich()), [daten]);
+  const anlass = anlaesse.find((a) => a.anlassId === wahl) ?? anlaesse[0] ?? null;
+  const kopf = anlass ? daten?.koepfe.get(anlass.anlassId) : undefined;
+  const stand = anlass ? anlassStand(anlass, haken) : { erledigt: 0, total: 0 };
+  const gruppen = anlass ? anlassNachKategorie(anlassFiltern(anlass.zeilen, haken, filter)) : [];
+
+  async function abhaken(z: AnlassZeile, an: boolean) {
+    if (!z.anlass_id || !z.komponente_id) return;
+    setMelde(null);
+    const k = anlassSchluessel(z.anlass_id, z.komponente_id);
+    laeuft.current.add(k);
+    setHaken((m) => new Map(m).set(k, an ? new Date().toISOString() : null));
+    const r = await supabase
+      .from("produktion_aufgabe_anlass")
+      .upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am: an ? new Date().toISOString() : null })
+      .select("anlass_id");
+    laeuft.current.delete(k);
+    if (r.error) {
+      setHaken((m) => {
+        const neu = new Map(m);
+        neu.delete(k);
+        return neu;
+      });
+      setMelde({ art: "fehler", text: `${z.komponente} nicht gespeichert: ${fehlerText(r.error)}`, z, an });
+      return;
+    }
+    setMelde({ art: "ok", text: an ? `${z.komponente} erledigt.` : `${z.komponente} wieder offen.`, z, an });
+    nachladen(false);
+  }
+
+  return (
+    <>
+      <header className="pl-head">
+        <div>
+          <div className="pl-crumb">Produktion Hünenberg · Kleinanlässe</div>
+          <h1 className="pl-h1">{anlass ? anlass.name : "Kleinanlässe"}</h1>
+          {anlass ? (
+            <div className="pl-sub">
+              {anlassUnterzeile(anlass, kopf)} · Produktion {anlass.produktionAm ? formatDatum(anlass.produktionAm) : "[Datum]"}
+            </div>
+          ) : null}
+        </div>
+      </header>
+
+      {umschalter}
+
+      {fehler ? <Notice role="alert" title="Kleinanlässe nicht geladen">{fehler}</Notice> : null}
+      {daten === undefined && !fehler ? <Skeleton variant="zeile" label="Kleinanlässe werden geladen" /> : null}
+      {daten && !anlaesse.length ? (
+        <Notice title="Keine Kleinanlässe">
+          Ein Anlass erscheint hier, wenn er bestätigt ist und im Kopf des Anlasses «Produktion: pro Anlass (Kleinanlass)» gewählt ist.
+        </Notice>
+      ) : null}
+
+      {anlass ? (
+        <>
+          {anlaesse.length > 1 ? (
+            <SegmentedControl
+              label="Anlass"
+              value={anlass.anlassId}
+              onChange={(v) => setWahl(v)}
+              options={anlaesse.map((a) => ({ value: a.anlassId, label: `${a.name} · ${a.datum ? formatDatum(a.datum).slice(0, 6) : "[Datum]"}` }))}
+            />
+          ) : null}
+
+          {anlass.servicesOhneDatum > 0 ? <Notice title="Service ohne Datum">Mindestens ein Service dieses Anlasses hat kein Datum; der Produktionstag rechnet nur mit den Services mit Datum.</Notice> : null}
+          {kopf?.bemerkung ? (
+            <Notice title="Bemerkung zum Anlass">
+              <span style={{ whiteSpace: "pre-line" }}>{kopf.bemerkung}</span>
+            </Notice>
+          ) : null}
+
+          <div className="pl-list-row">
+            <span className="pl-lead pl-mono">{formatZahl(stand.erledigt)} / {formatZahl(stand.total)}</span>
+            <span className="pl-progress" role="progressbar" aria-label={`${anlass.name} erledigt`} aria-valuemin={0} aria-valuemax={stand.total} aria-valuenow={stand.erledigt}>
+              <span className="pl-progress__bar" style={{ width: `${stand.total ? (stand.erledigt / stand.total) * 100 : 0}%` }} />
+            </span>
+          </div>
+          <div className="pl-actions">
+            <span className="pl-small">{standText(stand0)}; lädt jede Minute nach</span>
+            <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
+          </div>
+
+          <SegmentedControl
+            label="Anzeigen"
+            value={filter}
+            onChange={(v) => setFilter(v as PassFilter)}
+            options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
+          />
+
+          {gruppen.length ? (
+            gruppen.map((g) => (
+              <section key={g.kategorie}>
+                <h2 className="pl-section-title">{g.kategorie}</h2>
+                {g.zeilen.map((z) => {
+                  const fertig = anlassErledigt(z, haken);
+                  const zuteilung = z.komponente_id ? daten?.zuteilung.get(z.komponente_id) : undefined;
+                  const slug = z.rezept_id ? daten?.slug.get(z.rezept_id) : undefined;
+                  const art = artText(z.art);
+                  // Haltbarkeit nur, wenn der geladene Stand zum Häkchen passt (sonst wäre die Grundlage falsch).
+                  const passt = (z.haltbar_grundlage === "produziert") === fertig;
+                  return (
+                    <div key={`${z.komponente_id}|${z.einheit_total}`} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
+                      <label className="pl-pass__haken">
+                        <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+                        <span className="pl-pass__text">
+                          <span className="pl-pass__name">{z.komponente}</span>
+                          <span className="pl-pass__lager">
+                            <span>{passKonservierung(zuteilung)}</span>
+                            <span>{passt ? anlassHaltbar(z) : "haltbar bis …"}</span>
+                          </span>
+                          {art ? (
+                            <span>
+                              <StatusPill status={z.art === "offen" ? "warn" : "info"}>{art}</StatusPill>
+                            </span>
+                          ) : null}
+                          {z.zustaendig ? <span className="pl-small">{z.zustaendig}</span> : null}
+                        </span>
+                        <span className="pl-pass__menge">
+                          {z.menge === null ? `[Menge]${z.zeilen_ohne_menge ? ` (${z.zeilen_ohne_menge} ohne Menge)` : ""}` : formatMenge(z.menge, z.einheit_total)}
+                        </span>
+                      </label>
+                      {fertig && z.erledigt_am ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
+                      ) : null}
+                      {slug ? (
+                        <a className="pl-pass__rezept" href={anlassRezeptHref(slug)} aria-label={`Rezept ${z.komponente}`}>Rezept</a>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </section>
+            ))
+          ) : (
+            <p className="pl-muted" role="status">
+              {filter === "offen" ? `${anlass.name} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten für diesen Anlass."}
+            </p>
+          )}
+
+          <p className="pl-small">
+            Menge aus dem Menü des Anlasses (Gäste × Menge pro Gast). Produktionstag = erster Service minus Vorlauf. «Haltbar bis» rechnet ab dem Tag des Abhakens, sonst ab dem Produktionstag. Kleinanlässe zählen nicht zu den Wellen der Saison.
+          </p>
+        </>
+      ) : null}
+
+      {etiketten && etiketten.anlass_id && etiketten.komponente_id ? (
+        <EtikettenDialog
+          key={anlassSchluessel(etiketten.anlass_id, etiketten.komponente_id)}
+          herkunft={{ art: "anlass", anlassId: etiketten.anlass_id, anlass: etiketten.anlass ?? "[Anlass]" }}
+          komponenteId={etiketten.komponente_id}
+          komponente={etiketten.komponente ?? "[Komponente]"}
+          einheit={etiketten.einheit_total}
+          grundlage={{ produziert_am: etiketten.produziert_am, haltbar_bis: etiketten.haltbar_bis, haltbarkeit_tage: etiketten.haltbarkeit_tage }}
+          onClose={() => setEtiketten(null)}
+          onErstellt={() => nachladen(false)}
+        />
+      ) : null}
+
+      <Meldezeile
+        tone={melde?.art === "fehler" ? "fehler" : "status"}
+        actionLabel={melde ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
+        onAction={() => melde && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
+        onClose={() => setMelde(null)}
+      >
+        {melde?.text}
+      </Meldezeile>
+    </>
+  );
+}

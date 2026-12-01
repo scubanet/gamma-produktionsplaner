@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { istGeaendert } from "@/lib/ungespeichert";
 import { Ungespeichert } from "@/components/Ungespeichert";
 import { formatDatum, formatZahl } from "@/lib/format";
-import { ANLASS_SPALTEN, STATUS, fehlerText, kopfAus, kopfUpdate, statusLabel, type Anlass, type Kopf } from "@/lib/anlass";
+import { ANLASS_SPALTEN, PRODUKTION, STATUS, fehlerText, kopfAus, kopfUpdate, produktionLabel, statusLabel, type Anlass, type Kopf } from "@/lib/anlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 
@@ -52,6 +52,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
       ["Datum von", anlass.datum ? formatDatum(anlass.datum) : null],
       ["Datum bis", anlass.datum_bis ? formatDatum(anlass.datum_bis) : null],
       ["Ort", anlass.ort],
+      ["Produktion", produktionLabel(anlass.produktion)],
       ["Saison", stamm.saisons.find((s) => s.id === anlass.saison_id)?.name],
       ["Vorlauf (Tage)", String(anlass.vorlauf_tage)],
       ["Status", statusLabel(anlass.status)],
@@ -91,13 +92,23 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
           <TextField id="datum-bis" type="date" label="Datum bis" value={k.datum_bis} onChange={(e) => set({ datum_bis: wert(e) })} hint="leer bei eintägigem Anlass" />
           <TextField id="ort" label="Ort" value={k.ort} onChange={(e) => set({ ort: wert(e) })} placeholder="[Ort]" />
           <Select
-            id="saison"
-            label="Saison"
-            value={k.saison_id}
-            onChange={(v) => set({ saison_id: v })}
-            options={[{ value: "", label: "[Saison wählen]" }, ...stamm.saisons.map((s) => ({ value: s.id, label: s.name }))]}
-            hint="ohne Saison zählt der Anlass nicht für Produktionswellen"
+            id="produktion"
+            label="Produktion"
+            value={k.produktion}
+            onChange={(v) => set(v === "anlass" ? { produktion: v, saison_id: "" } : { produktion: v })}
+            options={PRODUKTION.map((p) => ({ value: p.wert, label: p.label }))}
+            hint={k.produktion === "anlass" ? "Küchenpass «Kleinanlässe»; zählt nicht für die Wellen der Saison" : "in den Wellen der Saison"}
           />
+          {k.produktion === "anlass" ? null : (
+            <Select
+              id="saison"
+              label="Saison"
+              value={k.saison_id}
+              onChange={(v) => set({ saison_id: v })}
+              options={[{ value: "", label: "[Saison wählen]" }, ...stamm.saisons.map((s) => ({ value: s.id, label: s.name }))]}
+              hint="ohne Saison zählt der Anlass nicht für Produktionswellen"
+            />
+          )}
           <TextField id="vorlauf" label="Vorlauf (Tage)" numeric value={k.vorlauf_tage} onChange={(e) => set({ vorlauf_tage: wert(e) })} hint="Anlieferung vor dem ersten Tag" />
           <Select id="status" label="Status" value={k.status} onChange={(v) => set({ status: v })} options={STATUS.map((s) => ({ value: s.wert, label: s.label }))} />
           <Select

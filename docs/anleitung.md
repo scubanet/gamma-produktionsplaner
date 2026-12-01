@@ -128,6 +128,17 @@ Für das Handy oder Tablet am Posten: eine Welle zum Abhaken.
 - Zuständig und Termine werden im Wellenplan geändert.
 - **Auf den Home-Bildschirm:** In Safari «Teilen» → «Zum Home-Bildschirm». Die App startet dann direkt im Küchenpass.
 
+### Kleinanlässe
+
+Kleine Anlässe (z.B. ein Leidessen) laufen nicht über die Wellen der Saison, sondern werden für sich produziert, kurz vor dem Anlass.
+
+- **Anlass als Kleinanlass kennzeichnen:** im Anlass oben «Produktion: pro Anlass (Kleinanlass)» wählen und speichern. Ein Kleinanlass hat keine Saison; das Feld «Saison» verschwindet. Er zählt dann nicht mehr für Wellen, Einkauf, Packliste und Lagerbedarf der Saison.
+- **Im Küchenpass** oben «Kleinanlässe» wählen (die Wahl bleibt auf dem Gerät). Es erscheinen die bestätigten oder durchgeführten Kleinanlässe nach Produktionstag; zwei Tage nach dem Anlass fallen sie weg. Gibt es mehrere, lässt sich oben wechseln.
+- Kopf: Name, Datum, Ort, Gäste und Produktionstag (erster Service minus Vorlauf). Die Bemerkung des Anlasses (z.B. Allergien) steht darunter.
+- Pro Komponente: Menge aus dem Menü des Anlasses, abhaken, «Rezept», nach dem Abhaken «Etiketten» – wie bei den Wellen. Zukauf, «à la minute vor Ort» und «Systemzuteilung offen» sind gekennzeichnet.
+- Ohne Systemzuteilung fehlt die Haltbarkeit («haltbar bis [Haltbarkeit]»); ohne Füllmenge pro Beutel am Rezept gibt es keinen Vorschlag für die Anzahl Beutel.
+- Nicht dabei: Einkauf, Packliste, Scannen und Aufwand pro Anlass.
+
 ## Lager
 
 Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küchenpass Etiketten angelegt werden.

@@ -5,6 +5,7 @@ import { formatDatum } from "../lib/format";
 const anlass: Anlass = {
   id: "a", nummer: "W-2026-01", name: "Spengler Cup", kunde: null, datum: "2026-12-26", datum_bis: "2026-12-31", ort: "Davos",
   gaeste: 550, vorlauf_tage: 1, saison_id: "s", status: "bestaetigt", betrieb: "catering", angebotsform: "buffet", bemerkung: "Anlieferung klären",
+  produktion: "wellen",
 };
 
 describe("Kopf", () => {
@@ -13,6 +14,7 @@ describe("Kopf", () => {
       update: {
         nummer: "W-2026-01", name: "Spengler Cup", kunde: null, datum: "2026-12-26", datum_bis: "2026-12-31", ort: "Davos", gaeste: 550,
         vorlauf_tage: 1, saison_id: "s", status: "bestaetigt", betrieb: "catering", angebotsform: "buffet", bemerkung: "Anlieferung klären",
+        produktion: "wellen",
       },
     });
   });
@@ -24,6 +26,10 @@ describe("Kopf", () => {
     expect(kopfUpdate({ ...k, datum_bis: "2026-12-01" })).toHaveProperty("fehler");
     expect(kopfUpdate({ ...k, status: "offerte" })).toHaveProperty("fehler");
     expect(kopfUpdate({ ...k, gaeste: "", saison_id: "" })).toMatchObject({ update: { gaeste: null, saison_id: null } });
+    expect(kopfUpdate({ ...k, produktion: "x" })).toHaveProperty("fehler");
+  });
+  it("ein Kleinanlass hat keine Saison", () => {
+    expect(kopfUpdate({ ...kopfAus(anlass), produktion: "anlass" })).toMatchObject({ update: { produktion: "anlass", saison_id: null } });
   });
 });
 

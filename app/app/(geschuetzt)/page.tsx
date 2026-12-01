@@ -70,7 +70,9 @@ export default function Leitstand() {
   // Offerten gehören zum Verkauf: Stufen ohne die Seite Offerten sehen sie auch hier nicht.
   const anlaesse = d ? (sichtbar(stufe, "/offerten") ? d.anlaesse : d.anlaesse.filter((a) => a.status !== "offerte")) : [];
   const naechster = d ? naechsterAnlass(anlaesse) : null;
-  const saisonId = naechster?.saison_id ?? null;
+  // Kleinanlässe haben keine Saison: Wellen, Rezepte und Liste zeigen die Saison des nächsten Anlasses mit Saison.
+  const naechsterSaison = d ? naechsterAnlass(anlaesse.filter((a) => a.saison_id !== null)) : null;
+  const saisonId = naechsterSaison?.saison_id ?? null;
   const wellen = d ? d.wellen.filter((w) => saisonId !== null && w.saison_id === saisonId) : [];
   const stand = summe(wellen);
   const rez = rezepteStand(d?.rezepte ?? [], saisonId);
@@ -108,7 +110,7 @@ export default function Leitstand() {
     <>
       <header className="pl-head">
         <div>
-          <div className="pl-crumb">GAMMA Catering{naechster?.saison ? ` · ${naechster.saison.name}` : ""}</div>
+          <div className="pl-crumb">GAMMA Catering{naechsterSaison?.saison ? ` · ${naechsterSaison.saison.name}` : ""}</div>
           <h1 className="pl-h1">Leitstand</h1>
         </div>
         {d ? (
@@ -138,7 +140,7 @@ export default function Leitstand() {
           </section>
 
           <section>
-            <h2 className="pl-section-title">Produktionswellen{naechster?.saison ? ` ${naechster.saison.name}` : ""}</h2>
+            <h2 className="pl-section-title">Produktionswellen{naechsterSaison?.saison ? ` ${naechsterSaison.saison.name}` : ""}</h2>
             {wellen.length ? (
               wellen.map((w) => (
                 <div key={w.welle_nr} className="pl-list-row">

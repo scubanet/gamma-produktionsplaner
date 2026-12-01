@@ -253,6 +253,14 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 - **Gewicht (Migration 46):** `kiste_gewicht` rechnet pro Kiste Netto (Beutel in kg, 1 l = 1 kg als Annahme), Tara aus dem Gebinde der Kiste (`kiste.gebinde_id`, beim Anlegen gewählt; ohne Angabe das einzige aktive Gebinde) und Brutto, sofern vollständig. Im Soll gilt als Planwert die Tara des Gebindes am Rezept. `logistik_gewicht` zeigt pro Spiel und Transportart das Soll aus dem Bedarf (Kisten: pro Produkt Bedarf ÷ Füllmenge pro Gebinde, aufgerundet) und das Ist aus den gepackten Kisten. Was sich nicht wiegen lässt, steht als Anzahl daneben (Produkte in Stück, ohne Menge, ohne Füllmenge, ohne Tara) und das betroffene Total ist leer. Transportart leer = Lagerart fehlt. Keine Obergrenze pro Kiste, keine Prüfung der Nutzlast.
 - Noch nicht gebaut: Anhalt «rund n Beutel» in der Packliste (mit `komponente_packmass` seit Migration 46 möglich), ZPL für das Kisten-Etikett (Etappe 3).
 
+### Kleinanlässe (Migration 20261201104129)
+
+- `anlass.produktion`: `wellen` (Standard) oder `anlass` (Kleinanlass). Check: ein Kleinanlass hat keine Saison (`saison_id` leer). Damit fällt er aus allen Saison-Views (Wellen, Einkauf, Packliste, Lagerbedarf), die über `anlass.saison_id` laufen. Abweichung von der Spezifikation, die jede Saison-View einzeln filtern wollte.
+- `produktion_aufgabe_anlass` (Schlüssel `anlass_id`, `komponente_id`): Häkchen pro Kleinanlass; Stempel-Trigger `produktion_aufgabe_stempel` wie bei den Wellen, «Küche» darf «Zuständig» nicht setzen. Lesen, anlegen, ändern alle ausser «Scannen», löschen nur die Planung.
+- `produktion_checkliste_anlass`: Zeile pro Kleinanlass (bestätigt oder durchgeführt), Komponente und Einheit; Produktionstag = frühestes Service-Datum minus `vorlauf_tage`; `art` offen, ok, zukauf, vor_ort; Haltbarkeit ab Tag des Abhakens, sonst ab Produktionstag.
+- Etiketten: `charge.anlass_id` (dann ohne Saison und Welle), Eindeutigkeit über Komponente, Saison, Welle, Anlass und Produktionstag. `etikett_vorschlag_anlass` (gleiche Spalten wie `etikett_vorschlag`, Menge in `menge_anlass`), Funktion `etiketten_erstellen_anlass`.
+- Kontrolle nach dem Umstellen von «Leidessen Roffi» (01.12.2026): Saison Winter 2026/27 mit 11 Services, 82 Komponenten mit Welle, 2 Wellen im Vorschlag; Roffi mit 29 Zeilen, Produktionstag 04.12.2026.
+
 ## Einstellungen (Tabelle `einstellung`)
 
 | Schlüssel | Wert | Bedeutung |

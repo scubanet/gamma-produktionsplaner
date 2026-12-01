@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
@@ -12,6 +12,8 @@ import type { Vorschlag } from "@/lib/wellen";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
+import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
+import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 
@@ -45,7 +47,46 @@ async function stammLaden(): Promise<Stamm> {
 type Melde = { art: "ok" | "fehler"; text: string; z: PassZeile; an: boolean };
 const MELDE_DAUER = 6000;
 
+const ANSICHT_SPEICHER = "gamma.kuechenpass.ansicht";
+
+/** Ansicht beim Öffnen: aus der Adresse (Rückweg von der Rezeptkarte), sonst wie zuletzt auf diesem Gerät, sonst die Saison. */
+function ansichtStart(): PassAnsicht {
+  if (typeof window === "undefined") return "saison";
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("welle")) return "saison";
+  if (p.get("ansicht")) return ansichtLesen(p.get("ansicht"));
+  try {
+    return ansichtLesen(window.localStorage.getItem(ANSICHT_SPEICHER));
+  } catch {
+    return "saison";
+  }
+}
+
+/** Küchenpass: oben die Wahl «Saison» (Wellen) oder «Kleinanlässe» (Produktion pro Anlass). Die Wahl bleibt pro Gerät. */
 export default function Kuechenpass() {
+  // Wie die Wahl der Welle: direkt aus Adresse und Gerät (der geschützte Bereich rendert erst nach der Anmeldung im Browser).
+  const [ansicht, setAnsicht] = useState<PassAnsicht>(ansichtStart);
+  const umschalter = (
+    <SegmentedControl
+      label="Produktion"
+      value={ansicht}
+      onChange={(v) => {
+        const a = ansichtLesen(v);
+        setAnsicht(a);
+        try {
+          window.localStorage.setItem(ANSICHT_SPEICHER, a);
+        } catch {
+          // Ohne Speicher (privates Fenster) gilt die Wahl bis zum Neuladen.
+        }
+        window.history.replaceState(null, "", a === "anlaesse" ? "/kueche/?ansicht=anlaesse" : "/kueche/");
+      }}
+      options={[{ value: "saison", label: "Saison" }, { value: "anlaesse", label: "Kleinanlässe" }]}
+    />
+  );
+  return ansicht === "anlaesse" ? <KleinanlaessePass umschalter={umschalter} /> : <KuechenpassSaison umschalter={umschalter} />;
+}
+
+function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const planen = darf(useStufe(), "planen");
   const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -203,6 +244,8 @@ export default function Kuechenpass() {
         </div>
       </header>
 
+      {umschalter}
+
       {fehler ? <Notice role="alert" title="Küchenpass nicht geladen">{fehler}</Notice> : null}
       {daten === null ? <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice> : null}
       {daten && !wellen.length ? (
@@ -306,10 +349,9 @@ export default function Kuechenpass() {
       {etiketten && daten ? (
         <EtikettenDialog
           key={schluessel(etiketten.komponenteId, etiketten.nr)}
-          saisonId={daten.saisonId}
+          herkunft={{ art: "welle", saisonId: daten.saisonId, welle: etiketten.nr }}
           komponenteId={etiketten.komponenteId}
           komponente={etiketten.komponente}
-          welle={etiketten.nr}
           einheit={etiketten.einheit}
           grundlage={(() => {
             const c = checkliste.get(schluessel(etiketten.komponenteId, etiketten.nr));

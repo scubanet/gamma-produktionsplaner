@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassSchluessel, anlassStand, ansichtLesen, artText, heuteZuerich,
+  passAnlaesse, plusTage, type AnlassZeile,
+} from "../lib/kleinanlass";
+
+const z = (p: Partial<AnlassZeile>): AnlassZeile =>
+  ({
+    anlass_id: "a1", anlass_nummer: null, anlass: "Leidessen Roffi", anlass_datum: "2026-12-05", services_ohne_datum: 0, produktion_am: "2026-12-04",
+    kategorie: "Vorspeise", komponente_id: "k1", komponente: "Rindscarpaccio", menge: 0.99, einheit_total: "kg", zeilen_ohne_menge: 0, art: "ok",
+    haltbarkeit_tage: 3, rezept_id: null, zustaendig: null, erledigt_am: null, erledigt_von: null, produziert_am: null, haltbar_bis: "2026-12-07",
+    haltbar_grundlage: "geplant", ...p,
+  }) as AnlassZeile;
+
+describe("Küchenpass Kleinanlässe", () => {
+  const zeilen = [
+    z({ komponente_id: "k2", komponente: "Suppe", kategorie: "Suppe" }),
+    z({ komponente_id: "k1" }),
+    z({ anlass_id: "a2", anlass: "Apéro Gemeinde", anlass_datum: "2026-12-12", produktion_am: "2026-12-11" }),
+    z({ anlass_id: "a0", anlass: "Vorbei", anlass_datum: "2026-11-28", produktion_am: "2026-11-27" }),
+  ];
+
+  it("gruppiert pro Anlass nach Produktionstag, Zeilen nach Kategorie und Name", () => {
+    const a = passAnlaesse(zeilen, "2026-12-01");
+    expect(a.map((x) => [x.name, x.produktionAm, x.zeilen.map((r) => r.komponente)])).toEqual([
+      ["Leidessen Roffi", "2026-12-04", ["Suppe", "Rindscarpaccio"]],
+      ["Apéro Gemeinde", "2026-12-11", ["Rindscarpaccio"]],
+    ]);
+  });
+
+  it("lässt vergangene Anlässe 2 Tage nach dem Anlass wegfallen", () => {
+    expect(passAnlaesse(zeilen, "2026-11-30").map((x) => x.name)).toContain("Vorbei");
+    expect(passAnlaesse(zeilen, "2026-12-01").map((x) => x.name)).not.toContain("Vorbei");
+    expect(passAnlaesse([z({ anlass_datum: null, produktion_am: null })], "2027-06-01")).toHaveLength(1);
+  });
+
+  it("zählt Häkchen aus der Datenbank und vom Gerät", () => {
+    const [a] = passAnlaesse([z({ erledigt_am: "2026-12-04T07:00:00Z" }), z({ komponente_id: "k2" })], "2026-12-01");
+    expect(anlassStand(a, new Map())).toEqual({ erledigt: 1, total: 2 });
+    const geraet = new Map([[anlassSchluessel("a1", "k2"), "2026-12-04T08:00:00Z"], [anlassSchluessel("a1", "k1"), null]]);
+    expect(anlassStand(a, geraet)).toEqual({ erledigt: 1, total: 2 });
+    expect(anlassErledigt(a.zeilen.find((r) => r.komponente_id === "k2")!, geraet)).toBe(true);
+    expect(anlassFiltern(a.zeilen, new Map(), "offen").map((r) => r.komponente_id)).toEqual(["k2"]);
+  });
+
+  it("gruppiert nach Kategorie", () => {
+    expect(anlassNachKategorie([z({}), z({ kategorie: "Suppe" }), z({})]).map((g) => [g.kategorie, g.zeilen.length])).toEqual([["Vorspeise", 2], ["Suppe", 1]]);
+  });
+
+  it("kennzeichnet Zukauf, vor Ort und offene Zuteilung", () => {
+    expect([artText("zukauf"), artText("vor_ort"), artText("offen"), artText("ok")]).toEqual(["Zukauf", "à la minute vor Ort", "Systemzuteilung offen", null]);
+  });
+
+  it("zeigt die Haltbarkeit mit Platzhaltern", () => {
+    expect(anlassHaltbar(z({}))).toBe("haltbar bis 07.12.2026");
+    expect(anlassHaltbar(z({ haltbarkeit_tage: null, haltbar_bis: null }))).toBe("haltbar bis [Haltbarkeit]");
+    expect(anlassHaltbar(z({ haltbar_grundlage: "produziert", produziert_am: "2026-12-03", haltbar_bis: "2026-12-06" }))).toBe("produziert 03.12.2026 · haltbar bis 06.12.2026");
+  });
+
+  it("rechnet Kalendertage und liest die Ansicht", () => {
+    expect(plusTage("2026-12-01", -2)).toBe("2026-11-29");
+    expect(plusTage("2026-12-31", 1)).toBe("2027-01-01");
+    expect(heuteZuerich(new Date("2026-12-03T23:30:00Z"))).toBe("2026-12-04");
+    expect([ansichtLesen("anlaesse"), ansichtLesen("x"), ansichtLesen(null)]).toEqual(["anlaesse", "saison", "saison"]);
+  });
+});
