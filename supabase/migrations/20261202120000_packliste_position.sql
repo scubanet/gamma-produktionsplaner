@@ -149,12 +149,13 @@ with lagerung as (
           where ki.service_id = p.service_id and ki.zustand <> 'aufgeloest'
             and exists (select 1 from lagereinheit e join charge c on c.id = e.charge_id
                         where e.kiste_id = ki.id and e.zustand in ('in_kiste', 'verbraucht') and c.produkt_id = p.produkt_id and e.einheit = p.einheit)) as kisten_text,
-         (select count(*)::int from lagereinheit e join charge c on c.id = e.charge_id
-          where e.zustand = 'im_lager' and c.produkt_id = p.produkt_id and e.einheit = p.einheit
-            and c.verbrauchen_bis >= coalesce(p.datum, (now() at time zone 'Europe/Zurich')::date)) as lager_beutel,
-         (select sum(e.menge) from lagereinheit e join charge c on c.id = e.charge_id
-          where e.zustand = 'im_lager' and c.produkt_id = p.produkt_id and e.einheit = p.einheit
-            and c.verbrauchen_bis >= coalesce(p.datum, (now() at time zone 'Europe/Zurich')::date)) as lager_menge
+         -- Aus lager_einheit, damit ein eigenes Verbrauchsdatum des Beutels (z.B. nach dem Rückschub) mitzählt.
+         (select count(*)::int from lager_einheit e
+          where e.zustand = 'im_lager' and e.produkt_id = p.produkt_id and e.einheit = p.einheit
+            and e.verbrauchen_bis >= coalesce(p.datum, (now() at time zone 'Europe/Zurich')::date)) as lager_beutel,
+         (select sum(e.menge) from lager_einheit e
+          where e.zustand = 'im_lager' and e.produkt_id = p.produkt_id and e.einheit = p.einheit
+            and e.verbrauchen_bis >= coalesce(p.datum, (now() at time zone 'Europe/Zurich')::date)) as lager_menge
   from packliste p
   left join lagerung l on l.produkt_id = p.produkt_id
 ), abhaken as (

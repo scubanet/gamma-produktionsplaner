@@ -165,6 +165,16 @@ Am Handy unter «Scannen», wie Einkaufen mit Einkaufszettel.
 - **Positionen ohne Etikett** (Zukauf, vor Ort, Systemzuteilung offen): Häkchen antippen. Ist gerade eine Kiste gewählt, kommt die Position in diese Kiste («in Kühlbox 2»), sonst steht sie ohne Kiste. Nochmals antippen nimmt das Abhaken zurück, solange die Kiste offen ist. Abhaken geht nur mit Netz.
 - Alle Positionen zählen zum Fortschritt, auch «vor Ort» und «Systemzuteilung offen» (Entscheid 02.12.2026). Offene Positionen sind kein Fehler; «Packen beenden» geht jederzeit.
 
+**Rückschub nach dem Anlass** (Stufe «Rückschub», nur mit Netz):
+
+- Zurückgekommene Beutel scannen (eine Kiste zu scannen ist nicht nötig). Die App bucht nach den Regeln vom 02.12.2026:
+  - gekühlt (und Economat): zurück ins Lager, gleiches Verbrauchsdatum;
+  - TK: die App fragt «Noch gefroren» oder «Aufgetaut». Gefroren: zurück, gleiches Datum. Aufgetaut: entsorgen;
+  - TK Hot-Fill (Produktionssystem HF) aufgetaut: zurück, verbrauchen bis höchstens 20 Tage ab dem Tag des Auftauens (Feld «Aufgetaut am», Vorschlag: Tag des Services), nie über das bisherige Datum hinaus. Es entsteht ein Druckauftrag für ein neues Etikett;
+  - abgelaufen: entsorgen.
+- «Liste» zeigt pro Produkt «2 von 3 Beutel zurück · 1 entsorgt · 1 offen». Nicht zurückgescannte Beutel gelten beim Abschluss des Services als verbraucht.
+- Positionen ohne Etikett (z.B. Milch) bekommen unter «Ohne Etikett: Restmenge» die zurückgekommene Menge (0 = nichts zurück).
+
 ## Systemzuteilung
 
 Ersetzt die Kategorienblätter der Excel.

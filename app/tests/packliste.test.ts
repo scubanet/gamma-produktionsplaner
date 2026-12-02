@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abteilungen, entscheidOptionen, fortschrittBreite, fortschrittText, grundText, positionText, positionZuProdukt, serviceLabel, type Position, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
+import { abteilungen, rueckschubStand, rueckschubText, type RueckPosition, entscheidOptionen, fortschrittBreite, fortschrittText, grundText, positionText, positionZuProdukt, serviceLabel, type Position, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "../lib/scan-code";
 
 describe("Scan-Code lesen", () => {
@@ -139,5 +139,18 @@ describe("Packliste als Einkaufsliste", () => {
     expect(positionZuProdukt(liste, "p1")?.position).toBe("b");
     expect(positionZuProdukt(liste, null)).toBeUndefined();
     expect(serviceLabel({ anlass: "Leidessen Roffi", service: "Apéro riche", datum: "2026-12-05" }, { erledigt: 3, positionen: 30 } as never)).toBe("Leidessen Roffi · Apéro riche · 05.12.2026 · 3 von 30 Positionen");
+  });
+});
+
+describe("Rückschub", () => {
+  const r = (p: Partial<RueckPosition>) => ({ art: "beutel", mitgenommen: 3, zurueck: 0, entsorgt: 0, offen: 3, erledigt: false, einheit: "kg", menge_mit: null, menge_zurueck: null, ...p }) as RueckPosition;
+  it("beschreibt Beutel und Restmengen", () => {
+    expect(rueckschubText(r({ zurueck: 2, entsorgt: 0, offen: 1 }))).toBe("2 von 3 Beutel zurück · 1 offen");
+    expect(rueckschubText(r({ zurueck: 1, entsorgt: 2, offen: 0 }))).toBe("1 von 3 Beutel zurück · 2 entsorgt");
+    expect(rueckschubText(r({ art: "abhaken", einheit: "l", menge_mit: 10, menge_zurueck: 3.5 }))).toBe("mitgenommen 10.00 l · zurück 3.50 l");
+    expect(rueckschubText(r({ art: "abhaken", einheit: "Stk", menge_mit: 4, menge_zurueck: null }))).toBe("mitgenommen 4 Stk · Rest noch nicht erfasst");
+  });
+  it("zählt erledigte Positionen", () => {
+    expect(rueckschubStand([r({ erledigt: true }), r({}), r({ art: "abhaken" })])).toEqual({ erledigt: 1, positionen: 3 });
   });
 });

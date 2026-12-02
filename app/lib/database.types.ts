@@ -2000,6 +2000,7 @@ export type Database = {
       }
       lagereinheit: {
         Row: {
+          aufgetaut_am: string | null
           charge_id: string
           einheit: string
           erstellt_am: string
@@ -2011,10 +2012,12 @@ export type Database = {
           menge: number
           seriennummer: string
           teilproduktion_id: string | null
+          verbrauchen_bis_neu: string | null
           zustand: string
         }
         ComputedFields: never
         Insert: {
+          aufgetaut_am?: string | null
           charge_id: string
           einheit: string
           erstellt_am?: string
@@ -2026,9 +2029,11 @@ export type Database = {
           menge: number
           seriennummer: string
           teilproduktion_id?: string | null
+          verbrauchen_bis_neu?: string | null
           zustand?: string
         }
         Update: {
+          aufgetaut_am?: string | null
           charge_id?: string
           einheit?: string
           erstellt_am?: string
@@ -2040,6 +2045,7 @@ export type Database = {
           menge?: number
           seriennummer?: string
           teilproduktion_id?: string | null
+          verbrauchen_bis_neu?: string | null
           zustand?: string
         }
         Relationships: [
@@ -3170,6 +3176,37 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
+      }
+      rueckschub_rest: {
+        Row: {
+          einheit: string
+          erfasst_am: string
+          erfasst_von: string | null
+          id: string
+          komponente_id: string
+          menge: number
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          einheit: string
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+          komponente_id: string
+          menge: number
+          service_id: string
+        }
+        Update: {
+          einheit?: string
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+          komponente_id?: string
+          menge?: number
+          service_id?: string
+        }
+        Relationships: []
       }
       saison: {
         Row: {
@@ -5130,6 +5167,7 @@ export type Database = {
       }
       etikett_beutel: {
         Row: {
+          aufgetaut_am: string | null
           allergene: string | null
           beutel_in_charge: number | null
           charge_id: string | null
@@ -6193,6 +6231,8 @@ export type Database = {
       }
       lager_einheit: {
         Row: {
+          datum_eigen: boolean | null
+          aufgetaut_am: string | null
           abgelaufen: boolean | null
           charge_id: string | null
           datum_annahme: boolean | null
@@ -7560,6 +7600,28 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
+      }
+      rueckschub_position: {
+        Row: {
+          art: string | null
+          code: string | null
+          einheit: string | null
+          entsorgt: number | null
+          erledigt: boolean | null
+          herleitung: string | null
+          komponente_id: string | null
+          menge_mit: number | null
+          menge_zurueck: number | null
+          mitgenommen: number | null
+          name: string | null
+          offen: number | null
+          position: string | null
+          produkt_id: string | null
+          service_id: string | null
+          zurueck: number | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       service_gericht_bedarf: {
         Row: {
@@ -9089,6 +9151,25 @@ export type Database = {
           p_menge: number
           p_produziert_am: string
           p_verbrauchen_bis?: string
+        }
+        Returns: Json
+      }
+      rest_erfassen: {
+        Args: {
+          p_einheit: string
+          p_komponente: string
+          p_menge: number
+          p_service: string
+        }
+        Returns: Json
+      }
+      beutel_rueckschub: {
+        Args: {
+          p_aufgetaut?: boolean
+          p_aufgetaut_am?: string
+          p_seriennummer: string
+          p_service: string
+          p_zeitpunkt?: string
         }
         Returns: Json
       }

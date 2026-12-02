@@ -212,3 +212,28 @@ export const positionZuProdukt = (positionen: Position[], produktId: string | nu
 export function serviceLabel(s: { anlass: string; service: string; datum: string | null }, f: Fortschritt | undefined): string {
   return [s.anlass, s.service, s.datum ? formatDatum(s.datum) : null, f ? fortschrittText(f) : null].filter(Boolean).join(" · ");
 }
+
+// --- Rückschub nach dem Anlass (Migration 20261202130000) ------------------------------------------------------------
+// Regeln (gekühlt, TK, aufgetaut, Hot-Fill) und Zahlen kommen aus der Datenbank (beutel_rueckschub, rueckschub_position).
+export type RueckPosition = V["rueckschub_position"]["Row"];
+
+/** Unterzeile im Rückschub: «2 von 3 Beutel zurück · 1 entsorgt · 1 offen» oder «mitgenommen 10.00 l · zurück 3.50 l». */
+export function rueckschubText(p: RueckPosition): string {
+  if (p.art === "abhaken") {
+    return [`mitgenommen ${formatMengeText(p.menge_mit, p.einheit)}`, p.menge_zurueck === null ? "Rest noch nicht erfasst" : `zurück ${formatMengeText(p.menge_zurueck, p.einheit)}`].join(" · ");
+  }
+  return [
+    `${formatZahl(p.zurueck ?? 0)} von ${formatZahl(p.mitgenommen ?? 0)} Beutel zurück`,
+    p.entsorgt ? `${formatZahl(p.entsorgt)} entsorgt` : null,
+    p.offen ? `${formatZahl(p.offen)} offen` : null,
+  ].filter(Boolean).join(" · ");
+}
+
+const formatMengeText = (wert: number | null, einheit: string | null): string =>
+  wert === null ? "[Menge]" : `${formatZahl(wert, einheit === "Stk" ? 0 : 2)} ${einheit ?? ""}`.trim();
+
+/** Stand des Rückschubs: erledigte Positionen (alle Beutel zurückgescannt bzw. Rest erfasst) von allen. */
+export const rueckschubStand = (liste: RueckPosition[]): { erledigt: number; positionen: number } => ({
+  erledigt: liste.filter((p) => p.erledigt).length,
+  positionen: liste.length,
+});

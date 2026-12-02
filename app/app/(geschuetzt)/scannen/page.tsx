@@ -11,8 +11,8 @@ import { alleSeiten } from "@/lib/seiten";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
-  abteilungen, fortschrittBreite, fortschrittText, kisteTitel, kistenZustand, positionText, positionZuProdukt, serviceLabel, standText,
-  type Fortschritt, type Position, type ScanAntwort, type Zeile,
+  abteilungen, fortschrittBreite, fortschrittText, kisteTitel, kistenZustand, positionText, positionZuProdukt, rueckschubStand, rueckschubText, serviceLabel, standText,
+  type Fortschritt, type Position, type RueckPosition, type ScanAntwort, type Zeile,
 } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import { kameraFehler, kameraStarten, signal, type Kamera } from "@/lib/scan-kamera";
@@ -23,7 +23,7 @@ import {
 
 type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string } };
 type Gebinde = { id: string; name: string; art: string };
-type Modus = ScanStufe | "nachschlagen";
+type Modus = ScanStufe | "rueckschub" | "nachschlagen";
 type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
@@ -31,6 +31,7 @@ const STUFEN: { modus: Modus; titel: string; text: string }[] = [
   { modus: "packen", titel: "Packen", text: "Packliste abarbeiten: Beutel scannen, Positionen ohne Etikett abhaken" },
   { modus: "verladen", titel: "Verladen", text: "Kisten beim Beladen scannen" },
   { modus: "angekommen", titel: "Angekommen", text: "Kisten am Anlassort scannen" },
+  { modus: "rueckschub", titel: "Rückschub", text: "Nach dem Anlass: Beutel zurück ins Lager scannen, Restmengen erfassen" },
   { modus: "nachschlagen", titel: "Nachschlagen", text: "Angaben zu einem Beutel oder einer Kiste" },
 ];
 const TON: Record<string, "ok" | "warn" | "fehler"> = { gruen: "ok", gelb: "warn", rot: "fehler" };
@@ -76,6 +77,11 @@ export default function Scannen() {
   const [hervor, setHervor] = useState<string | null>(null);
   const [listeFilter, setListeFilter] = useState<"offen" | "alle">("offen");
   const [hakt, setHakt] = useState<string | null>(null);
+  // Rückschub: Liste, offene Frage bei TK-Ware (gefroren oder aufgetaut) und Eingaben der Restmengen.
+  const [rueck, setRueck] = useState<RueckPosition[] | null>(null);
+  const [frage, setFrage] = useState<{ seriennummer: string; hotFill: boolean } | null>(null);
+  const [auftauTag, setAuftauTag] = useState("");
+  const [reste, setReste] = useState<Record<string, string>>({});
   const [fehler, setFehler] = useState<string | null>(null);
   const [offen, setOffen] = useState<OffenerScan[]>([]);
   const [aktiv, setAktiv] = useState("");
@@ -97,7 +103,7 @@ export default function Scannen() {
   const verarbeitenRef = useRef<(text: string, bestaetigt?: boolean) => void>(() => {});
 
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
-  const scanModus = modus && modus !== "nachschlagen" ? modus : null;
+  const scanModus = modus && modus !== "nachschlagen" && modus !== "rueckschub" ? modus : null;
 
   useEffect(() => {
     Promise.all([
@@ -134,6 +140,16 @@ export default function Scannen() {
     },
     [],
   );
+
+  const rueckLaden = useCallback((service: string) =>
+    supabase.from("rueckschub_position").select("*").eq("service_id", service).order("art").order("name").then(
+      ({ data, error }) => {
+        if (error) return setFehler(fehlerText(error));
+        setRueck(data ?? []);
+        setFehler(null);
+      },
+      (e: Error) => setFehler(fehlerText(e)),
+    ), []);
 
   // Offene Scans senden, in der Reihenfolge, in der sie gescannt wurden. Bricht beim ersten Verbindungsfehler ab.
   const senden = useCallback(async () => {
@@ -178,6 +194,23 @@ export default function Scannen() {
     signal(e.farbe);
   }, []);
 
+  /** Rückschub eines Beutels; bei TK-Ware fragt die Datenbank zuerst «gefroren oder aufgetaut». Nur mit Netz. */
+  const rueckschub = useCallback(
+    async (seriennummer: string, aufgetaut?: boolean) => {
+      const r = await supabase.rpc("beutel_rueckschub", {
+        p_seriennummer: seriennummer, p_service: spielId,
+        ...(aufgetaut === undefined ? {} : { p_aufgetaut: aufgetaut }),
+        ...(aufgetaut && auftauTag ? { p_aufgetaut_am: auftauTag } : {}),
+      });
+      if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Rückschub geht nur mit Netz." : fehlerText(r.error) });
+      const a = r.data as unknown as ScanAntwort & { frage?: string; hot_fill?: boolean };
+      setFrage(a.frage === "aufgetaut" ? { seriennummer, hotFill: !!a.hot_fill } : null);
+      zeigen(a);
+      void rueckLaden(spielId);
+    },
+    [spielId, auftauTag, zeigen, rueckLaden],
+  );
+
   /** Ohne Netz: vorläufig prüfen und, wenn es passt, in die Warteschlange legen. */
   const ohneNetz = useCallback(
     async (scan: ScanInhalt) => {
@@ -205,6 +238,10 @@ export default function Scannen() {
       }
       beschaeftigt.current = true;
       try {
+        if (modus === "rueckschub") {
+          if (c.art === "kiste") return zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `Kiste ${c.code}: jetzt die Beutel darin scannen.` });
+          return await rueckschub(c.seriennummer);
+        }
         if (modus === "packen") {
           if (c.art === "kiste") {
             let k = stand?.vorrat.kisten.find((x) => x.code === c.code);
@@ -245,7 +282,7 @@ export default function Scannen() {
         beschaeftigt.current = false;
       }
     },
-    [modus, stand, aktiv, spielId, router, zeigen, ohneNetz, standLaden],
+    [modus, stand, aktiv, spielId, router, zeigen, ohneNetz, standLaden, rueckschub],
   );
   useEffect(() => {
     verarbeitenRef.current = verarbeiten;
@@ -295,7 +332,13 @@ export default function Scannen() {
     letzter.current = null;
     setStand(null);
     setModus(m);
-    if (m !== "nachschlagen") void standLaden(spielId);
+    setFrage(null);
+    setRueck(null);
+    if (m === "rueckschub") {
+      // Auftautag vorschlagen: der Tag des Services.
+      setAuftauTag(spiel?.datum ?? "");
+      void rueckLaden(spielId);
+    } else if (m !== "nachschlagen") void standLaden(spielId);
     void senden();
   }
 
@@ -376,6 +419,88 @@ export default function Scannen() {
   }
 
   const stufenTitel = STUFEN.find((s) => s.modus === modus)?.titel ?? "";
+
+  // 4r. Rückschub: was mitging, was zurück ist, was entsorgt wurde; Restmengen der Positionen ohne Etikett.
+  if (ansicht === "fehlt" && modus === "rueckschub") {
+    const st = rueckschubStand(rueck ?? []);
+    const beutel = (rueck ?? []).filter((p) => p.art === "beutel");
+    const ohne = (rueck ?? []).filter((p) => p.art === "abhaken");
+    const restSpeichern = async (p: RueckPosition) => {
+      const menge = Number((reste[p.position ?? ""] ?? "").replace(",", "."));
+      if (!p.komponente_id || !p.einheit || !Number.isFinite(menge)) return;
+      const r = await supabase.rpc("rest_erfassen", { p_service: spielId, p_komponente: p.komponente_id, p_einheit: p.einheit, p_menge: menge });
+      if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Erfassen geht nur mit Netz." : fehlerText(r.error) });
+      zeigen(r.data as unknown as ScanAntwort);
+      void rueckLaden(spielId);
+    };
+    return (
+      <main className="pl-main">
+        <header className="pl-head">
+          <div>
+            <div className="pl-crumb">{spiel ? `${spiel.anlass.name} · ${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}` : ""}</div>
+            <h1 className="pl-h1">Rückschub</h1>
+            <div className="pl-sub">Gekühlt und TK gefroren gehen mit gleichem Datum zurück. TK aufgetaut wird entsorgt, Hot-Fill aufgetaut hält 20 Tage ab dem Auftauen (neues Etikett).</div>
+          </div>
+          <div className="pl-actions"><Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button></div>
+        </header>
+        {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
+        {ergebnis ? <Notice role="status" title={ergebnis.meldung} /> : null}
+        <div className="pl-list-row">
+          <span className="pl-lead pl-mono">{fortschrittText(st)}</span>
+          <span className="pl-progress" role="progressbar" aria-label="Rückschub erledigt" aria-valuemin={0} aria-valuemax={st.positionen} aria-valuenow={st.erledigt}>
+            <span className="pl-progress__bar" style={{ width: `${fortschrittBreite(st)}%` }} />
+          </span>
+        </div>
+        {rueck === null ? (
+          fehler ? null : <Skeleton variant="karte" label="Rückschub wird geladen" />
+        ) : !rueck.length ? (
+          <EmptyState title="Nichts mitgenommen" text="Für diesen Service wurde nichts gepackt oder abgehakt." />
+        ) : (
+          <>
+            {beutel.length ? (
+              <section>
+                <h2 className="pl-section-title">Beutel mit Etikett</h2>
+                {beutel.map((p) => (
+                  <div key={p.position} className={p.erledigt ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={p.herleitung ?? undefined}>
+                    <label className="pl-pass__haken">
+                      <input type="checkbox" checked={!!p.erledigt} disabled aria-label={`${p.name}: wird mit dem Scan erledigt`} />
+                      <span className="pl-pass__text">
+                        <span className="pl-pass__name">{p.name}</span>
+                        <span className="pl-pass__lager"><span>{rueckschubText(p)}</span></span>
+                      </span>
+                    </label>
+                  </div>
+                ))}
+              </section>
+            ) : null}
+            {ohne.length ? (
+              <section>
+                <h2 className="pl-section-title">Ohne Etikett: Restmenge</h2>
+                {ohne.map((p) => (
+                  <form key={p.position} className="pl-stack" title={p.herleitung ?? undefined} onSubmit={(e) => { e.preventDefault(); void restSpeichern(p); }}>
+                    <TextField
+                      id={`rest-${p.position}`}
+                      label={`${p.name} zurück (${p.einheit ?? ""})`}
+                      value={reste[p.position ?? ""] ?? (p.menge_zurueck === null ? "" : String(p.menge_zurueck))}
+                      onChange={(e) => setReste((r) => ({ ...r, [p.position ?? ""]: wert(e) }))}
+                      numeric
+                      hint={rueckschubText(p)}
+                    />
+                    <div className="pl-actions"><Button type="submit" disabled={!(reste[p.position ?? ""] ?? "").trim()}>Speichern</Button></div>
+                  </form>
+                ))}
+              </section>
+            ) : null}
+          </>
+        )}
+        <p className="pl-small">Nicht zurückgescannte Beutel gelten beim Abschluss des Services als verbraucht. Rückschub geht nur mit Netz.</p>
+        <div className="pl-actions">
+          <Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button>
+          <Button onClick={() => setModus(null)}>Rückschub beenden</Button>
+        </div>
+      </main>
+    );
+  }
 
   // 4a. Packen: die Packliste wie eine Einkaufsliste. Beutel werden gescannt, Positionen ohne Etikett abgehakt.
   if (ansicht === "fehlt" && modus === "packen") {
@@ -545,8 +670,14 @@ export default function Scannen() {
       ? `${aktiveKiste ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel` : "Keine Kiste"}${stand?.fortschritt ? ` · ${fortschrittText(stand.fortschritt)}` : ""}`
       : scanModus && stand
         ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
-        : "";
-  const bereit = modus === "packen" ? (aktiveKiste ? "Beutel scannen" : "Etikett einer Kiste scannen") : modus === "nachschlagen" ? "Beutel oder Kiste scannen" : "Kiste scannen";
+        : modus === "rueckschub" && rueck
+          ? fortschrittText(rueckschubStand(rueck))
+          : "";
+  const bereit =
+    modus === "packen" ? (aktiveKiste ? "Beutel scannen" : "Etikett einer Kiste scannen")
+      : modus === "nachschlagen" ? "Beutel oder Kiste scannen"
+        : modus === "rueckschub" ? "Zurückgekommenen Beutel scannen"
+          : "Kiste scannen";
 
   return (
     <ScanFlaeche
@@ -570,6 +701,12 @@ export default function Scannen() {
       hinweise={ergebnis?.hinweise?.map((h) => h.text)}
       actions={
         <>
+          {modus === "rueckschub" && frage ? (
+            <>
+              <Button variant="primary" onClick={() => void rueckschub(frage.seriennummer, false)}>Noch gefroren</Button>
+              <Button onClick={() => void rueckschub(frage.seriennummer, true)}>{frage.hotFill ? "Aufgetaut (Hot-Fill)" : "Aufgetaut: entsorgen"}</Button>
+            </>
+          ) : null}
           {ergebnis?.bestaetigung && ergebnis.seriennummer ? <Button variant="primary" onClick={() => void verarbeiten(ergebnis.seriennummer as string, true)}>Trotzdem einpacken</Button> : null}
           {transportStufe && ergebnis?.kiste?.code ? (
             <Button variant={temperaturOffen ? "primary" : "secondary"} ariaLabel={`Temperatur Kiste ${ergebnis.kiste.laufnummer} messen`} onClick={() => setMessen(ergebnis.kiste ?? null)}>
@@ -579,7 +716,13 @@ export default function Scannen() {
           {kamera?.licht ? <Button onClick={() => kamera.licht?.(!licht).then(() => setLicht(!licht), () => {})}>{licht ? "Licht aus" : "Taschenlampe"}</Button> : null}
           <Button onClick={() => setVonHand((v) => !v)}>Code eingeben</Button>
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
-          {scanModus ? <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Fehlt noch"}</Button> : <Button onClick={() => setModus(null)}>Zurück</Button>}
+          {scanModus ? (
+            <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Fehlt noch"}</Button>
+          ) : modus === "rueckschub" ? (
+            <Button onClick={() => { setAnsicht("fehlt"); void rueckLaden(spielId); }}>Liste</Button>
+          ) : (
+            <Button onClick={() => setModus(null)}>Zurück</Button>
+          )}
         </>
       }
     >
@@ -596,6 +739,11 @@ export default function Scannen() {
             void standLaden(spielId);
           }}
         />
+      ) : null}
+      {modus === "rueckschub" && frage?.hotFill ? (
+        <div className="pl-scan__eingabe">
+          <TextField id="scannen-auftautag" type="date" label="Aufgetaut am (20 Tage ab diesem Tag)" value={auftauTag} onChange={(e) => setAuftauTag(wert(e))} hint="Vorschlag: Tag des Services" />
+        </div>
       ) : null}
       {vonHand || neueKiste ? (
         <div className="pl-scan__eingabe">
