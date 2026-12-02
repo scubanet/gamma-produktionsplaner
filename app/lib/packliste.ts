@@ -137,3 +137,78 @@ export function kisteInhalt(k: Pick<Kiste, "produkt" | "produkt_code"> & { produ
   if ((k.produkte ?? 0) > 1) return `${k.produkte} Produkte: ${k.produkt}`;
   return k.produkt_code ? `${k.produkt} · ${k.produkt_code}` : k.produkt;
 }
+
+// --- Packliste wie eine Einkaufsliste (Migration 20261202120000) -----------------------------------------------------
+// Soll, Ist, erledigt, Abteilung und Fortschritt rechnet die Datenbank (packliste_position, packliste_fortschritt).
+export type Position = V["packliste_position"]["Row"];
+export type Fortschritt = V["packliste_fortschritt"]["Row"];
+export type Abteilung = { titel: string; positionen: Position[]; offen: number; total: number };
+
+/** Grund, warum eine Position kein Etikett hat, in Worten für die Liste. */
+export function grundText(grund: string | null): string {
+  switch (grund) {
+    case "Status Zukauf": return "Zukauf";
+    case "nur vor Ort": return "vor Ort";
+    case "Status offen": return "Systemzuteilung offen";
+    default: return grund ?? "";
+  }
+}
+
+/** Positionen nach Abteilung (Lagerung) wie Regale; offene zuerst, sonst nach Name. «nurOffen» blendet Erledigtes aus. */
+export function abteilungen(positionen: Position[], nurOffen = false): Abteilung[] {
+  const gruppen = new Map<string, { sort: number; liste: Position[] }>();
+  for (const p of positionen) {
+    const titel = p.abteilung ?? "Ohne Lagerung";
+    const g = gruppen.get(titel) ?? { sort: p.abteilung_sortierung ?? 9, liste: [] };
+    g.liste.push(p);
+    gruppen.set(titel, g);
+  }
+  return [...gruppen.entries()]
+    .sort((a, b) => a[1].sort - b[1].sort || a[0].localeCompare(b[0], "de-CH"))
+    .map(([titel, g]) => {
+      const zaehlen = g.liste.filter((p) => p.zaehlt);
+      const sortiert = [...g.liste].sort((a, b) => Number(!!a.erledigt) - Number(!!b.erledigt) || (a.name ?? "").localeCompare(b.name ?? "", "de-CH"));
+      return {
+        titel,
+        positionen: nurOffen ? sortiert.filter((p) => !p.erledigt) : sortiert,
+        offen: zaehlen.filter((p) => !p.erledigt).length,
+        total: zaehlen.length,
+      };
+    })
+    .filter((a) => a.positionen.length > 0);
+}
+
+/** Unterzeile einer Position: «0.12 von 0.36 kg · 2 Beutel · im Lager 5» oder «Zukauf · in Kühlbox 2». */
+export function positionText(p: Position): string {
+  if (p.art === "abhaken") {
+    return [grundText(p.grund), p.kisten_text ? `in ${p.kisten_text}` : null].filter(Boolean).join(" · ");
+  }
+  const teile = [
+    p.status === "ohne_soll" ? `${formatZahl(p.ist ?? 0, 2)} ${p.einheit ?? ""} von [Menge]` : `${formatZahl(p.ist ?? 0, p.einheit === "Stk" ? 0 : 2)} von ${formatZahl(p.soll ?? 0, p.einheit === "Stk" ? 0 : 2)} ${p.einheit ?? ""}`,
+    `${formatZahl(p.beutel ?? 0)} Beutel`,
+    p.status === "zusaetzlich" ? "zusätzlich" : null,
+    p.kisten_text ? `in ${p.kisten_text}` : null,
+    p.erledigt ? null : `im Lager ${formatZahl(p.lager_beutel ?? 0)}`,
+    p.zu_klaeren ? `${formatZahl(p.zu_klaeren)} zu klären` : null,
+  ];
+  return teile.filter(Boolean).join(" · ");
+}
+
+/** «7 von 12 Positionen»; ohne Positionen ein Satz statt «0 von 0». */
+export function fortschrittText(f: Pick<Fortschritt, "erledigt" | "positionen"> | null | undefined): string {
+  if (!f || !f.positionen) return "Keine Positionen";
+  return `${formatZahl(f.erledigt ?? 0)} von ${formatZahl(f.positionen)} ${f.positionen === 1 ? "Position" : "Positionen"}`;
+}
+
+/** Breite des Fortschrittsbalkens in Prozent (0 bis 100). */
+export const fortschrittBreite = (f: Pick<Fortschritt, "erledigt" | "positionen"> | null | undefined): number =>
+  f && f.positionen ? Math.min(100, Math.max(0, ((f.erledigt ?? 0) / f.positionen) * 100)) : 0;
+
+/** Position eines gescannten Beutels (über sein Produkt), damit die Liste sie hervorheben kann. */
+export const positionZuProdukt = (positionen: Position[], produktId: string | null | undefined): Position | undefined =>
+  produktId ? positionen.find((p) => p.art === "beutel" && p.produkt_id === produktId) : undefined;
+
+/** Auswahl in der Scan-App: «Leidessen Roffi · Apéro riche · 05.12.2026 · 3 von 30 Positionen». */
+export function serviceLabel(s: { anlass: string; service: string; datum: string | null }, f: Fortschritt | undefined): string {
+  return [s.anlass, s.service, s.datum ? formatDatum(s.datum) : null, f ? fortschrittText(f) : null].filter(Boolean).join(" · ");
+}

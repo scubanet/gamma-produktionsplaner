@@ -2553,6 +2553,37 @@ export type Database = {
           },
         ]
       }
+      packliste_abgehakt: {
+        Row: {
+          abgehakt_am: string
+          abgehakt_von: string | null
+          einheit: string
+          id: string
+          kiste_id: string | null
+          komponente_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          abgehakt_am?: string
+          abgehakt_von?: string | null
+          einheit: string
+          id?: string
+          kiste_id?: string | null
+          komponente_id: string
+          service_id: string
+        }
+        Update: {
+          abgehakt_am?: string
+          abgehakt_von?: string | null
+          einheit?: string
+          id?: string
+          kiste_id?: string | null
+          komponente_id?: string
+          service_id?: string
+        }
+        Relationships: []
+      }
       produkt: {
         Row: {
           erstellt_am: string
@@ -6802,6 +6833,59 @@ export type Database = {
           },
         ]
       }
+      packliste_fortschritt: {
+        Row: {
+          abhaken_erledigt: number | null
+          abhaken_positionen: number | null
+          anlass: string | null
+          anlass_id: string | null
+          beutel_erledigt: number | null
+          beutel_positionen: number | null
+          datum: string | null
+          erledigt: number | null
+          herleitung: string | null
+          positionen: number | null
+          produktion: string | null
+          prozent: number | null
+          reihenfolge: number | null
+          service: string | null
+          service_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      packliste_position: {
+        Row: {
+          abgehakt_am: string | null
+          abteilung: string | null
+          abteilung_sortierung: number | null
+          anlass_id: string | null
+          art: string | null
+          beutel: number | null
+          code: string | null
+          einheit: string | null
+          erledigt: boolean | null
+          grund: string | null
+          herleitung: string | null
+          ist: number | null
+          kiste_code: string | null
+          kisten_text: string | null
+          komponente_id: string | null
+          lager_beutel: number | null
+          lager_menge: number | null
+          name: string | null
+          position: string | null
+          produkt_id: string | null
+          prozent: number | null
+          service_id: string | null
+          soll: number | null
+          status: string | null
+          zaehlt: boolean | null
+          zu_klaeren: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       planung_bedarf: {
         Row: {
           bedarf_am: string | null
@@ -8983,6 +9067,19 @@ export type Database = {
       offerte_bestaetigen_produktion: {
         Args: { p_anlass: string; p_produktion: string; p_saison?: string }
         Returns: string
+      }
+      position_abhaken: {
+        Args: {
+          p_einheit: string
+          p_kiste?: string
+          p_komponente: string
+          p_service: string
+        }
+        Returns: Json
+      }
+      position_zuruecknehmen: {
+        Args: { p_einheit: string; p_komponente: string; p_service: string }
+        Returns: Json
       }
       produkt_einlagern: {
         Args: {

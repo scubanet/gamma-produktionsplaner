@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, DataTable, EmptyState, Notice, ScanFlaeche, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { Button, Card, DataTable, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import TransportMessen from "@/components/TransportMessen";
 import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
-import { kisteTitel, kistenZustand, standText, type ScanAntwort, type Zeile } from "@/lib/packliste";
+import {
+  abteilungen, fortschrittBreite, fortschrittText, kisteTitel, kistenZustand, positionText, positionZuProdukt, serviceLabel, standText,
+  type Fortschritt, type Position, type ScanAntwort, type Zeile,
+} from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import { kameraFehler, kameraStarten, signal, type Kamera } from "@/lib/scan-kamera";
 import {
@@ -25,7 +28,7 @@ type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
 const STUFEN: { modus: Modus; titel: string; text: string }[] = [
-  { modus: "packen", titel: "Packen", text: "Beutel in eine Kiste scannen" },
+  { modus: "packen", titel: "Packen", text: "Packliste abarbeiten: Beutel scannen, Positionen ohne Etikett abhaken" },
   { modus: "verladen", titel: "Verladen", text: "Kisten beim Beladen scannen" },
   { modus: "angekommen", titel: "Angekommen", text: "Kisten am Anlassort scannen" },
   { modus: "nachschlagen", titel: "Nachschlagen", text: "Angaben zu einem Beutel oder einer Kiste" },
@@ -33,18 +36,25 @@ const STUFEN: { modus: Modus; titel: string; text: string }[] = [
 const TON: Record<string, "ok" | "warn" | "fehler"> = { gruen: "ok", gelb: "warn", rot: "fehler" };
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
-/** Packliste und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
-async function vorratLaden(service: string): Promise<{ vorrat: Vorrat; zeilen: Zeile[] }> {
-  const [kisten, zeilen, beutel] = await Promise.all([
+type Stand = { vorrat: Vorrat; zeilen: Zeile[]; positionen: Position[]; fortschritt: Fortschritt | null };
+
+/** Packliste (auch als Einkaufsliste) und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
+async function vorratLaden(service: string): Promise<Stand> {
+  const [kisten, zeilen, beutel, positionen, fortschritt] = await Promise.all([
     supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art").eq("service_id", service).order("laufnummer"),
     supabase.from("packliste").select("*").eq("service_id", service).order("produkt").order("produkt_id").order("einheit"),
     alleSeiten<{ seriennummer: string; zustand: string; kiste: { code: string } | null; charge: { produkt_id: string; produkt: { name: string } | null } | null }>((von, bis) =>
       supabase.from("lagereinheit").select("seriennummer, zustand, kiste(code), charge(produkt_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
     ),
+    supabase.from("packliste_position").select("*").eq("service_id", service).order("abteilung_sortierung").order("name"),
+    supabase.from("packliste_fortschritt").select("*").eq("service_id", service).maybeSingle(),
   ]);
   if (kisten.error || zeilen.error) throw kisten.error ?? zeilen.error;
   return {
     zeilen: zeilen.data ?? [],
+    // Ohne die Migration der Einkaufsliste bleiben Liste und Fortschritt leer; Scannen geht trotzdem.
+    positionen: positionen.error ? [] : (positionen.data ?? []),
+    fortschritt: fortschritt.error ? null : (fortschritt.data ?? null),
     vorrat: {
       kisten: (kisten.data ?? []).map((k) => ({ code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0, gebinde_art: k.gebinde_art })),
       soll: (zeilen.data ?? []).filter((z) => z.status !== "zusaetzlich" && z.produkt_id).map((z) => z.produkt_id as string),
@@ -60,7 +70,12 @@ export default function Scannen() {
   const [spielId, setSpielId] = useState("");
   const [modus, setModus] = useState<Modus | null>(null);
   const [ansicht, setAnsicht] = useState<"scan" | "fehlt">("scan");
-  const [stand, setStand] = useState<{ vorrat: Vorrat; zeilen: Zeile[] } | null>(null);
+  const [stand, setStand] = useState<Stand | null>(null);
+  const [fortschritte, setFortschritte] = useState<Map<string, Fortschritt>>(new Map());
+  // Einkaufsliste: zuletzt gescannte Position (hervorgehoben), Filter und laufendes Abhaken.
+  const [hervor, setHervor] = useState<string | null>(null);
+  const [listeFilter, setListeFilter] = useState<"offen" | "alle">("offen");
+  const [hakt, setHakt] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [offen, setOffen] = useState<OffenerScan[]>([]);
   const [aktiv, setAktiv] = useState("");
@@ -89,8 +104,11 @@ export default function Scannen() {
       supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status)").order("datum").order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
       offeneLesen(),
+      supabase.from("packliste_fortschritt").select("*"),
     ]).then(
-      ([s, g, o]) => {
+      ([s, g, o, f]) => {
+        // Fehlt der Fortschritt (Migration noch nicht eingespielt), steht er einfach nicht in der Auswahl.
+        if (!f.error) setFortschritte(new Map((f.data ?? []).map((x) => [x.service_id ?? "", x])));
         if (s.error || g.error) return setFehler(fehlerText(s.error ?? g.error));
         const liste = (s.data as unknown as Spiel[]).filter((x) => x.anlass.status !== "offerte");
         setSpiele(liste);
@@ -208,6 +226,8 @@ export default function Scannen() {
             return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerText(r.error) });
           }
           zeigen({ ...(r.data as unknown as ScanAntwort), seriennummer: c.seriennummer });
+          const produkt = stand?.vorrat.beutel.find((b) => b.seriennummer === c.seriennummer)?.produkt_id;
+          setHervor(positionZuProdukt(stand?.positionen ?? [], produkt)?.position ?? null);
           void standLaden(spielId);
           return;
         }
@@ -268,7 +288,9 @@ export default function Scannen() {
   function starten(m: Modus) {
     setErgebnis(null);
     setAktiv("");
-    setAnsicht("scan");
+    setHervor(null);
+    // Packen beginnt mit der Liste, wie Einkaufen mit dem Zettel.
+    setAnsicht(m === "packen" ? "fehlt" : "scan");
     setVonHand(false);
     letzter.current = null;
     setStand(null);
@@ -290,7 +312,27 @@ export default function Scannen() {
     zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}). Etikett aufkleben, dann Beutel scannen.` });
   }
 
+  /** Position ohne Etikett abhaken (in die gewählte Kiste, falls eine gewählt ist) oder zurücknehmen. Nur mit Netz. */
+  async function positionUmschalten(p: Position, haken: boolean) {
+    if (!p.komponente_id || !p.einheit || !p.position) return;
+    setHakt(p.position);
+    try {
+      const r = haken
+        ? await supabase.rpc("position_abhaken", { p_service: spielId, p_komponente: p.komponente_id, p_einheit: p.einheit, ...(aktiv ? { p_kiste: aktiv } : {}) })
+        : await supabase.rpc("position_zuruecknehmen", { p_service: spielId, p_komponente: p.komponente_id, p_einheit: p.einheit });
+      if (r.error) {
+        return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Abhaken geht nur mit Netz." : fehlerText(r.error) });
+      }
+      zeigen(r.data as unknown as ScanAntwort);
+      setHervor(p.position);
+      await standLaden(spielId);
+    } finally {
+      setHakt(null);
+    }
+  }
+
   const aktiveKiste = stand?.vorrat.kisten.find((k) => k.code === aktiv) ?? null;
+  const hervorPosition = stand?.positionen.find((p) => p.position === hervor) ?? null;
   const wartend = offen.filter((s) => s.art === "einpacken" && s.kiste === aktiv).length;
   const fehlend = useMemo(() => (stand && (modus === "verladen" || modus === "angekommen") ? kistenOffen(stand.vorrat, offen, modus) : []), [stand, offen, modus]);
   const wartet = wartetText(offen);
@@ -305,7 +347,7 @@ export default function Scannen() {
           <div>
             <div className="pl-crumb"><Link href="/packliste/">Packliste</Link></div>
             <h1 className="pl-h1">Scannen</h1>
-            <div className="pl-sub">Spiel und Stufe wählen. Packliste und Lagerbestand werden dann geladen.</div>
+            <div className="pl-sub">Anlass und Stufe wählen. Packliste und Lagerbestand werden dann geladen.</div>
           </div>
         </header>
         {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
@@ -319,7 +361,7 @@ export default function Scannen() {
           fehler ? null : <Skeleton variant="karte" label="Spiele werden geladen" />
         ) : spiele.length ? (
           <>
-            <Select id="scannen-spiel" label="Spiel" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: `${s.anlass.name} · ${s.name}${s.datum ? ` · ${formatDatum(s.datum)}` : ""}` }))} />
+            <Select id="scannen-spiel" label="Anlass und Service" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: serviceLabel({ anlass: s.anlass.name, service: s.name, datum: s.datum }, fortschritte.get(s.id)) }))} />
             <div className="pl-stack">
               {STUFEN.map((s) => (
                 <Card key={s.modus} title={s.titel} meta={s.text} actions={<Button variant={s.modus === "nachschlagen" ? "secondary" : "primary"} ariaLabel={`${s.titel} starten`} onClick={() => starten(s.modus)}>Starten</Button>} />
@@ -334,6 +376,103 @@ export default function Scannen() {
   }
 
   const stufenTitel = STUFEN.find((s) => s.modus === modus)?.titel ?? "";
+
+  // 4a. Packen: die Packliste wie eine Einkaufsliste. Beutel werden gescannt, Positionen ohne Etikett abgehakt.
+  if (ansicht === "fehlt" && modus === "packen") {
+    const fortschritt = stand?.fortschritt ?? null;
+    const gruppen = abteilungen(stand?.positionen ?? [], listeFilter === "offen");
+    return (
+      <main className="pl-main">
+        <header className="pl-head">
+          <div>
+            <div className="pl-crumb">{spiel ? `${spiel.anlass.name} · ${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}` : ""}</div>
+            <h1 className="pl-h1">Packliste</h1>
+            <div className="pl-sub">
+              {aktiveKiste ? `Gewählt: ${kisteTitel(aktiveKiste)}. Abgehakte Positionen kommen in diese Kiste.` : "Keine Kiste gewählt: Abgehakte Positionen stehen ohne Kiste."}
+            </div>
+          </div>
+          <div className="pl-actions"><Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button></div>
+        </header>
+        {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
+        {wartet ? <Notice role="alert" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
+        {ergebnis ? <Notice role="status" title={ergebnis.meldung}>{ergebnis.hinweise?.map((h) => h.text).join(" ") || null}</Notice> : null}
+
+        <div className="pl-list-row" title={fortschritt?.herleitung ?? undefined}>
+          <span className="pl-lead pl-mono">{fortschrittText(fortschritt)}</span>
+          <span className="pl-progress" role="progressbar" aria-label="Packliste erledigt" aria-valuemin={0} aria-valuemax={fortschritt?.positionen ?? 0} aria-valuenow={fortschritt?.erledigt ?? 0}>
+            <span className="pl-progress__bar" style={{ width: `${fortschrittBreite(fortschritt)}%` }} />
+          </span>
+        </div>
+        {fortschritt?.herleitung ? <p className="pl-small">{fortschritt.herleitung}</p> : null}
+
+        <SegmentedControl
+          label="Anzeigen"
+          value={listeFilter}
+          onChange={(v) => setListeFilter(v as "offen" | "alle")}
+          options={[{ value: "offen", label: "Noch offen" }, { value: "alle", label: "Alle" }]}
+        />
+
+        {stand === null ? (
+          fehler ? null : <Skeleton variant="karte" label="Packliste wird geladen" />
+        ) : gruppen.length ? (
+          gruppen.map((g) => (
+            <section key={g.titel}>
+              <h2 className="pl-section-title">{g.titel} · {g.total - g.offen} von {g.total}</h2>
+              {g.positionen.map((p) => {
+                const klassen = ["pl-pass", p.erledigt ? "pl-pass--erledigt" : "", p.position === hervor ? "pl-pass--aktiv" : ""].filter(Boolean).join(" ");
+                const menge = p.art === "beutel" ? null : formatMenge(p.soll, p.einheit);
+                return (
+                  <div key={p.position} className={klassen} title={p.herleitung ?? undefined}>
+                    <label className="pl-pass__haken">
+                      <input
+                        type="checkbox"
+                        checked={!!p.erledigt}
+                        // Beutel hakt der Scan ab (Soll erreicht); von Hand nur Positionen ohne Etikett.
+                        disabled={p.art === "beutel" || hakt === p.position}
+                        aria-label={p.art === "beutel" ? `${p.name}: wird mit dem Scan abgehakt` : `${p.name} abhaken`}
+                        onChange={(e) => void positionUmschalten(p, e.target.checked)}
+                      />
+                      <span className="pl-pass__text">
+                        <span className="pl-pass__name">{p.name}</span>
+                        <span className="pl-pass__lager"><span>{positionText(p)}</span></span>
+                        {p.art === "beutel" && !p.erledigt && p.soll ? (
+                          <span className="pl-progress" role="progressbar" aria-label={`${p.name} gepackt`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.prozent ?? 0}>
+                            <span className="pl-progress__bar" style={{ width: `${p.prozent ?? 0}%` }} />
+                          </span>
+                        ) : null}
+                      </span>
+                      {menge ? <span className="pl-pass__menge">{menge}</span> : <span className="pl-pass__menge">{p.art === "beutel" ? <StatusPill status={standText(p.status).pill}>{standText(p.status).text}</StatusPill> : null}</span>}
+                    </label>
+                  </div>
+                );
+              })}
+            </section>
+          ))
+        ) : (
+          <EmptyState title={listeFilter === "offen" && stand.positionen.length ? "Alles gepackt" : "Keine Positionen"} text={listeFilter === "offen" && stand.positionen.length ? "Jede Position ist gepackt oder abgehakt." : "Für diesen Service steht nichts im Bedarf."} />
+        )}
+
+        {offen.some((s) => s.fehler) ? (
+          <Card title="Scans mit Fehler" meta="Die Datenbank hat sie nicht gebucht. Beutel aus der Kiste nehmen oder mit Netz nochmals scannen, dann den Scan hier verwerfen.">
+            <DataTable
+              columns={[
+                { key: "was", label: "Scan", render: (r) => <span className="pl-mono">{(r.seriennummer as string | undefined) ?? (r.code as string)}</span> },
+                { key: "fehler", label: "Meldung" },
+                { key: "aktion", label: <span className="pl-sr">Aktionen</span>, render: (r) => <Button ariaLabel="Scan verwerfen" onClick={async () => { await offenLoeschen(r.id as string); setOffen(await offeneLesen()); }}>Verwerfen</Button> },
+              ]}
+              rows={offen.filter((s) => s.fehler)}
+            />
+          </Card>
+        ) : null}
+        <p className="pl-small">Offen ist kein Fehler: Packen lässt sich auch so beenden. Den Service selbst schliesst ein Admin auf der Packliste ab.</p>
+        <div className="pl-actions">
+          <Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button>
+          <Button disabled={offen.length > 0} onClick={() => setModus(null)}>Packen beenden</Button>
+          <Button href={`/packliste/?service=${spielId}`}>Zur Packliste</Button>
+        </div>
+      </main>
+    );
+  }
 
   // 4. Fehlt noch: was in dieser Stufe offen ist, und der Abschluss der Stufe.
   if (ansicht === "fehlt") {
@@ -403,9 +542,7 @@ export default function Scannen() {
   // 3. Scannen (und 5. Nachschlagen): Kamera offen, die Fläche trägt das letzte Ergebnis.
   const zaehler =
     modus === "packen"
-      ? aktiveKiste
-        ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel`
-        : "Keine Kiste"
+      ? `${aktiveKiste ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel` : "Keine Kiste"}${stand?.fortschritt ? ` · ${fortschrittText(stand.fortschritt)}` : ""}`
       : scanModus && stand
         ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
         : "";
@@ -425,6 +562,7 @@ export default function Scannen() {
       text={
         <>
           {aktiveKiste?.produkt && modus === "packen" ? <span>In der Kiste: {aktiveKiste.produkt}. </span> : null}
+          {modus === "packen" && hervorPosition ? <span>{hervorPosition.name}: {positionText(hervorPosition)}. </span> : null}
           {wartet ? <strong>{wartet}. </strong> : null}
           {kameraHinweis}
         </>
@@ -441,7 +579,7 @@ export default function Scannen() {
           {kamera?.licht ? <Button onClick={() => kamera.licht?.(!licht).then(() => setLicht(!licht), () => {})}>{licht ? "Licht aus" : "Taschenlampe"}</Button> : null}
           <Button onClick={() => setVonHand((v) => !v)}>Code eingeben</Button>
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
-          {scanModus ? <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>Fehlt noch</Button> : <Button onClick={() => setModus(null)}>Zurück</Button>}
+          {scanModus ? <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Fehlt noch"}</Button> : <Button onClick={() => setModus(null)}>Zurück</Button>}
         </>
       }
     >

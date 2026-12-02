@@ -54,7 +54,7 @@ Inter Tight für alles Lesbare, IBM Plex Mono für Zahlen (tabellarische Ziffern
 - Links im Text und in Tabellen stehen in `accent` (`pl-link`), nie im Blau des Browsers. Führt eine Tabellenzeile zu einer Seite, ist die ganze Zeile klickbar.
 - Inhalt in Karten (`radius-lg`, Rahmen `border`, keine Schatten), Abstände `space-6`, KPI-Reihen `space-4`.
 - Abschnitte ohne Karte beginnen mit `pl-section-title` (Grossbuchstaben, Linie in `ink`); darunter Zeilen `pl-todo` oder `pl-list-row`. So ist der Leitstand gebaut.
-- Zum Abhaken am Posten (Küchenpass) dienen Zeilen `pl-pass`: ganze Zeile klickbar, Häkchen 32 px.
+- Zum Abhaken am Posten (Küchenpass) dienen Zeilen `pl-pass`: ganze Zeile klickbar, Häkchen 32 px. `pl-pass--aktiv` hebt die zuletzt gescannte oder abgehakte Zeile hervor (Packliste der Scan-App); ein deaktiviertes Häkchen zeigt einen Stand, den der Scan setzt.
 - Alles bricht um: Navigation stapelt sich über dem Inhalt, Kartenreihen werden einspaltig, Tabellen und Zeitpläne scrollen in ihrem Container.
 
 ## Bewegung
