@@ -1665,6 +1665,13 @@ export type Database = {
             foreignKeyName: "kiste_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "packliste_ohne_etikett"
             referencedColumns: ["service_id"]
           },
@@ -2588,7 +2595,141 @@ export type Database = {
           komponente_id?: string
           service_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "packliste_abgehakt_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste_gewicht"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+        ]
       }
       produkt: {
         Row: {
@@ -3206,7 +3347,120 @@ export type Database = {
           menge?: number
           service_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "rueckschub_rest_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+        ]
       }
       saison: {
         Row: {
@@ -3319,6 +3573,13 @@ export type Database = {
             columns: ["service_id"]
             isOneToOne: false
             referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "scan_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
             referencedColumns: ["service_id"]
           },
           {
@@ -3967,6 +4228,13 @@ export type Database = {
             columns: ["service_id"]
             isOneToOne: false
             referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
             referencedColumns: ["service_id"]
           },
           {
@@ -5167,8 +5435,8 @@ export type Database = {
       }
       etikett_beutel: {
         Row: {
-          aufgetaut_am: string | null
           allergene: string | null
+          aufgetaut_am: string | null
           beutel_in_charge: number | null
           charge_id: string | null
           datum_annahme: boolean | null
@@ -5280,6 +5548,13 @@ export type Database = {
             columns: ["service_id"]
             isOneToOne: false
             referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
             referencedColumns: ["service_id"]
           },
           {
@@ -5854,6 +6129,13 @@ export type Database = {
             foreignKeyName: "kiste_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "packliste_ohne_etikett"
             referencedColumns: ["service_id"]
           },
@@ -6231,11 +6513,11 @@ export type Database = {
       }
       lager_einheit: {
         Row: {
-          datum_eigen: boolean | null
-          aufgetaut_am: string | null
           abgelaufen: boolean | null
+          aufgetaut_am: string | null
           charge_id: string | null
           datum_annahme: boolean | null
+          datum_eigen: boolean | null
           einheit: string | null
           entsorgt_grund: string | null
           erstellt_am: string | null
@@ -6763,6 +7045,77 @@ export type Database = {
           },
         ]
       }
+      packliste_fortschritt: {
+        Row: {
+          abhaken_erledigt: number | null
+          abhaken_positionen: number | null
+          anlass: string | null
+          anlass_id: string | null
+          beutel_erledigt: number | null
+          beutel_positionen: number | null
+          datum: string | null
+          erledigt: number | null
+          herleitung: string | null
+          positionen: number | null
+          produktion: string | null
+          prozent: number | null
+          reihenfolge: number | null
+          service: string | null
+          service_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_deckungsbeitrag"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kalkulation"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kostenart"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_uebersicht"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "offerte_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["anlass_id"]
+          },
+        ]
+      }
       packliste_ohne_etikett: {
         Row: {
           einheit: string | null
@@ -6833,6 +7186,38 @@ export type Database = {
           },
         ]
       }
+      packliste_position: {
+        Row: {
+          abgehakt_am: string | null
+          abteilung: string | null
+          abteilung_sortierung: number | null
+          anlass_id: string | null
+          art: string | null
+          beutel: number | null
+          code: string | null
+          einheit: string | null
+          erledigt: boolean | null
+          grund: string | null
+          herleitung: string | null
+          ist: number | null
+          kiste_code: string | null
+          kisten_text: string | null
+          komponente_id: string | null
+          lager_beutel: number | null
+          lager_menge: number | null
+          name: string | null
+          position: string | null
+          produkt_id: string | null
+          prozent: number | null
+          service_id: string | null
+          soll: number | null
+          status: string | null
+          zaehlt: boolean | null
+          zu_klaeren: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       packliste_soll: {
         Row: {
           einheit: string | null
@@ -6872,59 +7257,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      packliste_fortschritt: {
-        Row: {
-          abhaken_erledigt: number | null
-          abhaken_positionen: number | null
-          anlass: string | null
-          anlass_id: string | null
-          beutel_erledigt: number | null
-          beutel_positionen: number | null
-          datum: string | null
-          erledigt: number | null
-          herleitung: string | null
-          positionen: number | null
-          produktion: string | null
-          prozent: number | null
-          reihenfolge: number | null
-          service: string | null
-          service_id: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      packliste_position: {
-        Row: {
-          abgehakt_am: string | null
-          abteilung: string | null
-          abteilung_sortierung: number | null
-          anlass_id: string | null
-          art: string | null
-          beutel: number | null
-          code: string | null
-          einheit: string | null
-          erledigt: boolean | null
-          grund: string | null
-          herleitung: string | null
-          ist: number | null
-          kiste_code: string | null
-          kisten_text: string | null
-          komponente_id: string | null
-          lager_beutel: number | null
-          lager_menge: number | null
-          name: string | null
-          position: string | null
-          produkt_id: string | null
-          prozent: number | null
-          service_id: string | null
-          soll: number | null
-          status: string | null
-          zaehlt: boolean | null
-          zu_klaeren: number | null
-        }
-        ComputedFields: never
-        Relationships: []
       }
       planung_bedarf: {
         Row: {
@@ -8298,6 +8630,13 @@ export type Database = {
             foreignKeyName: "kiste_service_id_fkey"
             columns: ["service_id"]
             isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
             referencedRelation: "packliste_ohne_etikett"
             referencedColumns: ["service_id"]
           },
@@ -8542,6 +8881,13 @@ export type Database = {
             columns: ["service_id"]
             isOneToOne: false
             referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
             referencedColumns: ["service_id"]
           },
           {
@@ -8972,6 +9318,16 @@ export type Database = {
         }
         Returns: Json
       }
+      beutel_rueckschub: {
+        Args: {
+          p_aufgetaut?: boolean
+          p_aufgetaut_am?: string
+          p_seriennummer: string
+          p_service: string
+          p_zeitpunkt?: string
+        }
+        Returns: Json
+      }
       einheit_ausbuchen: {
         Args: { p_grund: string; p_seriennummer: string }
         Returns: Json
@@ -9160,16 +9516,6 @@ export type Database = {
           p_komponente: string
           p_menge: number
           p_service: string
-        }
-        Returns: Json
-      }
-      beutel_rueckschub: {
-        Args: {
-          p_aufgetaut?: boolean
-          p_aufgetaut_am?: string
-          p_seriennummer: string
-          p_service: string
-          p_zeitpunkt?: string
         }
         Returns: Json
       }
