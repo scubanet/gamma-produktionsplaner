@@ -8,7 +8,7 @@ const ETX = 0x03;
  * Liest die Antwort auf ~HS (Host Status): drei Zeilen, je zwischen STX und ETX.
  * Zeile 1: aaa,b,c,dddd,eee,f,g,h,iii,j,k,l  (b = Papier aus, c = Pause, k = zu kalt, l = zu heiss)
  * Zeile 2: mmm,n,o,p,q,...                    (o = Druckkopf offen, p = Farbband aus)
- * Gibt eine Liste der Probleme in Klartext zurück; leer heisst druckbereit.
+ * Gibt eine Liste der Probleme in Klartext zurück; leer heisst druckbereit oder Zustand unbekannt (gelesen: false).
  */
 export function zustandLesen(antwort) {
   const zeilen = [];
@@ -20,7 +20,8 @@ export function zustandLesen(antwort) {
       start = -1;
     }
   }
-  if (zeilen.length < 2) return { gelesen: false, probleme: ["Antwort des Druckers unvollständig"] };
+  // Keine oder unvollständige Antwort (z.B. Drucker ohne ~HS): Zustand unbekannt, Druck nicht sperren.
+  if (zeilen.length < 2) return { gelesen: false, probleme: [] };
   const [z1, z2] = zeilen;
   const probleme = [];
   if (z1[1] === "1") probleme.push("Etiketten leer");
@@ -54,7 +55,8 @@ export async function zustand({ host, port = 9100, timeoutMs = 4000 }) {
       socket.destroy();
       if (fehler) reject(fehler); else resolve(wert);
     };
-    socket.setTimeout(timeoutMs, () => ende(null, new Error("Drucker meldet keinen Zustand (Zeitüberschreitung)")));
+    // Verbindung steht, aber keine Antwort: Zustand unbekannt, nicht sperren.
+    socket.setTimeout(timeoutMs, () => ende(zustandLesen(daten)));
     socket.on("error", (e) => ende(null, new Error(`Verbindung zum Drucker abgebrochen (${e.code ?? e.message})`)));
     socket.on("data", (teil) => {
       daten = Buffer.concat([daten, teil]);

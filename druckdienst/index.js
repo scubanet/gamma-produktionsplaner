@@ -43,7 +43,8 @@ async function main() {
 
   if (process.argv.includes("--zustand")) {
     const z = await zustand(ziel);
-    console.log(z.probleme.length ? `Drucker ${k.drucker}: ${z.probleme.join(", ")}` : `Drucker ${k.drucker}: bereit`);
+    console.log(z.probleme.length ? `Drucker ${k.drucker}: ${z.probleme.join(", ")}`
+      : z.gelesen ? `Drucker ${k.drucker}: bereit` : `Drucker ${k.drucker}: erreichbar, meldet keinen Zustand (~HS)`);
     return;
   }
   if (process.argv.includes("--probedruck")) {

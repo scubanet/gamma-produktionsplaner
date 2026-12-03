@@ -56,8 +56,17 @@ test("liest den Zustand: Etiketten leer, Farbband leer, Kopf offen, Pause", () =
   assert.deepEqual(z.probleme, ["Etiketten leer", "Druckkopf offen", "Farbband leer", "Drucker pausiert"]);
 });
 
-test("unvollständige Antwort gilt als Problem", () => {
-  assert.equal(zustandLesen(Buffer.from("xyz")).gelesen, false);
+test("unvollständige Antwort: Zustand unbekannt, Druck wird nicht gesperrt", () => {
+  assert.deepEqual(zustandLesen(Buffer.from("xyz")), { gelesen: false, probleme: [] });
+});
+
+test("Drucker ohne Antwort auf ~HS: Zustand unbekannt, Etikett wird trotzdem gesendet", async () => {
+  const d = await nachgebauterDrucker("");
+  try {
+    assert.deepEqual(await zustand(d.ziel), { gelesen: false, probleme: [] });
+  } finally {
+    d.schliessen();
+  }
 });
 
 test("fragt den Zustand über TCP ab und sendet ZPL in UTF-8", async () => {
