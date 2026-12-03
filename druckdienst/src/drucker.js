@@ -84,7 +84,7 @@ export async function drucken({ host, port = 9100, timeoutMs = 10000 }, zpl) {
 export function probeZpl(jetzt = new Date()) {
   const datum = jetzt.toLocaleString("de-CH", { timeZone: "Europe/Zurich" });
   return [
-    "^XA^CI28^PW800^LL400^LH0,0",
+    "^XA^CI28^PW832^LL400^LH16,0",
     "^FO8,8^GB784,384,4^FS",
     "^FO24,24^A0N,24,24^FDGAMMA CATERING^FS",
     "^FO24,56^A0N,64,64^FDProbedruck^FS",

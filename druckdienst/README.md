@@ -1,9 +1,9 @@
 # Druckdienst
 
-Kleines Programm auf dem Küchen-PC (Entscheid Dominik, 03.12.2026). Es holt die Druckaufträge aus der Datenbank und schickt sie als ZPL an den Etikettendrucker Zebra ZD621T (LAN, feste IP `172.20.140.93`, Port 9100).
+Kleines Programm auf dem Küchen-PC (Entscheid Dominik, 03.12.2026). Es holt die Druckaufträge aus der Datenbank und schickt sie als ZPL an den Etikettendrucker Zebra ZD421 (LAN, feste IP `172.20.140.93`, Port 9100).
 
 ```
-App (Küchenpass, Packliste, Scan-App)  →  Tabelle druckauftrag  →  Druckdienst auf dem Küchen-PC  →  Zebra ZD621T
+App (Küchenpass, Packliste, Scan-App)  →  Tabelle druckauftrag  →  Druckdienst auf dem Küchen-PC  →  Zebra ZD421
           Cloud                               Supabase                ausgehend, alle 3 s                Küchennetz
 ```
 
@@ -17,8 +17,8 @@ App (Küchenpass, Packliste, Scan-App)  →  Tabelle druckauftrag  →  Druckdie
 
 ### 1. Drucker prüfen
 
-- Am ZD621T ein Konfigurationsetikett drucken (Menü «Einstellungen» › «Konfiguration drucken»). Die IP-Adresse muss `172.20.140.93` sein.
-- Etiketten 100 × 50 mm einlegen, Farbband einlegen, Druckmodus Thermotransfer. Danach kalibrieren (Menü «Etikett» › «Kalibrierung», oder Feed-Taste halten bis zwei Blinkzeichen).
+- Am ZD421 ein Konfigurationsetikett drucken (Feed und X zusammen 2 Sekunden halten). Die IP-Adresse muss `172.20.140.93` sein.
+- Etiketten 100 × 50 mm einlegen, Farbband einlegen, Druckmodus Thermotransfer. Den beweglichen Sensor mittig unter die Etiketten schieben, dann kalibrieren: Pause und X zusammen 2 Sekunden halten. Die X-Taste löscht dabei Etiketten, die im Drucker warten.
 - Am Küchen-PC: `ping 172.20.140.93` muss antworten. Im Browser des PCs zeigt `http://172.20.140.93` die Seite des Druckers.
 
 ### 2. Zugang zur Datenbank (Supabase-Dashboard, Projekt «Gamma»)

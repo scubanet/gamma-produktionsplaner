@@ -1,4 +1,4 @@
--- Druck (Etappe 3): ZPL für den Zebra ZD621T und Funktionen für den Druckdienst auf dem Küchen-PC.
+-- Druck (Etappe 3): ZPL für den Zebra ZD421 (Spezifikation: ZD621T, gleiches ZPL) und Funktionen für den Druckdienst auf dem Küchen-PC.
 -- Entscheid Dominik (03.12.2026): Der Druckdienst läuft auf einem Küchen-PC, der ohnehin läuft. Drucker per LAN,
 -- feste IP 172.20.140.93 (Einstellung im Druckdienst, nicht in der Datenbank).
 --
@@ -40,6 +40,8 @@ as $$ select to_char(p_datum, 'DD.MM.YYYY') $$;
 
 -- 2. ZPL ------------------------------------------------------------------------------------------------------------
 -- Raster 203 dpi = 8 Punkte pro mm: 100 × 50 mm = 800 × 400 Punkte. Rand links 24 Punkte (3 mm).
+-- Der Druckkopf des ZD421 ist 104 mm (832 Punkte) breit, die 100-mm-Etiketten laufen mittig: Ursprung darum um
+-- 16 Punkte (2 mm) nach rechts (^LH16,0, ^PW832). Ermittelt mit dem Probedruck vom 03.12.2026.
 -- Schrift 0 (skalierbar), UTF-8 (^CI28). Aufbau wie die Beispiel-Etiketten: Kopfzeile mit Zähler, Titel gross,
 -- Linie, Felder links, Datum im schwarzen Feld, QR-Code rechts mit lesbarem Code darunter.
 -- Die Längen (Zeichen pro Feld) sind geschätzt und werden beim Probedruck geprüft.
@@ -87,7 +89,7 @@ begin
     v_y := v_y + 38;
   end loop;
 
-  return '^XA^CI28^PW800^LL400^LH0,0' || E'\n'
+  return '^XA^CI28^PW832^LL400^LH16,0' || E'\n'
     || '^FO24,18^A0N,24,24^FD' || zpl_feld(upper(coalesce(b.kategorie, '')), 30) || '^FS' || E'\n'
     || '^FO400,18^FB376,1,0,R^A0N,24,24^FDBEUTEL ' || b.laufnummer || ' VON ' || b.beutel_in_charge || '^FS' || E'\n'
     || '^FO24,' || (48 + (64 - v_titel_h) / 2) || '^A0N,' || v_titel_h || ',' || v_titel_h || '^FD' || v_titel || '^FS' || E'\n'
@@ -101,7 +103,7 @@ begin
     || '^PQ1^XZ';
 end;
 $$;
-comment on function public.zpl_beutel(uuid) is 'ZPL-Text des Beutel-Etiketts (100 × 50 mm, 203 dpi, Zebra ZD621T) aus etikett_beutel. Ohne Verbrauchsdatum: Fehler.';
+comment on function public.zpl_beutel(uuid) is 'ZPL-Text des Beutel-Etiketts (100 × 50 mm, 203 dpi, Zebra ZD421) aus etikett_beutel. Ohne Verbrauchsdatum: Fehler.';
 
 create function public.zpl_kiste(p_kiste uuid)
 returns text
@@ -133,7 +135,7 @@ begin
       || '^FO409,300^A0N,46,46^FR^FD' || zpl_datum(k.fruehestes_datum) || '^FS' || E'\n';
   end if;
 
-  return '^XA^CI28^PW800^LL400^LH0,0' || E'\n'
+  return '^XA^CI28^PW832^LL400^LH16,0' || E'\n'
     || '^FO24,18^A0N,24,24^FD' || zpl_feld(upper(k.anlass), 30) || '^FS' || E'\n'
     || '^FO400,18^FB376,1,0,R^A0N,24,24^FD' || case when k.gebinde_art = 'kuehlbox' then 'KÜHLBOX ' else 'KISTE ' end
        || k.laufnummer || ' VON ' || k.kisten_im_spiel || '^FS' || E'\n'

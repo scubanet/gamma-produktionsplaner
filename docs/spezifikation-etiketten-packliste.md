@@ -25,7 +25,7 @@ Bestätigt am 21.11.2026 und unverändert: Gepackt wird pro Spiel. Die Kiste geh
 | Datum | Entscheid |
 | --- | --- |
 | 16.11.2026 | Der Druckdienst läuft auf einem Windows-PC. |
-| 03.12.2026 | Drucker per LAN in der Küche, feste IP 172.20.140.93. Der Druckdienst läuft auf einem Küchen-PC, der ohnehin läuft (kein Mini-Rechner). |
+| 03.12.2026 | Drucker per LAN in der Küche, feste IP 172.20.140.93. Geliefert ist ein Zebra ZD421 (Thermotransfer, 203 dpi, gleiches ZPL wie der ZD621T). Der Druckdienst läuft auf einem Küchen-PC, der ohnehin läuft (kein Mini-Rechner). |
 | 16.11.2026 | Gescannt wird mit einer eigenen iPhone-App in Swift, 2 bis 3 Personen, Verteilung über TestFlight. |
 | 20.11.2026 | Drucker Zebra ZD621T, 203 dpi. |
 | 20.11.2026 | Etikett 100 × 50 mm. Das Material wird noch abgeklärt (tiefkühl- und kühlraumtauglich); die Grösse bleibt. |
