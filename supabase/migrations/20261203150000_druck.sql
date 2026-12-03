@@ -44,7 +44,7 @@ as $$ select to_char(p_datum, 'DD.MM.YYYY') $$;
 -- 16 Punkte (2 mm) nach rechts (^LH16,0, ^PW832). Ermittelt mit dem Probedruck vom 03.12.2026.
 -- Schrift 0 (skalierbar), UTF-8 (^CI28). Aufbau wie die Beispiel-Etiketten: Kopfzeile mit Zähler, Titel gross,
 -- Linie, Felder links, Datum im schwarzen Feld, QR-Code rechts mit lesbarem Code darunter.
--- Die Längen (Zeichen pro Feld) sind geschätzt und werden beim Probedruck geprüft.
+-- Die Längen (Zeichen pro Feld) sind am Probedruck vom 03.12.2026 geprüft: 16 Zeichen in Schrift 26 brauchen etwa 200 Punkte.
 create function public.zpl_beutel(p_lagereinheit uuid)
 returns text
 language plpgsql
@@ -85,7 +85,8 @@ begin
   loop
     v_felder := v_felder
       || '^FO24,' || v_y || '^A0N,24,24^FD' || r.label || '^FS'
-      || '^FO180,' || v_y || '^A0N,26,26^FD' || zpl_feld(r.wert, 16) || '^FS' || E'\n';
+      -- Zeilen 1–3 liegen über dem Datumsfeld (bis zum QR-Code Platz), Zeilen 4–6 daneben (Probedruck 03.12.2026).
+      || '^FO180,' || v_y || '^A0N,26,26^FD' || zpl_feld(r.wert, case when r.nr <= 3 then 24 else 15 end) || '^FS' || E'\n';
     v_y := v_y + 38;
   end loop;
 
@@ -142,9 +143,9 @@ begin
     || '^FO24,' || (48 + (64 - v_titel_h) / 2) || '^A0N,' || v_titel_h || ',' || v_titel_h || '^FD' || zpl_feld(v_titel, 36) || '^FS' || E'\n'
     || '^FO24,116^A0N,24,24^FD' || zpl_feld(v_unter, 56) || '^FS' || E'\n'
     || '^FO24,148^GB752,3,3^FS' || E'\n'
-    || '^FO24,262^A0N,24,24^FDInhalt^FS^FO150,262^A0N,26,26^FD' || zpl_feld(v_inhalt, 18) || '^FS' || E'\n'
-    || '^FO24,300^A0N,24,24^FDLagerung^FS^FO150,300^A0N,26,26^FD' || zpl_feld(coalesce(k.lagerung, '-'), 18) || '^FS' || E'\n'
-    || '^FO24,338^A0N,24,24^FDGebinde^FS^FO150,338^A0N,26,26^FD' || zpl_feld(coalesce(k.gebinde, '-'), 18) || '^FS' || E'\n'
+    || '^FO24,262^A0N,24,24^FDInhalt^FS^FO150,262^A0N,26,26^FD' || zpl_feld(v_inhalt, 17) || '^FS' || E'\n'
+    || '^FO24,300^A0N,24,24^FDLagerung^FS^FO150,300^A0N,26,26^FD' || zpl_feld(coalesce(k.lagerung, '-'), 17) || '^FS' || E'\n'
+    || '^FO24,338^A0N,24,24^FDGebinde^FS^FO150,338^A0N,26,26^FD' || zpl_feld(coalesce(k.gebinde, '-'), 17) || '^FS' || E'\n'
     || v_datum
     || '^FO650,196^BQN,2,4^FDQA,' || k.qr_text || '^FS' || E'\n'
     || '^FO600,360^FB190,1,0,C^A0N,20,20^FD' || k.code || '^FS' || E'\n'
