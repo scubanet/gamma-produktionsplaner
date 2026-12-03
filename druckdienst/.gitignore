@@ -1,0 +1,5 @@
+node_modules/
+druckdienst.config.json
+druckdienst.log
+druckdienst.log.1
+*.crt
