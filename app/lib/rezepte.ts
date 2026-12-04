@@ -1,7 +1,7 @@
 // Rezeptbibliothek: Daten aus rezept, zutatengruppe, schritt und den Skalierungsfunktionen
 // rezept_faktor / rezept_zutaten_skaliert / rezept_komponenten_skaliert. Die App rechnet nicht.
 import type { Database } from "./database.types";
-import { formatGramm, formatMinuten, formatProzent, formatZahl } from "./format";
+import { formatDatum, formatGramm, formatMinuten, formatProzent, formatZahl, zahlDeCh } from "./format";
 
 type Fn = Database["public"]["Functions"];
 export type Rezept = Pick<
@@ -147,3 +147,19 @@ export const STATUS_ALLE = "alle";
 export const STATUS_OFFEN = "offen";
 export const STATUS_FILTER = [{ value: STATUS_ALLE, label: "Alle" }, { value: STATUS_OFFEN, label: "Nicht freigegeben" }, ...Object.entries(STATUS_TEXT).map(([value, label]) => ({ value, label }))];
 export const nachStatus = <R extends Pick<Rezept, "status">>(rezepte: R[], status: string): R[] => (status === STATUS_ALLE ? rezepte : rezepte.filter((r) => (status === STATUS_OFFEN ? r.status !== FREIGEGEBEN : r.status === status)));
+
+/** Gewählte Menge in Worten: «40 Portionen» beim Gericht, «1 Charge» / «1.5 Chargen» bei der Komponente. */
+export function mengeWahlText(r: Pick<Rezept, "typ">, wert: number): string {
+  if (istGericht(r)) return `${formatZahl(wert)} ${wert === 1 ? "Portion" : "Portionen"}`;
+  return `${zahlDeCh(wert, { maximumFractionDigits: 2 })} ${wert === 1 ? "Charge" : "Chargen"}`;
+}
+
+/** Kopfzeile auf dem Ausdruck: gewählte Menge, Status und Druckdatum (heute als JJJJ-MM-TT). */
+export function druckZeile(r: Pick<Rezept, "typ" | "status">, wert: number | null, heute: string): string {
+  return [wert === null ? "[Menge]" : `Menge für ${mengeWahlText(r, wert)}`, `Status ${statusText(r.status)}`, `gedruckt am ${formatDatum(heute)}`].join(" · ");
+}
+
+/** Dokumenttitel beim Drucken; der Browser schlägt ihn als Dateinamen für das PDF vor. */
+export function druckTitel(r: Pick<Rezept, "typ" | "name">, wert: number | null): string {
+  return wert === null ? `Rezept ${r.name}` : `Rezept ${r.name} – ${mengeWahlText(r, wert)}`;
+}

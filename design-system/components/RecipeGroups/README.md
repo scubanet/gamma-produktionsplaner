@@ -9,3 +9,4 @@ Zutaten und Zubereitung eines Rezepts: je Gruppe links die Zutaten, rechts die n
 - Mengen kommen formatiert vom Aufrufer (z.B. «1.58 kg»); die Komponente rechnet nicht.
 - Unter 760 px stehen Zutaten und Schritte untereinander, die Kopfzeile entfällt.
 - Für Screenreader trägt jede Menge «Menge …», jedes Prozent «Skalierung …» und jede Annahme «(Annahme)» als unsichtbaren Text (`pl-sr`).
+- Im Druck bleiben Zutaten und Schritte nebeneinander mit Kopfzeile; eine Gruppe wird nicht über zwei Seiten getrennt.

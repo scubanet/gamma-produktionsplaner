@@ -57,6 +57,8 @@
 .pl-small { font-size: 12px; color: var(--ink-muted); }
 .pl-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .pl-assumed { text-decoration: underline dashed var(--loc-vorort); text-underline-offset: 3px; }
+/* Nur im Druck sichtbar (z.B. «Menge für 40 Portionen», Druckdatum); am Bildschirm ausgeblendet. Gegenstück zu pl-print-hide. */
+.pl-print-only { display: none; }
 .pl-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Button */
@@ -463,4 +465,10 @@
   .pl-table { min-width: 0 !important; }
   .pl-table thead { display: table-header-group; }
   .pl-table tr { break-inside: avoid; }
+  .pl-print-only { display: revert !important; }
+  /* Rezept auf Papier: Zutaten links, Schritte rechts wie am Bildschirm (A4 ist schmaler als 760 px); eine Gruppe nicht über zwei Seiten. */
+  .pl-recipe__head { display: grid; }
+  .pl-recipe__head, .pl-recipe__group { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .pl-recipe__group { break-inside: avoid; }
+  .pl-card__title, .pl-eyebrow { break-after: avoid; }
 }
