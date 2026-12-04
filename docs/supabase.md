@@ -288,3 +288,13 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 ## Erneut importieren
 
 `supabase/import/tools/parse.py` und `parse2.py` lesen die Excel und erzeugen die Dateien `supabase/import/0*.sql`. Diese rufen die Funktionen im Schema `importer` auf. Bestehende Zeilen werden nicht doppelt angelegt und in der App gepflegte Werte nicht überschrieben.
+
+## Tagesliste «Heute» (Migration 20261204110000)
+
+Entscheid Dominik, 04.12.2026: tägliche To-do-Liste als Seite `/heute/` (Abhaken am iPad, Druck auf A4 mit QR-Code).
+
+- `tagesliste(p_tag date)`: Aufgaben eines Tages (Standard heute, Europe/Zurich) aus Produktion (Saison und Kleinanlass, dazu Überfälliges der letzten 14 Tage), Auftauen für die Services des Folgetags, Temperaturkontrolle, fehlenden Etiketten (Produktion der letzten 7 Tage), Packliste (Services heute und morgen) und Transporttemperatur. Spalte `herleitung` pro Zeile.
+- Abhaken: `produktion` → `produktion_aufgabe`, `produktion_anlass` → `produktion_aufgabe_anlass` (gleiches Häkchen wie im Küchenpass), `tagesaufgabe` → `tagesaufgabe_erledigt` (neu, Schlüssel pro Tag). Temperatur, Etiketten, Packen und Transport erledigen sich über ihre Seite.
+- Annahme Auftauen: Komponente mit Regeneration «Auftauen» oder Lagerung TK wird am Vortag des Services aufgetaut.
+- `rezept_hauptrolle`: Rolle mit der meisten Zeit in der Zentralküche, für die Gruppierung ohne zuständige Person.
+- Offen: Routinen (Reinigung, Wareneingang usw.) als Vorlage pro Wochentag, sobald Dominik die Liste festlegt.

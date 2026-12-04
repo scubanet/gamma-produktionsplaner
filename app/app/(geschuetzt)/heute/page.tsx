@@ -1,0 +1,251 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button, DataTable, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton } from "@/lib/planer";
+import { supabase } from "@/lib/supabase";
+import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
+import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
+import { checklisteSpeichern } from "@/lib/checkliste-speichern";
+import { fehlerText } from "@/lib/fehler";
+import { qrMatrix } from "@/lib/qr";
+import { abhakbar, druckTitel, gruppieren, istErledigt, stand, statusText, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+
+const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
+const MELDE_DAUER = 6000;
+
+type Melde = { art: "ok" | "fehler"; text: string; z: TagesZeile; an: boolean };
+
+function gruppierungStart(): Gruppierung {
+  try {
+    return window.localStorage.getItem(GRUPPIERUNG_SPEICHER) === "bereich" ? "bereich" : "person";
+  } catch {
+    return "person";
+  }
+}
+
+/** Ein Häkchen speichern: in die Tabelle, die zur Aufgabe gehört (gleiches Häkchen wie im Küchenpass). */
+async function speichern(z: TagesZeile, tag: string, an: boolean): Promise<string | null> {
+  const erledigt_am = an ? new Date().toISOString() : null;
+  if (z.abhaken === "produktion") {
+    const r = await checklisteSpeichern(z.saison_id, z.komponente_id, [z.welle_nr], { erledigt_am });
+    return "fehler" in r ? r.fehler : null;
+  }
+  if (z.abhaken === "produktion_anlass") {
+    const r = await supabase.from("produktion_aufgabe_anlass").upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am }).select("anlass_id");
+    return r.error ? fehlerText(r.error) : null;
+  }
+  const r = an
+    ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag, schluessel: z.schluessel }).select("tag")
+    : await supabase.from("tagesaufgabe_erledigt").delete().eq("tag", tag).eq("schluessel", z.schluessel).select("tag");
+  return r.error ? fehlerText(r.error) : null;
+}
+
+/** Tagesliste: alle Aufgaben eines Tages zum Abhaken (iPad) und als A4-Blatt zum Aushängen. */
+export default function Heute() {
+  const heute = heuteZuerich();
+  const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
+  const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
+  const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [melde, setMelde] = useState<Melde | null>(null);
+  const meldeZeit = useRef<number | undefined>(undefined);
+  const laeuft = useRef(new Set<string>());
+
+  const laden = useCallback(
+    (fuer: string) =>
+      supabase.rpc("tagesliste", { p_tag: fuer }).then((r) => {
+        if (r.error) return setFehler(fehlerText(r.error));
+        setFehler(null);
+        // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
+        setZeilen((alt) => r.data.map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)));
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    void laden(tag);
+    // Häkchen anderer Geräte: jede Minute nachladen.
+    const t = window.setInterval(() => void laden(tag), 60_000);
+    return () => window.clearInterval(t);
+  }, [tag, laden]);
+
+  function melden(m: Melde | null) {
+    window.clearTimeout(meldeZeit.current);
+    setMelde(m);
+    if (m?.art === "ok") meldeZeit.current = window.setTimeout(() => setMelde(null), MELDE_DAUER);
+  }
+
+  async function abhaken(z: TagesZeile, an: boolean) {
+    laeuft.current.add(z.schluessel);
+    const vorher = z;
+    setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? { ...x, status: an ? "erledigt" : "offen", erledigt_am: an ? new Date().toISOString() : (null as unknown as string) } : x)));
+    const f = await speichern(z, tag, an);
+    laeuft.current.delete(z.schluessel);
+    if (f) {
+      setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? vorher : x)));
+      return melden({ art: "fehler", text: `${z.titel} nicht gespeichert: ${f}`, z, an });
+    }
+    melden({ art: "ok", text: an ? `${z.titel} erledigt.` : `${z.titel} wieder offen.`, z, an });
+    void laden(tag);
+  }
+
+  function tagWaehlen(neu: string) {
+    if (neu !== tag) setZeilen(undefined);
+    setTag(neu);
+    window.history.replaceState(null, "", neu === heute ? "/heute/" : tageslisteHref(neu));
+  }
+
+  function drucken() {
+    const alt = document.title;
+    document.title = druckTitel(tag);
+    window.addEventListener("afterprint", () => (document.title = alt), { once: true });
+    window.print();
+  }
+
+  const gruppen = useMemo(() => gruppieren(zeilen ?? [], nach), [zeilen, nach]);
+  const s = stand(zeilen ?? []);
+  const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
+  const morgen = plusTage(heute, 1);
+
+  return (
+    <>
+      <header className="pl-head">
+        <div>
+          <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
+          <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}</h1>
+          <div className="pl-sub pl-print-only">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
+        </div>
+        {qr ? (
+          <div className="pl-print-only">
+            <QrBild matrix={qr} label="Liste im Planer" />
+          </div>
+        ) : null}
+        <div className="pl-actions pl-actions--unten pl-print-hide">
+          <Button icon="print" onClick={drucken} disabled={!zeilen}>Drucken / PDF</Button>
+        </div>
+      </header>
+
+      <div className="pl-print-hide">
+        <SegmentedControl
+          label="Tag"
+          value={tag === heute ? "heute" : tag === morgen ? "morgen" : "anderer"}
+          onChange={(v) => tagWaehlen(v === "morgen" ? morgen : heute)}
+          options={[{ value: "heute", label: "Heute" }, { value: "morgen", label: "Morgen" }, ...(tag !== heute && tag !== morgen ? [{ value: "anderer", label: formatDatum(tag) }] : [])]}
+        />
+        <SegmentedControl
+          label="Gruppieren"
+          value={nach}
+          onChange={(v) => {
+            const g: Gruppierung = v === "bereich" ? "bereich" : "person";
+            setNach(g);
+            try {
+              window.localStorage.setItem(GRUPPIERUNG_SPEICHER, g);
+            } catch {
+              // Ohne Speicher gilt die Wahl bis zum Neuladen.
+            }
+          }}
+          options={[{ value: "person", label: "Nach Person" }, { value: "bereich", label: "Nach Bereich" }]}
+        />
+      </div>
+
+      {fehler ? <Notice role="alert" title="Tagesliste nicht geladen">{fehler}</Notice> : null}
+      {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Tagesliste wird geladen" /> : null}
+      {zeilen && !zeilen.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht nichts an.</p> : null}
+
+      {zeilen?.length ? (
+        <>
+          <div className="pl-list-row pl-print-hide">
+            <span className="pl-lead pl-mono">{formatZahl(s.erledigt)} / {formatZahl(s.total)}</span>
+            <span className="pl-progress" role="progressbar" aria-label="Tagesliste erledigt" aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.erledigt}>
+              <span className="pl-progress__bar" style={{ width: `${s.total ? (s.erledigt / s.total) * 100 : 0}%` }} />
+            </span>
+          </div>
+
+          {/* Bildschirm: abhaken wie im Küchenpass */}
+          <div className="pl-print-hide">
+            {gruppen.map((g) => (
+              <section key={g.titel}>
+                <h2 className="pl-section-title">{g.titel} · {stand(g.zeilen).erledigt} / {g.zeilen.length}</h2>
+                {g.zeilen.map((z) => {
+                  const fertig = istErledigt(z);
+                  const hinweis = statusText(z.status);
+                  const text = (
+                    <span className="pl-pass__text">
+                      <span className="pl-pass__name">{z.titel}</span>
+                      <span className="pl-pass__lager">
+                        <span>{z.detail}</span>
+                        {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
+                        {hinweis ? <span>{hinweis}</span> : null}
+                      </span>
+                      {z.herleitung?.startsWith("Annahme") ? (
+                        <span className="pl-small pl-assumed" title={z.herleitung}>{z.herleitung}</span>
+                      ) : null}
+                    </span>
+                  );
+                  return (
+                    <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={z.herleitung ?? undefined}>
+                      {abhakbar(z) ? (
+                        <label className="pl-pass__haken">
+                          <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+                          {text}
+                        </label>
+                      ) : (
+                        <div className="pl-pass__haken">
+                          <input type="checkbox" checked={fertig} disabled aria-label={`${z.titel}: erledigt sich über die Seite`} />
+                          {text}
+                        </div>
+                      )}
+                      {z.link ? <a className="pl-pass__rezept" href={z.link}>Öffnen</a> : null}
+                    </div>
+                  );
+                })}
+              </section>
+            ))}
+            <p className="pl-small">
+              Produktion: dasselbe Häkchen wie im Küchenpass. Temperaturen, Etiketten und Packen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
+              Ohne zuständige Person steht die Rolle mit der meisten Zeit im Rezept.
+            </p>
+          </div>
+
+          {/* Druck: A4 mit Kästchen, Kürzel und Zeit */}
+          <div className="pl-print-only">
+            {gruppen.map((g) => (
+              <section key={g.titel}>
+                <h2 className="pl-section-title">{g.titel}</h2>
+                <DataTable
+                  columns={[
+                    { key: "haken", label: "✓" },
+                    { key: "titel", label: "Aufgabe" },
+                    { key: "detail", label: "Menge / Bezug" },
+                    { key: "zeit", label: "Zeit", numeric: true },
+                    { key: "kuerzel", label: "Kürzel" },
+                    { key: "um", label: "Uhrzeit" },
+                  ]}
+                  rows={g.zeilen.map((z) => ({
+                    id: z.schluessel,
+                    haken: istErledigt(z) ? "☑" : "☐",
+                    titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
+                    detail: z.detail,
+                    zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
+                    kuerzel: "",
+                    um: "",
+                  }))}
+                />
+              </section>
+            ))}
+            <p className="pl-small">Gedruckt {formatDatum(heute)} · Stand {formatZahl(s.erledigt)} von {formatZahl(s.total)} erledigt</p>
+          </div>
+        </>
+      ) : null}
+
+      <Meldezeile
+        tone={melde?.art === "fehler" ? "fehler" : "status"}
+        actionLabel={melde ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
+        onAction={() => melde && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
+        onClose={() => melden(null)}
+      >
+        {melde?.text}
+      </Meldezeile>
+    </>
+  );
+}
