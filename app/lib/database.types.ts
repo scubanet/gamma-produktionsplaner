@@ -3480,6 +3480,68 @@ export type Database = {
           },
         ]
       }
+      rezept_backform: {
+        Row: {
+          annahme: boolean
+          breite_mm: number | null
+          herleitung: string | null
+          hoehe_mm: number | null
+          id: string
+          laenge_mm: number | null
+          name: string
+          portionen: number
+          reihenfolge: number
+          rezept_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annahme?: boolean
+          breite_mm?: number | null
+          herleitung?: string | null
+          hoehe_mm?: number | null
+          id?: string
+          laenge_mm?: number | null
+          name: string
+          portionen: number
+          reihenfolge?: number
+          rezept_id: string
+        }
+        Update: {
+          annahme?: boolean
+          breite_mm?: number | null
+          herleitung?: string | null
+          hoehe_mm?: number | null
+          id?: string
+          laenge_mm?: number | null
+          name?: string
+          portionen?: number
+          reihenfolge?: number
+          rezept_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rezept_backform_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "planung_produktion_schritt"
+            referencedColumns: ["rezept_id"]
+          },
+          {
+            foreignKeyName: "rezept_backform_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rezept_backform_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept_warenkosten"
+            referencedColumns: ["rezept_id"]
+          },
+        ]
+      }
       rezept_komponente: {
         Row: {
           gericht_id: string

@@ -9,8 +9,8 @@ import { PlanungKarte } from "@/components/rezepte/PlanungKarte";
 import { RezeptStatus } from "@/components/rezepte/RezeptStatus";
 import { formatGramm, formatMinuten, formatZahl } from "@/lib/format";
 import {
-  basisZutat, besonderesZeilen, druckTitel, druckZeile, ergibtText, geraete, gruppenAnzeige, istGericht, listenSub, nachStatus, STATUS_ALLE, STATUS_FILTER, voreinstellungen, wertAusEingabe,
-  type Faktor, type Gruppe, type KomponenteSkaliert, type Punkt, type Rezept, type Schritt, type Zutat,
+  backformText, backformZuWert, basisZutat, besonderesZeilen, druckTitel, druckZeile, ergibtText, geraete, gruppenAnzeige, istGericht, listenSub, nachStatus, STATUS_ALLE, STATUS_FILTER, voreinstellungen, wertAusEingabe,
+  type Backform, type Faktor, type Gruppe, type KomponenteSkaliert, type Punkt, type Rezept, type Schritt, type Zutat,
 } from "@/lib/rezepte";
 import { fehlerText } from "@/lib/fehler";
 import { heuteIso } from "@/lib/offerte";
@@ -18,7 +18,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 
 type Zeit = { aktiv_min: number | null; unbeaufsichtigt_min: number | null };
-type Details = { gruppen: Gruppe[]; schritte: Schritt[]; zeit: Zeit | null; offen: Punkt[] };
+type Details = { gruppen: Gruppe[]; schritte: Schritt[]; zeit: Zeit | null; offen: Punkt[]; backformen: Backform[] };
 type Skaliert = { faktor: Faktor | null; zutaten: Zutat[]; komponenten: KomponenteSkaliert[]; zeiten: Map<string, Zeit> };
 /** Ergebnis eines Ladevorgangs, gebunden an seinen Schlüssel (Rezept bzw. Rezept + Wert). */
 type Geladen<T> = { schluessel: string } & ({ daten: T; fehler?: undefined } | { daten?: undefined; fehler: string });
@@ -38,16 +38,17 @@ async function detailsLaden(id: string): Promise<Details> {
   const g = await supabase.from("zutatengruppe").select("id, titel, reihenfolge").eq("rezept_id", id);
   if (g.error) throw g.error;
   const ids = g.data.map((x) => x.id);
-  const [s, z, o] = await Promise.all([
+  const [s, z, o, b] = await Promise.all([
     supabase
       .from("schritt")
       .select("id, gruppe_id, text, reihenfolge, temperatur_c, aktiv_min, unbeaufsichtigt_min, haccp, annahme, geraet(name)")
       .in("gruppe_id", ids.length ? ids : [LEER_UUID]),
     supabase.from("rezept_zeit").select("aktiv_min, unbeaufsichtigt_min").eq("rezept_id", id).maybeSingle(),
     supabase.from("offener_punkt").select("id, text").eq("rezept_id", id).eq("erledigt", false),
+    supabase.from("rezept_backform").select("id, name, laenge_mm, breite_mm, hoehe_mm, portionen, herleitung, annahme, reihenfolge").eq("rezept_id", id),
   ]);
-  for (const x of [s, z, o]) if (x.error) throw x.error;
-  return { gruppen: g.data, schritte: (s.data ?? []) as unknown as Schritt[], zeit: z.data, offen: o.data ?? [] };
+  for (const x of [s, z, o, b]) if (x.error) throw x.error;
+  return { gruppen: g.data, schritte: (s.data ?? []) as unknown as Schritt[], zeit: z.data, offen: o.data ?? [], backformen: b.data ?? [] };
 }
 
 async function skalieren(r: Rezept, wert: number): Promise<Skaliert> {
@@ -99,7 +100,12 @@ function Rezeptbibliothek() {
 
   const rezept = useMemo(() => rezepte?.find((r) => r.slug === slug) ?? rezepte?.[0] ?? null, [rezepte, slug]);
   const gefunden = useMemo(() => suchen(nachStatus(rezepte ?? [], statusFilter), suche, (r) => [r.name, r.kategorie]), [rezepte, suche, statusFilter]);
-  const presets = useMemo(() => (rezept ? voreinstellungen(rezept) : []), [rezept]);
+  // Backformen kommen mit den Details; bis sie geladen sind, gelten nur die Standard-Voreinstellungen.
+  const backformen = useMemo(
+    () => (rezept && details?.schluessel === `${rezept.id}|${rezept.geaendert_am}` ? (details.daten?.backformen ?? []) : []),
+    [rezept, details],
+  );
+  const presets = useMemo(() => (rezept ? voreinstellungen(rezept, backformen) : []), [rezept, backformen]);
   const aktuell = wahl && rezept && wahl.rezeptId === rezept.id ? wahl : { rezeptId: rezept?.id ?? "", wert: presets[0]?.wert ?? null, eingabe: "" };
   const wert = aktuell.wert;
   // Schlüssel mit dem Stand des Rezepts: nach dem Speichern gelten alte Details und Mengen nicht mehr.
@@ -165,6 +171,7 @@ function Rezeptbibliothek() {
 
   const gruppen = d?.daten && s?.daten ? gruppenAnzeige(d.daten.gruppen, s.daten.zutaten, d.daten.schritte, s.daten.faktor?.faktor ?? null) : [];
   const ergibt = rezept && s?.daten ? ergibtText(rezept, s.daten.faktor) : null;
+  const form = backformZuWert(backformen, wert);
   const slugVon = new Map((rezepte ?? []).map((r) => [r.id, r.slug]));
   // Gedruckt wird die Rezeptkarte in der gewählten Menge; «Als PDF sichern» im Druckdialog ergibt die PDF-Datei.
   const druckbereit = !!(rezept && d?.daten && s?.daten);
@@ -292,6 +299,12 @@ function Rezeptbibliothek() {
                   <div className="pl-label">Ergibt</div>
                   <div className={ergibt?.annahme ? "pl-assumed" : undefined}>{ergibt?.text ?? laedt(ergibt)}</div>
                   <div className="pl-small">{ergibt?.sub}</div>
+                  {rezept && form ? (
+                    <div className="pl-small">
+                      <span className={form.annahme ? "pl-assumed" : undefined}>{backformText(rezept, form)}</span>
+                      {form.herleitung ? ` · ${form.herleitung}` : ""}
+                    </div>
+                  ) : null}
                   {!gericht && rezept.chargengroesse ? <div className="pl-small">Chargengrösse: {rezept.chargengroesse}</div> : null}
                 </div>
                 <div>
