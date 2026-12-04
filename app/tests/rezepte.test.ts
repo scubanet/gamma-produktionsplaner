@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { formatGramm, formatMinuten, formatProzent } from "../lib/format";
 import {
   basisZutat, besonderesZeilen, druckTitel, druckZeile, ergibtText, mengeWahlText, geraete, gruppenAnzeige, listenSub, nachStatus, nichtFreigegeben, schrittChips, STATUS_ALLE, statusPill, statusSchritte, statusText,
-  voreinstellungen, wertAusEingabe,
-  type Rezept, type Schritt, type Zutat,
+  voreinstellungen, wertAusEingabe, backformText, backformZuWert,
+  type Backform, type Rezept, type Schritt, type Zutat,
 } from "../lib/rezepte";
 import { gruppieren, mengeText, suchen, warenkostenText, type Gericht } from "../lib/katalog";
 
@@ -40,6 +40,18 @@ describe("Skalierung (nur Eingabe und Anzeige; gerechnet wird in der Datenbank)"
     expect(voreinstellungen(gericht).map((v) => v.wert)).toEqual([10, 50, 120, 300]);
     expect(voreinstellungen(sugo).map((v) => v.label)).toEqual(["× 1", "× 2", "× 5", "× 10"]);
     expect(voreinstellungen({ ...gericht, basis_portionen: null })).toEqual([]);
+  });
+  it("Backform als zusätzliche Voreinstellung «1 Blech GN 1/1»", () => {
+    const gn: Backform = { id: "b1", name: "Blech GN 1/1", laenge_mm: 530, breite_mm: 325, hoehe_mm: 40, portionen: 19.2, herleitung: "Fläche x Füllhöhe", annahme: true, reihenfolge: 1 };
+    const v = voreinstellungen(gericht, [gn]);
+    expect(v.map((x) => x.wert)).toEqual([10, 50, 120, 300, 19.2]);
+    expect(v.at(-1)?.label).toBe("1 Blech GN 1/1");
+    // Gleicher Wert wie eine Standard-Voreinstellung: nicht doppelt anbieten.
+    expect(voreinstellungen(gericht, [{ ...gn, portionen: 50 }])).toHaveLength(4);
+    expect(backformZuWert([gn], 19.2)).toBe(gn);
+    expect(backformZuWert([gn], 10)).toBeNull();
+    expect(backformText(gericht, gn)).toBe("1 Blech GN 1/1 (530 × 325 × 40 mm) = 19.2 Portionen");
+    expect(backformText(gericht, { ...gn, hoehe_mm: null })).toBe("1 Blech GN 1/1 = 19.2 Portionen");
   });
   it("Eingabe: Portionen ganz, Chargen mit bis 2 Stellen", () => {
     expect(wertAusEingabe("40", true)).toBe(40);

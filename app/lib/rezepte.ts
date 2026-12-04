@@ -19,20 +19,47 @@ export type Schritt = Pick<
   Database["public"]["Tables"]["schritt"]["Row"],
   "id" | "gruppe_id" | "text" | "reihenfolge" | "temperatur_c" | "aktiv_min" | "unbeaufsichtigt_min" | "haccp" | "annahme"
 > & { geraet: { name: string } | null };
+/** Backform oder Blech eines Rezepts (rezept_backform): wie viele Portionen bzw. Chargen eine Form ergibt. */
+export type Backform = Pick<
+  Database["public"]["Tables"]["rezept_backform"]["Row"],
+  "id" | "name" | "laenge_mm" | "breite_mm" | "hoehe_mm" | "portionen" | "herleitung" | "annahme" | "reihenfolge"
+>;
 export type Zutat = Fn["rezept_zutaten_skaliert"]["Returns"][number];
 export type Faktor = Fn["rezept_faktor"]["Returns"][number];
 export type KomponenteSkaliert = Fn["rezept_komponenten_skaliert"]["Returns"][number];
 
 export const istGericht = (r: Pick<Rezept, "typ">) => r.typ === "gericht";
 
-/** Voreinstellungen wie im Mockup: Gericht ×1, ×5, ×12, ×30 der Basisportionen; Komponente 1, 2, 5, 10 Chargen. */
-export function voreinstellungen(r: Rezept): { wert: number; label: string }[] {
+/**
+ * Voreinstellungen wie im Mockup: Gericht ×1, ×5, ×12, ×30 der Basisportionen; Komponente 1, 2, 5, 10 Chargen.
+ * Dazu je Backform des Rezepts «1 Blech …» mit den Portionen (bzw. Chargen) einer Form.
+ */
+export function voreinstellungen(r: Rezept, backformen: Backform[] = []): { wert: number; label: string }[] {
+  let basis: { wert: number; label: string }[];
   if (istGericht(r)) {
-    const basis = r.basis_portionen ?? 0;
-    if (basis <= 0) return [];
-    return [1, 5, 12, 30].map((f) => ({ wert: f * basis, label: `${formatZahl(f * basis)} P` }));
+    const b = r.basis_portionen ?? 0;
+    if (b <= 0) return [];
+    basis = [1, 5, 12, 30].map((f) => ({ wert: f * b, label: `${formatZahl(f * b)} P` }));
+  } else {
+    basis = [1, 2, 5, 10].map((c) => ({ wert: c, label: `× ${c}` }));
   }
-  return [1, 2, 5, 10].map((c) => ({ wert: c, label: `× ${c}` }));
+  const formen = [...backformen]
+    .sort((a, b) => a.reihenfolge - b.reihenfolge || a.name.localeCompare(b.name, "de-CH"))
+    .map((f) => ({ wert: Number(f.portionen), label: `1 ${f.name}` }))
+    .filter((f, i, alle) => !basis.some((p) => p.wert === f.wert) && alle.findIndex((x) => x.wert === f.wert) === i);
+  return [...basis, ...formen];
+}
+
+/** Backform, deren Portionen dem gewählten Wert entsprechen (für Hinweis und Herleitung beim Ergibt). */
+export function backformZuWert(backformen: Backform[], wert: number | null): Backform | null {
+  if (wert === null) return null;
+  return backformen.find((f) => Number(f.portionen) === wert) ?? null;
+}
+
+/** Zeile zur Backform: «1 Blech GN 1/1 (530 × 325 × 40 mm) = 19.2 Portionen». */
+export function backformText(r: Pick<Rezept, "typ">, f: Backform): string {
+  const masse = [f.laenge_mm, f.breite_mm, f.hoehe_mm].every((m) => m !== null) ? ` (${f.laenge_mm} × ${f.breite_mm} × ${f.hoehe_mm} mm)` : "";
+  return `1 ${f.name}${masse} = ${mengeWahlText(r, Number(f.portionen))}`;
 }
 
 /** Eingabe für Portionen (ganz) bzw. Chargen (bis 2 Stellen) prüfen; null = ungültig. */
@@ -55,7 +82,7 @@ export function ergibtText(r: Rezept, f: Faktor | null): { text: string; sub: st
   if (!f) return { text: "[Menge]", sub: istGericht(r) ? "Basisportionen fehlen im Rezept" : "Ergibt-Menge fehlt im Rezept", annahme };
   if (istGericht(r)) {
     const portion = r.portion_g === null ? "[Portion]" : formatGramm(r.portion_g);
-    return { text: `${formatZahl(f.portionen)} Portionen à ${portion}`, sub: `gesamt ${formatGramm(f.ergibt_g)} · ${f.herleitung}${hinweis}`, annahme };
+    return { text: `${zahlDeCh(f.portionen, { maximumFractionDigits: 2 })} Portionen à ${portion}`, sub: `gesamt ${formatGramm(f.ergibt_g)} · ${f.herleitung}${hinweis}`, annahme };
   }
   return { text: formatGramm(f.ergibt_g), sub: `${f.herleitung}${hinweis}`, annahme };
 }
@@ -150,7 +177,7 @@ export const nachStatus = <R extends Pick<Rezept, "status">>(rezepte: R[], statu
 
 /** Gewählte Menge in Worten: «40 Portionen» beim Gericht, «1 Charge» / «1.5 Chargen» bei der Komponente. */
 export function mengeWahlText(r: Pick<Rezept, "typ">, wert: number): string {
-  if (istGericht(r)) return `${formatZahl(wert)} ${wert === 1 ? "Portion" : "Portionen"}`;
+  if (istGericht(r)) return `${zahlDeCh(wert, { maximumFractionDigits: 2 })} ${wert === 1 ? "Portion" : "Portionen"}`;
   return `${zahlDeCh(wert, { maximumFractionDigits: 2 })} ${wert === 1 ? "Charge" : "Chargen"}`;
 }
 
