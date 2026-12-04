@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.34 | 04.12.2026 | Druck: Hilfsklasse `pl-print-umbruch` (Blatt beginnt im Druck auf einer neuen Seite), für den Druck mehrerer Tageslisten. |
 | 0.33 | 04.12.2026 | Druck: Hilfsklasse `pl-print-only` (nur im Druck sichtbar, Gegenstück zu `pl-print-hide`). RecipeGroups behält im Druck Zutaten links und Schritte rechts (A4 ist schmaler als 760 px), eine Gruppe bricht nicht über zwei Seiten. |
 | 0.32 | 02.12.2026 | Küchenpass-Zeile `pl-pass--aktiv`: hebt die zuletzt gescannte oder abgehakte Zeile hervor (Hintergrund `accent-tint`, Strich links `accent`), z.B. in der Packliste der Scan-App. Eine Zeile mit deaktiviertem Häkchen zeigt einen Stand, den ein Scan setzt. |
 | 0.31 | 22.11.2026 | Neue Komponente QrBild: zeichnet einen QR-Code aus einer Matrix, schwarz auf weiss in jedem Thema (`label-paper`, `label-ink`), 160 px oder mit `size="lg"` 280 px. ScanFlaeche: `pl-scan__eingabe` für die Eingabe von Hand über dem Kamerabild. |

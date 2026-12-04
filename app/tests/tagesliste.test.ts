@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, bisTag, druckTitel, faelligText, gruppeVon, gruppieren, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -119,5 +119,24 @@ describe("Routinen", () => {
     expect(routineEingabe({ ...routineStandard(), name: "X", wochentage: [] })).toEqual({ fehler: "Mindestens einen Wochentag wählen." });
     expect(routineEingabe({ ...routineStandard(), name: "X", dauer: "1.5" })).toHaveProperty("fehler");
     expect(routineEingabe({ ...routineStandard(), name: "X", dauer: "30" })).toMatchObject({ dauer_min: 30 });
+  });
+});
+
+describe("Nächste Tage", () => {
+  it("bietet die nächsten Produktionstage an", () => {
+    expect(naechsteArbeitstage("2026-12-04", 4)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"]);
+    expect(naechsteArbeitstage("2026-12-06", 2)).toEqual(["2026-12-07", "2026-12-08"]);
+  });
+  it("findet den Freitag der Woche", () => {
+    expect(freitagAb("2026-12-07")).toBe("2026-12-11");
+    expect(freitagAb("2026-12-11")).toBe("2026-12-11");
+    expect(freitagAb("2026-12-12")).toBe("2026-12-18");
+  });
+  it("wählt die Tage für den Druck", () => {
+    expect(druckTage("2026-12-07", "2026-12-11")).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]);
+    expect(druckTage("2026-12-04", "2026-12-08")).toEqual(["2026-12-04", "2026-12-07", "2026-12-08"]);
+    expect(druckTage("2026-12-05", "2026-12-07")).toEqual(["2026-12-05", "2026-12-07"]);
+    expect(druckTage("2026-12-08", "2026-12-07")).toEqual({ fehler: "«Bis» liegt vor «Von»." });
+    expect(druckTage("2026-12-01", "2026-12-31")).toHaveProperty("fehler");
   });
 });

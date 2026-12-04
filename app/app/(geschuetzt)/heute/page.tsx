@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DataTable, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton } from "@/lib/planer";
+import { Button, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
@@ -12,7 +12,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, bisTag, druckTitel, faelligText, gruppieren, istErledigt, stand, statusText, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
@@ -67,6 +67,25 @@ export default function Heute() {
   const [melde, setMelde] = useState<Melde | null>(null);
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
+  const [mehrere, setMehrere] = useState(false);
+  const [druckListen, setDruckListen] = useState<{ tag: string; zeilen: TagesZeile[] }[] | null>(null);
+
+  // Mehrere Tage: drucken, sobald alle Listen da sind; danach wieder die Liste des gewählten Tags.
+  useEffect(() => {
+    if (!druckListen) return;
+    const alt = document.title;
+    document.title = `${druckTitel(druckListen[0].tag)} bis ${formatDatum(druckListen[druckListen.length - 1].tag)}`;
+    const fertig = () => {
+      document.title = alt;
+      setDruckListen(null);
+    };
+    window.addEventListener("afterprint", fertig, { once: true });
+    const t = window.setTimeout(() => window.print(), 50);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("afterprint", fertig);
+    };
+  }, [druckListen]);
 
   const laden = useCallback(
     (fuer: string) =>
@@ -124,10 +143,13 @@ export default function Heute() {
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
   const morgen = plusTage(heute, 1);
   const bis = bisTag(tag);
+  const naechste = naechsteArbeitstage(heute, 4);
+  const tagOptionen = [{ value: heute, label: "Heute" }, ...naechste.map((t) => ({ value: t, label: tagKurz(t) }))];
+  if (!tagOptionen.some((o) => o.value === tag)) tagOptionen.push({ value: tag, label: tagKurz(tag) });
 
   return (
     <>
-      <header className="pl-head">
+      <header className={druckListen ? "pl-head pl-print-hide" : "pl-head"}>
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
           <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}</h1>
@@ -142,15 +164,21 @@ export default function Heute() {
         <div className="pl-actions pl-actions--unten pl-print-hide">
           <Button href="/heute/routinen/">Routinen</Button>
           <Button icon="print" onClick={drucken} disabled={!zeilen}>Drucken / PDF</Button>
+          <Button icon="print" onClick={() => setMehrere(true)}>Mehrere Tage drucken</Button>
         </div>
       </header>
 
       <div className="pl-print-hide">
-        <SegmentedControl
-          label="Tag"
-          value={tag === heute ? "heute" : tag === morgen ? "morgen" : "anderer"}
-          onChange={(v) => tagWaehlen(v === "morgen" ? morgen : heute)}
-          options={[{ value: "heute", label: "Heute" }, { value: "morgen", label: "Morgen" }, ...(tag !== heute && tag !== morgen ? [{ value: "anderer", label: formatDatum(tag) }] : [])]}
+        <SegmentedControl label="Tag" value={tag} onChange={tagWaehlen} options={tagOptionen} />
+        <TextField
+          id="heute-tag"
+          type="date"
+          label="Anderer Tag"
+          value={tag}
+          onChange={(e) => {
+            const v = (e as { target: HTMLInputElement }).target.value;
+            if (tagLesen(v, "") === v) tagWaehlen(v);
+          }}
         />
         <SegmentedControl
           label="Gruppieren"
@@ -235,34 +263,23 @@ export default function Heute() {
           </div>
 
           {/* Druck: A4 mit Kästchen, Kürzel und Zeit */}
-          <div className="pl-print-only">
-            {gruppen.map((g) => (
-              <section key={g.titel}>
-                <h2 className="pl-section-title">{g.titel}</h2>
-                <DataTable
-                  columns={[
-                    { key: "haken", label: "✓" },
-                    { key: "titel", label: "Aufgabe" },
-                    { key: "detail", label: "Menge / Bezug" },
-                    { key: "zeit", label: "Zeit", numeric: true },
-                    { key: "kuerzel", label: "Kürzel" },
-                    { key: "um", label: "Uhrzeit" },
-                  ]}
-                  rows={g.zeilen.map((z) => ({
-                    id: z.schluessel,
-                    haken: istErledigt(z) ? "☑" : "☐",
-                    titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
-                    detail: faelligText(z, tag) ? `${faelligText(z, tag)} · ${z.detail}` : z.detail,
-                    zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
-                    kuerzel: "",
-                    um: "",
-                  }))}
-                />
-              </section>
-            ))}
-            <p className="pl-small">Gedruckt {formatDatum(heute)} · Stand {formatZahl(s.erledigt)} von {formatZahl(s.total)} erledigt</p>
-          </div>
+          {!druckListen ? <DruckTag tag={tag} zeilen={zeilen} nach={nach} heute={heute} /> : null}
         </>
+      ) : null}
+
+      {druckListen
+        ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={d.zeilen} nach={nach} heute={heute} mitTitel umbruch={i > 0} />)
+        : null}
+
+      {mehrere ? (
+        <MehrereDialog
+          von={tag}
+          onClose={() => setMehrere(false)}
+          onGeladen={(listen) => {
+            setMehrere(false);
+            setDruckListen(listen);
+          }}
+        />
       ) : null}
 
       {einplanen ? (
@@ -286,5 +303,98 @@ export default function Heute() {
         {melde?.text}
       </Meldezeile>
     </>
+  );
+}
+
+/** Eine Tagesliste auf A4: Kästchen, Kürzel und Zeit; beim Druck mehrerer Tage mit eigenem Titel und QR-Code, je Tag eine neue Seite. */
+function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false }: { tag: string; zeilen: TagesZeile[]; nach: Gruppierung; heute: string; mitTitel?: boolean; umbruch?: boolean }) {
+  const gruppen = gruppieren(zeilen, nach);
+  const s = stand(zeilen);
+  const bis = bisTag(tag);
+  const qr = useMemo(() => (mitTitel && typeof window !== "undefined" ? qrMatrix(tageslisteHref(tag, window.location.origin)) : null), [mitTitel, tag]);
+  return (
+    <div className={umbruch ? "pl-print-only pl-print-umbruch" : "pl-print-only"}>
+      {mitTitel ? (
+        <header className="pl-head">
+          <div>
+            <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
+            <h1 className="pl-h1">Tagesliste {tagKurz(tag)}{bis !== tag ? ` bis ${tagKurz(bis)}` : ""}</h1>
+            <div className="pl-sub">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
+          </div>
+          {qr ? <QrBild matrix={qr} label="Liste im Planer" /> : null}
+        </header>
+      ) : null}
+      {!zeilen.length ? <p className="pl-muted">Für {formatDatum(tag)} steht nichts an.</p> : null}
+      {gruppen.map((g) => (
+        <section key={g.titel}>
+          <h2 className="pl-section-title">{g.titel}</h2>
+          <DataTable
+            columns={[
+              { key: "haken", label: "✓" },
+              { key: "titel", label: "Aufgabe" },
+              { key: "detail", label: "Menge / Bezug" },
+              { key: "zeit", label: "Zeit", numeric: true },
+              { key: "kuerzel", label: "Kürzel" },
+              { key: "um", label: "Uhrzeit" },
+            ]}
+            rows={g.zeilen.map((z) => ({
+              id: z.schluessel,
+              haken: istErledigt(z) ? "☑" : "☐",
+              titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
+              detail: faelligText(z, tag) ? `${faelligText(z, tag)} · ${z.detail}` : z.detail,
+              zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
+              kuerzel: "",
+              um: "",
+            }))}
+          />
+        </section>
+      ))}
+      <p className="pl-small">Gedruckt {formatDatum(heute)} · Stand {formatZahl(s.erledigt)} von {formatZahl(s.total)} erledigt</p>
+    </div>
+  );
+}
+
+/** Listen für mehrere Tage laden (Produktionstage Mo–Fr; der Freitag enthält das Wochenende) und dann drucken. */
+function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClose: () => void; onGeladen: (listen: { tag: string; zeilen: TagesZeile[] }[]) => void }) {
+  const [offen, setOffen] = useState(true);
+  const [von, setVon] = useState(start);
+  const [bis, setBis] = useState(() => freitagAb(start));
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [laedt, setLaedt] = useState(false);
+  const tage = druckTage(von, bis);
+
+  async function laden() {
+    if ("fehler" in tage) return setFehler(tage.fehler);
+    setLaedt(true);
+    setFehler(null);
+    const r = await Promise.all(tage.map((t) => supabase.rpc("tagesliste", { p_tag: t })));
+    setLaedt(false);
+    const f = r.find((x) => x.error);
+    if (f?.error) return setFehler(fehlerText(f.error));
+    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [] })));
+  }
+
+  return (
+    <Dialog
+      open={offen}
+      id="mehrere-tage"
+      title="Mehrere Tage drucken"
+      meta="Je Tag eine Seite; der Freitag enthält das Wochenende"
+      onClose={onClose}
+      onCancel={(e) => laedt && e.preventDefault()}
+      actions={
+        <>
+          <Button onClick={() => setOffen(false)} disabled={laedt}>Abbrechen</Button>
+          <Button variant="primary" icon="print" onClick={laden} disabled={laedt || "fehler" in tage}>{laedt ? "Wird geladen …" : "Drucken / PDF"}</Button>
+        </>
+      }
+    >
+      {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
+      <div className="pl-grid-2">
+        <TextField id="mt-von" type="date" label="Von" value={von} onChange={(e) => setVon((e as { target: HTMLInputElement }).target.value)} required />
+        <TextField id="mt-bis" type="date" label="Bis" value={bis} onChange={(e) => setBis((e as { target: HTMLInputElement }).target.value)} required />
+      </div>
+      <p className="pl-small" role="status">{"fehler" in tage ? tage.fehler : `${tage.length} ${tage.length === 1 ? "Liste" : "Listen"}: ${tage.map(tagKurz).join(", ")}`}</p>
+    </Dialog>
   );
 }
