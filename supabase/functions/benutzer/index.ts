@@ -1,7 +1,7 @@
 // Benutzerverwaltung für den Produktionsplaner (Entscheid Dominik, 14.11.2026):
 // Zugang verwalten (anlegen, auflisten, sperren, Stufe setzen), nur für Administratoren.
-// Stufen (Entscheide Dominik, 20.11.2026): admin (app_admin), kueche (app_kueche), scannen (app_scannen), sonst benutzer.
-// Admin geht vor, danach Küche, danach Scannen.
+// Stufen (Entscheide Dominik, 20.11.2026): admin (app_admin), kueche (app_kueche), scannen (app_scannen), benutzer = Planer
+// (app_planer, seit 05.12.2026). Wer in keiner Liste steht, hat die Stufe Küche. Admin geht vor, danach Küche, Scannen, Planer.
 // Läuft als Supabase Edge Function, weil dafür der Service-Schlüssel nötig ist; der bleibt auf dem Server.
 // Aufruf aus der App: supabase.functions.invoke("benutzer", { body: { aktion: "liste" | "anlegen" | "sperren" | "stufe", … } }).
 // Antwort immer 200 mit { … } oder { fehler: "…" }, damit die App die Meldung anzeigen kann.
@@ -12,8 +12,8 @@ const ERLAUBTE_HERKUNFT = ["https://gamma.atoll-os.com", "http://localhost:3000"
 const SPERRE = "876000h";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STUFEN = ["admin", "benutzer", "kueche", "scannen"];
-// Tabelle pro Stufe; «benutzer» steht in keiner. Ein Benutzer steht höchstens in einer.
-const TABELLEN: Record<string, string> = { admin: "app_admin", kueche: "app_kueche", scannen: "app_scannen" };
+// Tabelle pro Stufe. Ein Benutzer steht höchstens in einer; in keiner = Küche.
+const TABELLEN: Record<string, string> = { admin: "app_admin", benutzer: "app_planer", kueche: "app_kueche", scannen: "app_scannen" };
 const gesperrt = (u: unknown, jetzt = Date.now()) => {
   const bis = (u as { banned_until?: string | null }).banned_until;
   return !!bis && Date.parse(bis) > jetzt;
@@ -53,19 +53,22 @@ Deno.serve(async (req) => {
     const aktion = String(p.aktion ?? "");
 
     if (aktion === "liste") {
-      const [benutzer, admins, kueche, scannen] = await Promise.all([
+      const [benutzer, admins, kueche, scannen, planer] = await Promise.all([
         admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
         admin.from("app_admin").select("user_id"),
         admin.from("app_kueche").select("user_id"),
         admin.from("app_scannen").select("user_id"),
+        admin.from("app_planer").select("user_id"),
       ]);
       if (benutzer.error) return fehler(benutzer.error.message);
       if (admins.error) return fehler(admins.error.message);
       if (kueche.error) return fehler(kueche.error.message);
       if (scannen.error) return fehler(scannen.error.message);
+      if (planer.error) return fehler(planer.error.message);
       const adminIds = new Set((admins.data ?? []).map((a) => a.user_id));
       const kuecheIds = new Set((kueche.data ?? []).map((a) => a.user_id));
       const scannenIds = new Set((scannen.data ?? []).map((a) => a.user_id));
+      const planerIds = new Set((planer.data ?? []).map((a) => a.user_id));
       const jetzt = Date.now();
       return antwort({
         benutzer: benutzer.data.users.map((u) => ({
@@ -76,7 +79,7 @@ Deno.serve(async (req) => {
           letzte_anmeldung: u.last_sign_in_at ?? null,
           gesperrt: gesperrt(u, jetzt),
           admin: adminIds.has(u.id),
-          stufe: adminIds.has(u.id) ? "admin" : kuecheIds.has(u.id) ? "kueche" : scannenIds.has(u.id) ? "scannen" : "benutzer",
+          stufe: adminIds.has(u.id) ? "admin" : kuecheIds.has(u.id) ? "kueche" : scannenIds.has(u.id) ? "scannen" : planerIds.has(u.id) ? "benutzer" : "kueche",
           ich: u.id === ich.id,
         })),
       });
@@ -89,9 +92,10 @@ Deno.serve(async (req) => {
       if (email.length > 254 || !EMAIL.test(email)) return fehler("E-Mail-Adresse prüfen.");
       if (name.length > 80) return fehler("Name: höchstens 80 Zeichen.");
       // Kein Passwort: Der Benutzer meldet sich mit dem Anmeldelink an. Die Adresse gilt als bestätigt.
+      // Neue Zugänge haben die Stufe Küche (in keiner Liste), bis ein Admin eine andere Stufe setzt.
       const r = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: name ? { name } : {} });
       if (r.error) return fehler(/already|registered|exists/i.test(r.error.message) ? "Diese E-Mail-Adresse hat schon einen Zugang." : r.error.message);
-      return antwort({ id: r.data.user?.id, email });
+      return antwort({ id: r.data.user?.id, email, stufe: "kueche" });
     }
 
     const id = String(p.id ?? "");
@@ -111,12 +115,15 @@ Deno.serve(async (req) => {
         const r = await admin.from("app_admin").upsert({ user_id: id, bemerkung: `In der App ernannt von ${ich.email ?? ich.id}` });
         if (r.error) return fehler(r.error.message);
         // Wie bei «stufe»: höchstens eine Zeile, sonst ergäbe «Admin entziehen» später die Stufe Küche oder Scannen.
-        for (const tabelle of ["app_kueche", "app_scannen"]) {
+        for (const tabelle of ["app_kueche", "app_scannen", "app_planer"]) {
           const k = await admin.from(tabelle).delete().eq("user_id", id);
           if (k.error) return fehler(k.error.message);
         }
       } else {
         if (id === ich.id) return fehler("Das eigene Admin-Recht kann man nicht entziehen. Ein anderer Admin kann das tun.");
+        // Wer das Admin-Recht verliert, bleibt Planer (wie vor dem 05.12.2026), nicht Küche.
+        const pl = await admin.from("app_planer").upsert({ user_id: id });
+        if (pl.error) return fehler(pl.error.message);
         const r = await admin.from("app_admin").delete().eq("user_id", id);
         if (r.error) return fehler(r.error.message);
       }

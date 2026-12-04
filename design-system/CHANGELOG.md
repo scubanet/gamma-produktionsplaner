@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.35 | 05.12.2026 | Schriften selbst ausgeliefert (`assets/fonts/`, OFL) statt von Google Fonts. Neue Komponente Druckkopf (nur im Druck: Bildmarke, gedruckt am, von; Seitenzahl über `@page`). Küchenmodus `pl-main--kueche`: Grundschrift 16 px, Labels und Nebentexte 14 px in `ink-secondary` für die Seiten des Tagesgeschäfts am iPad. KpiTile: ein reiner Platzhalter («[Preis]») steht ruhig als «fehlt noch» statt in 30 px Mono. |
 | 0.34 | 04.12.2026 | Druck: Hilfsklasse `pl-print-umbruch` (Blatt beginnt im Druck auf einer neuen Seite), für den Druck mehrerer Tageslisten. |
 | 0.33 | 04.12.2026 | Druck: Hilfsklasse `pl-print-only` (nur im Druck sichtbar, Gegenstück zu `pl-print-hide`). RecipeGroups behält im Druck Zutaten links und Schritte rechts (A4 ist schmaler als 760 px), eine Gruppe bricht nicht über zwei Seiten. |
 | 0.32 | 02.12.2026 | Küchenpass-Zeile `pl-pass--aktiv`: hebt die zuletzt gescannte oder abgehakte Zeile hervor (Hintergrund `accent-tint`, Strich links `accent`), z.B. in der Packliste der Scan-App. Eine Zeile mit deaktiviertem Häkchen zeigt einen Stand, den ein Scan setzt. |

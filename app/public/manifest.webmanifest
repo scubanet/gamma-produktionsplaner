@@ -1,7 +1,7 @@
 {
   "name": "Produktionsplaner GAMMA Catering",
   "short_name": "Planer",
-  "start_url": "/kueche/",
+  "start_url": "/heute/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

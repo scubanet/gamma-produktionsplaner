@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BILDMARKE, BILDMARKE_MONO, Notice, Tabs, TopNav, UserMenu } from "@/lib/planer";
-import { hauptnav, seitenTabs, unternav } from "@/lib/navigation";
+import { BILDMARKE, BILDMARKE_MONO, Druckkopf, Notice, Tabs, TopNav, UserMenu } from "@/lib/planer";
+import { hauptnav, istKuechenSeite, seitenTabs, unternav } from "@/lib/navigation";
 import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
 
 const PRODUKT = "Produktionsplaner";
+const KUNDENDRUCK = ["/offerten/druck", "/anlaesse/karte"];
 
 /**
  * Titel im Browser-Tab aus der Überschrift der Seite: «Produktionsliste – Produktionsplaner», beim Rezept dessen Name.
@@ -39,11 +40,24 @@ function useSeitentitel() {
   }, []);
 }
 
+/** Zeitpunkt für den Druckkopf: wird vor jedem Druck neu gesetzt. */
+function useDruckzeit() {
+  const [zeit, setZeit] = useState("");
+  useEffect(() => {
+    const vorher = () =>
+      setZeit(new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(",", ""));
+    window.addEventListener("beforeprint", vorher);
+    return () => window.removeEventListener("beforeprint", vorher);
+  }, []);
+  return zeit;
+}
+
 export function Geruest({ children }: { children: ReactNode }) {
   const pfad = usePathname();
   const sitzung = useSitzung();
   const stufe = useStufe();
   useSeitentitel();
+  const druckzeit = useDruckzeit();
   const router = useRouter();
   // «Scannen» sieht den Leitstand nicht: ihre Startseite ist die Seite «Scannen».
   const zumScannen = stufe === "scannen" && pfad === "/";
@@ -68,7 +82,10 @@ export function Geruest({ children }: { children: ReactNode }) {
         }
       />
       <Tabs label="Seiten des Bereichs" tone="sunken" items={unternav(pfad, stufe)} />
-      <main className="pl-main">
+      {/* Seiten des Tagesgeschäfts mit grösserer Schrift (Küchenmodus des Design Systems). */}
+      <main className={istKuechenSeite(pfad) ? "pl-main pl-main--kueche" : "pl-main"}>
+        {/* Druckkopf auf internen Blättern; Offerte und Karten gehen an Kunden und haben ihren eigenen Kopf. */}
+        {KUNDENDRUCK.some((k) => pfad.startsWith(k)) ? null : <Druckkopf brandSrc={BILDMARKE} brandMono={BILDMARKE_MONO} gedruckt={druckzeit || undefined} von={(sitzung?.user.user_metadata?.name as string | undefined) || sitzung?.user.email || undefined} />}
         <Tabs label="Ansichten" items={seitenTabs(pfad, stufe)} />
         {/* Seiten ausserhalb der Stufe gar nicht laden (z.B. über ein Lesezeichen). Die Datenbank sperrt unabhängig davon. */}
         {sichtbar(stufe, pfad) ? children : (

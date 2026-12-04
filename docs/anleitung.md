@@ -127,7 +127,7 @@ Für das Handy oder Tablet am Posten: eine Welle zum Abhaken.
 - Die Liste lädt jede Minute nach und immer, wenn die App wieder in den Vordergrund kommt. Oben steht «Stand» mit der Uhrzeit; «Aktualisieren» lädt sofort. So sieht man, was andere inzwischen abgehakt haben.
 - **Teilmengen:** Ist eine Komponente erst teilweise produziert (z.B. 40 von 99 kg Kartoffelgratin), «Teilmenge» antippen, die produzierte Menge eintragen und speichern. Die Zeile bleibt offen und zeigt «40 von 99 kg produziert, Rest 59 kg» mit Balken. Weitere Teilmengen kommen dazu; ist der Rest gedeckt, ist «Damit fertig» vorgeschlagen und hakt die Zeile gleich ab. Jede Teilmenge hat in der Liste des Dialogs eigene «Etiketten» (Produktionstag = Tag der Teilmenge), auch bevor die Zeile fertig ist. Eine Teilmenge ohne Etiketten lässt sich löschen. Die Produktionsliste zeigt den Stand unter der Komponente, der Leitstand unter «Teilweise produziert».
 - Zuständig und Termine werden im Wellenplan geändert.
-- **Auf den Home-Bildschirm:** In Safari «Teilen» → «Zum Home-Bildschirm». Die App startet dann direkt im Küchenpass.
+- **Auf den Home-Bildschirm:** In Safari «Teilen» → «Zum Home-Bildschirm». Die App startet dann direkt auf «Heute».
 
 ### Kleinanlässe
 

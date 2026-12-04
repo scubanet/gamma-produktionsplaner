@@ -8,7 +8,7 @@ export async function checklisteSpeichern(
   saisonId: string,
   komponenteId: string,
   wellen: number[],
-  teil: { zustaendig: string | null } | { erledigt_am: string | null },
+  teil: { zustaendig: string | null } | { erledigt_am: string | null; kuerzel?: string | null },
 ): Promise<{ zeilen: Aufgabe[] } | { fehler: string }> {
   const r = await supabase
     .from("produktion_aufgabe")

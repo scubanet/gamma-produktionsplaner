@@ -625,6 +625,22 @@ export type Database = {
         }
         Relationships: []
       }
+      app_planer: {
+        Row: {
+          erstellt_am: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          erstellt_am?: string
+          user_id: string
+        }
+        Update: {
+          erstellt_am?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_scannen: {
         Row: {
           erstellt_am: string
@@ -2797,6 +2813,7 @@ export type Database = {
       }
       produktion_aufgabe: {
         Row: {
+          kuerzel: string | null
           erledigt_am: string | null
           erledigt_von: string | null
           geaendert_am: string
@@ -2809,6 +2826,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          kuerzel?: string | null
           erledigt_am?: string | null
           erledigt_von?: string | null
           geaendert_am?: string
@@ -2820,6 +2838,7 @@ export type Database = {
           zustaendig?: string | null
         }
         Update: {
+          kuerzel?: string | null
           erledigt_am?: string | null
           erledigt_von?: string | null
           geaendert_am?: string
@@ -2912,6 +2931,7 @@ export type Database = {
       }
       produktion_aufgabe_anlass: {
         Row: {
+          kuerzel: string | null
           anlass_id: string
           erledigt_am: string | null
           erledigt_von: string | null
@@ -2923,6 +2943,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          kuerzel?: string | null
           anlass_id: string
           erledigt_am?: string | null
           erledigt_von?: string | null
@@ -2933,6 +2954,7 @@ export type Database = {
           zustaendig?: string | null
         }
         Update: {
+          kuerzel?: string | null
           anlass_id?: string
           erledigt_am?: string | null
           erledigt_von?: string | null
@@ -3045,6 +3067,7 @@ export type Database = {
       }
       produktion_termin: {
         Row: {
+          kuerzel: string | null
           anlass_id: string | null
           bemerkung: string | null
           einheit: string | null
@@ -3063,6 +3086,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          kuerzel?: string | null
           anlass_id?: string | null
           bemerkung?: string | null
           einheit?: string | null
@@ -3080,6 +3104,7 @@ export type Database = {
           zeile_abgehakt?: boolean
         }
         Update: {
+          kuerzel?: string | null
           anlass_id?: string | null
           bemerkung?: string | null
           einheit?: string | null
@@ -4179,6 +4204,7 @@ export type Database = {
       }
       tagesaufgabe_erledigt: {
         Row: {
+          kuerzel: string | null
           erledigt_am: string
           erledigt_von: string | null
           schluessel: string
@@ -4186,12 +4212,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          kuerzel?: string | null
           erledigt_am?: string
           erledigt_von?: string | null
           schluessel: string
           tag: string
         }
         Update: {
+          kuerzel?: string | null
           erledigt_am?: string
           erledigt_von?: string | null
           schluessel?: string
@@ -10071,7 +10099,9 @@ export type Database = {
         Args: { p_grund: string; p_messung: string }
         Returns: undefined
       }
-      termin_erledigen: { Args: { p_termin: string }; Returns: Json }
+      termin_erledigen:
+        | { Args: { p_termin: string }; Returns: Json }
+        | { Args: { p_kuerzel: string; p_termin: string }; Returns: Json }
       termin_zuruecknehmen: { Args: { p_termin: string }; Returns: Json }
       transport_recht: { Args: { p_recht: string }; Returns: boolean }
       transportart: {

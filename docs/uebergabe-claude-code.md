@@ -460,3 +460,11 @@ Auftrag Dominik (01.12.2026), Spezifikation `docs/spezifikation-kleinanlaesse.md
 - **Nicht gebaut:** Einkauf, Packliste, Scannen und Aufwand pro Anlass (Entscheid); Anlass auf dem Beutel-Etikett (das Beutel-Etikett zeigt auch keine Welle); «Produziert von» als eigene Person (gibt es für die Wellen auch noch nicht).
 - **Offen für Roffi:** 25 von 29 Komponenten ohne Systemzuteilung (keine Haltbarkeit), 24 ohne Füllmenge pro Beutel, 5 ohne Rezept. Abhaken geht trotzdem; Etiketten brauchen ein Produkt und eine Haltbarkeit oder ein Verbrauchsdatum von Hand.
 - Geprüft: Typen, Lint, alle Tests, Build; Abhaken als angemeldeter Benutzer in der Datenbank (zurückgerollt). Im Browser mit Anmeldung nicht gesehen.
+
+## Nachtrag 05.12.2026: Durchsicht Sicherheit, Bedienung, Aussehen (PR #18)
+
+- Migrationen `20261205090000_stufe_planer` und `20261205100000_haekchen_kuerzel` am 04.12.2026 23:35 von Dominik im SQL-Editor eingespielt, Edge Function `benutzer` Version 5 ausgeliefert.
+- Stufen: Planer stehen ausdrücklich in `app_planer`; wer in keiner Liste steht, hat die Stufe Küche. In der App heisst die Stufe «benutzer» jetzt «Planer».
+- Kürzel beim Abhaken (Heute, Küchenpass) in den Spalten `kuerzel`; `termin_erledigen(termin, kuerzel)`.
+- Sicherung: `.github/workflows/sicherung.yml`, Secrets `SICHERUNG_DB_URL` und `SICHERUNG_PASSPHRASE` nötig.
+- Offen: Preise für die Stufe Küche auch in der Datenbank sperren (Preis-Spalten in `artikel`, `anlass`, `geraet`, `karte_position`, `kategorie`, `betrieb`, `service_artikel` und die Views darauf).

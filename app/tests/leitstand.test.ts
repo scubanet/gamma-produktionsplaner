@@ -55,3 +55,13 @@ describe("Kleinanlässe im Leitstand", () => {
     expect(kleinanlaesseKommend([a("spaeter", "2026-12-20"), a("roffi", "2026-12-05"), a("alt", "2026-12-03"), a("ohne", null), a("cup", "2026-12-26", "wellen")], heute).map((x) => x.id)).toEqual(["roffi", "spaeter", "ohne"]);
   });
 });
+
+describe("Diese Woche", () => {
+  it("nimmt laufende und in 6 Tagen beginnende Anlässe, nach Datum", async () => {
+    const { dieseWoche } = await import("../lib/leitstand");
+    const a = (id: string, datum: string | null, bis: string | null = null) => ({ id, name: id, datum, datum_bis: bis, saison_id: null });
+    const heute = new Date(2026, 11, 5);
+    const r = dieseWoche([a("spaeter", "2026-12-12"), a("sonntag", "2026-12-11"), a("laeuft", "2026-12-01", "2026-12-06"), a("vorbei", "2026-12-04"), a("ohne", null)], heute);
+    expect(r.map((x) => x.id)).toEqual(["laeuft", "sonntag"]);
+  });
+});

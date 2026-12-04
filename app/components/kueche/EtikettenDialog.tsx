@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Dialog, Etikett, Notice, Select, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
 import {
@@ -141,6 +142,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         )
       }
     >
+      <DruckZustand />
       {fehler ? <Notice role="alert" title="Nicht angelegt">{fehler}</Notice> : null}
 
       {ergebnis ? (

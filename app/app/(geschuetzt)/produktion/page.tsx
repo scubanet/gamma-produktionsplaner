@@ -151,6 +151,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
   const meldungRef = useRef<HTMLParagraphElement>(null);
   const [erledigt, setErledigt] = useState<"" | "offen" | "erledigt">("");
   const [zustaendig, setZustaendig] = useState("");
+  const [mehrFilter, setMehrFilter] = useState(false);
   const [dialog, setDialog] = useState<Zeile | null>(null);
   const [aktionsFehler, setAktionsFehler] = useState<string | null>(null);
   const [bearbeiten, setBearbeiten] = useState<Bearbeiten | null>(null);
@@ -391,6 +392,9 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     }
   }
 
+  const weitereAktiv = [kategorie, erledigt, zustaendig].filter(Boolean).length;
+  const mehrFilterSichtbar = mehrFilter || weitereAktiv > 0;
+
   return (
     <>
       <header className="pl-head">
@@ -437,12 +441,13 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
           hint="Jedes Spiel einzeln, auch wenn mehrere dasselbe Menü haben"
           options={[{ value: "", label: anlassWahl ? "Alle Spiele (Anlass)" : "Alle Spiele (Saison)" }, ...spielListe.map((s) => ({ value: s.id, label: `${s.name} · ${s.datum ? formatDatum(s.datum) : "[Datum]"} · Menü «${s.menuelinie ?? "[Menülinie]"}»` }))]}
         />
-        <Select
-          id="filter-kategorie"
-          label="Kategorie"
-          value={kategorie}
-          onChange={setKategorie}
-          options={[{ value: "", label: "Alle Kategorien" }, ...kategorien.map((k) => ({ value: k, label: k }))]}
+        <TextField
+          id="suche"
+          type="search"
+          label="Suchen"
+          placeholder="Komponente, Gericht oder Person"
+          value={suche}
+          onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
         />
         <div>
           <div className="pl-label">Status</div>
@@ -455,14 +460,22 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
         </div>
       </div>
 
+      {/* Selten gebrauchte Filter eingeklappt (Durchsicht 04.12.2026, U7); offen, solange einer gesetzt ist. */}
+      <div className="pl-actions pl-print-hide">
+        {weitereAktiv ? (
+          <Button onClick={() => { setKategorie(""); setErledigt(""); setZustaendig(""); }}>{`Weitere Filter zurücksetzen (${weitereAktiv} aktiv)`}</Button>
+        ) : (
+          <Button onClick={() => setMehrFilter((m) => !m)}>{mehrFilterSichtbar ? "Weniger Filter" : "Weitere Filter: Kategorie, Erledigt, Zuständig"}</Button>
+        )}
+      </div>
+      {mehrFilterSichtbar ? (
       <div className="pl-grid-3 pl-print-hide">
-        <TextField
-          id="suche"
-          type="search"
-          label="Suchen"
-          placeholder="Komponente, Gericht oder Person"
-          value={suche}
-          onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+        <Select
+          id="filter-kategorie"
+          label="Kategorie"
+          value={kategorie}
+          onChange={setKategorie}
+          options={[{ value: "", label: "Alle Kategorien" }, ...kategorien.map((k) => ({ value: k, label: k }))]}
         />
         <div>
           <div className="pl-label">Erledigt</div>
@@ -481,6 +494,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
           options={[{ value: "", label: "Alle" }, { value: OHNE_ZUSTAENDIG, label: "niemand eingetragen" }, ...personen.map((p) => ({ value: p, label: p }))]}
         />
       </div>
+      ) : null}
 
       <div className="pl-split">
         <div className="pl-split__liste">
