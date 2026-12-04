@@ -7898,7 +7898,30 @@ export type Database = {
           rezept_id: string | null
           rolle: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "planung_produktion_schritt"
+            referencedColumns: ["rezept_id"]
+          },
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept_warenkosten"
+            referencedColumns: ["rezept_id"]
+          },
+        ]
       }
       rezept_kosten_arbeit_energie: {
         Row: {
