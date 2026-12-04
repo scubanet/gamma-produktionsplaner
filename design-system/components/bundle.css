@@ -466,6 +466,8 @@
   .pl-table thead { display: table-header-group; }
   .pl-table tr { break-inside: avoid; }
   .pl-print-only { display: revert !important; }
+  /* Mehrere Blätter in einem Druck (z.B. Tageslisten mehrerer Tage): jedes beginnt auf einer neuen Seite. */
+  .pl-print-umbruch { break-before: page; }
   /* Rezept auf Papier: Zutaten links, Schritte rechts wie am Bildschirm (A4 ist schmaler als 760 px); eine Gruppe nicht über zwei Seiten. */
   .pl-recipe__head { display: grid; }
   .pl-recipe__head, .pl-recipe__group { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }

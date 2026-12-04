@@ -113,3 +113,40 @@ export function tagKurz(iso: string): string {
 export function faelligText(z: Pick<TagesZeile, "faellig_am" | "status">, tag: string): string | null {
   return z.faellig_am && z.faellig_am > tag && z.status !== "ueberfaellig" ? tagKurz(z.faellig_am) : null;
 }
+
+const isoPlus = (iso: string, tage: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + tage);
+  return d.toISOString().slice(0, 10);
+};
+const istWochenende = (iso: string) => [0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+
+/** Die nächsten n Produktionstage nach heute (Mo–Fr), für die Tagesauswahl. */
+export function naechsteArbeitstage(heute: string, n: number): string[] {
+  const tage: string[] = [];
+  for (let t = isoPlus(heute, 1); tage.length < n; t = isoPlus(t, 1)) if (!istWochenende(t)) tage.push(t);
+  return tage;
+}
+
+/** Freitag derselben Woche (oder der Tag selbst, wenn er ein Freitag ist; am Wochenende der nächste Freitag). */
+export function freitagAb(tag: string): string {
+  let t = tag;
+  while (new Date(`${t}T12:00:00Z`).getUTCDay() !== 5) t = isoPlus(t, 1);
+  return t;
+}
+
+/** Höchstens so viele Listen auf einmal drucken. */
+export const MEHRERE_TAGE_MAX = 10;
+
+/**
+ * Tage für den Druck mehrerer Listen: von «von» bis «bis» die Produktionstage Mo–Fr (der Freitag enthält das Wochenende).
+ * Ein Starttag am Wochenende bleibt drin, weil er bewusst gewählt ist.
+ */
+export function druckTage(von: string, bis: string): string[] | { fehler: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis)) return { fehler: "Bitte beide Tage wählen." };
+  if (bis < von) return { fehler: "«Bis» liegt vor «Von»." };
+  const tage: string[] = [];
+  for (let t = von; t <= bis; t = isoPlus(t, 1)) if (t === von || !istWochenende(t)) tage.push(t);
+  if (tage.length > MEHRERE_TAGE_MAX) return { fehler: `Höchstens ${MEHRERE_TAGE_MAX} Tage auf einmal.` };
+  return tage;
+}
