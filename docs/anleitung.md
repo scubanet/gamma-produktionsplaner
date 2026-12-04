@@ -140,7 +140,7 @@ Kleine Anlässe (z.B. ein Leidessen) laufen nicht über die Wellen der Saison, s
 - Ohne Systemzuteilung fehlt die Haltbarkeit («haltbar bis [Haltbarkeit]»); ohne Füllmenge pro Beutel am Rezept gibt es keinen Vorschlag für die Anzahl Beutel. «Zuteilen» neben der Zeile öffnet die Systemzuteilung direkt bei dieser Komponente; oben führt «Zurück zum Küchenpass» wieder zum Anlass.
 - **Produktionsliste:** oben «Kleinanlässe» wählen. Pro Anlass alle Komponenten mit Menge, Konservierung, Status der Systemzuteilung und Haltbarkeit; «In der Systemzuteilung erfassen» öffnet die Systemzuteilung gefiltert auf die Komponenten dieses Anlasses.
 - **Einkauf:** oben unter «Einkauf für» den Kleinanlass wählen. Der Bedarf gilt am Produktionstag; Lieferung und Bestellschluss rechnen wie bei den Wellen.
-- **Packliste, Codes und Scannen:** den Service des Kleinanlasses wählen (z.B. «Leidessen Roffi · Apéro riche»); Kisten, Verladen, Ankunft und Transporttemperatur funktionieren wie bei einem Spiel. In die Packliste kommen nur etikettierte Beutel, also Komponenten mit Systemzuteilung «ok» und Haltbarkeit.
+- **Packliste, Codes und Scannen:** den Service des Kleinanlasses wählen (z.B. «Leidessen Roffi · Apéro riche»); Kisten, Verladen, Ankunft und Transporttemperatur funktionieren wie bei einem Spiel. Gescannt werden etikettierte Beutel (Systemzuteilung «ok» mit Haltbarkeit); alles andere steht in der Scan-App als Position zum Abhaken (siehe «Scannen: Packen nach Packliste»).
 - **Ressourcen:** Personal, Geräte und Kosten werden pro Anlass erfasst, auch für Kleinanlässe.
 - Nicht dabei: Wellenplan und «Aufwand aus Rezepten» (laufen pro Saison).
 - **Im Leitstand** stehen die kommenden Kleinanlässe in der Seitenspalte unter «Kleinanlässe». Antippen öffnet den Küchenpass direkt bei diesem Anlass.
@@ -154,6 +154,26 @@ Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küche
 - **Produkt einlagern:** für den Anfangsbestand oder Produktion ausserhalb des Wellenplans. Das Produktionsdatum gilt als Annahme.
 - **Ausbuchen:** pro Beutel, mit Grund. «Nicht produziert» (zu viele Etiketten angelegt) darf jede angemeldete Person; Ware entsorgen dürfen nur Admins.
 - **Bedarf der Spiele:** pro Spiel, was gebraucht wird und was dafür im Lager liegt. «Fehlt noch» ist kein Fehler. Derselbe Beutel steht bei jedem Spiel, für das er reicht.
+
+## Scannen: Packen nach Packliste
+
+Am Handy unter «Scannen», wie Einkaufen mit Einkaufszettel.
+
+- Oben **Anlass und Service** wählen; hinter jedem steht der Stand, z.B. «3 von 30 Positionen». Beim Spengler Cup wird weiterhin pro Spiel gepackt.
+- **Packen** öffnet zuerst die **Packliste**: alle Positionen des Services, gruppiert nach Lagerung (0–2 °C, TK, Economat) wie Regale. Oben der Fortschritt mit Balken. «Noch offen» blendet Erledigtes aus.
+- **Beutel mit Etikett:** «Scannen», Kiste oder Kühlbox wählen (Etikett scannen oder «Neue Kiste»), dann die Beutel scannen. Die Zeile zeigt «4.00 von 12.00 kg · 2 Beutel · in Kiste 1 · im Lager 5» mit Balken und hakt sich selbst ab, sobald das Soll erreicht ist. «im Lager» zählt nur Beutel, deren Verbrauchsdatum bis zum Service reicht. Der zuletzt gescannte Beutel ist in der Liste hervorgehoben.
+- **Positionen ohne Etikett** (Zukauf, vor Ort, Systemzuteilung offen): Häkchen antippen. Ist gerade eine Kiste gewählt, kommt die Position in diese Kiste («in Kühlbox 2»), sonst steht sie ohne Kiste. Nochmals antippen nimmt das Abhaken zurück, solange die Kiste offen ist. Abhaken geht nur mit Netz.
+- Alle Positionen zählen zum Fortschritt, auch «vor Ort» und «Systemzuteilung offen» (Entscheid 02.12.2026). Offene Positionen sind kein Fehler; «Packen beenden» geht jederzeit.
+
+**Rückschub nach dem Anlass** (Stufe «Rückschub», nur mit Netz):
+
+- Zurückgekommene Beutel scannen (eine Kiste zu scannen ist nicht nötig). Die App bucht nach den Regeln vom 02.12.2026:
+  - gekühlt (und Economat): zurück ins Lager, gleiches Verbrauchsdatum;
+  - TK: die App fragt «Noch gefroren» oder «Aufgetaut». Gefroren: zurück, gleiches Datum. Aufgetaut: entsorgen;
+  - TK Hot-Fill (Produktionssystem HF) aufgetaut: zurück, verbrauchen bis höchstens 20 Tage ab dem Tag des Auftauens (Feld «Aufgetaut am», Vorschlag: Tag des Services), nie über das bisherige Datum hinaus. Es entsteht ein Druckauftrag für ein neues Etikett;
+  - abgelaufen: entsorgen.
+- «Liste» zeigt pro Produkt «2 von 3 Beutel zurück · 1 entsorgt · 1 offen». Nicht zurückgescannte Beutel gelten beim Abschluss des Services als verbraucht.
+- Positionen ohne Etikett (z.B. Milch) bekommen unter «Ohne Etikett: Restmenge» die zurückgekommene Menge (0 = nichts zurück).
 
 ## Systemzuteilung
 
