@@ -3867,6 +3867,28 @@ export type Database = {
         }
         Relationships: []
       }
+      tagesaufgabe_erledigt: {
+        Row: {
+          erledigt_am: string
+          erledigt_von: string | null
+          schluessel: string
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          schluessel: string
+          tag: string
+        }
+        Update: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          schluessel?: string
+          tag?: string
+        }
+        Relationships: []
+      }
       teilproduktion: {
         Row: {
           anlass_id: string | null
@@ -7871,6 +7893,36 @@ export type Database = {
           },
         ]
       }
+      rezept_hauptrolle: {
+        Row: {
+          rezept_id: string | null
+          rolle: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "planung_produktion_schritt"
+            referencedColumns: ["rezept_id"]
+          },
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zutatengruppe_rezept_id_fkey"
+            columns: ["rezept_id"]
+            isOneToOne: false
+            referencedRelation: "rezept_warenkosten"
+            referencedColumns: ["rezept_id"]
+          },
+        ]
+      }
       rezept_kosten_arbeit_energie: {
         Row: {
           arbeit_chf: number | null
@@ -9633,6 +9685,29 @@ export type Database = {
         Returns: Json
       }
       stufe: { Args: Record<PropertyKey, never>; Returns: string }
+      tagesliste: {
+        Args: { p_tag?: string }
+        Returns: {
+          abhaken: string
+          aktiv_min: number
+          anlass_id: string
+          bereich: string
+          detail: string
+          erledigt_am: string
+          faellig_am: string
+          herleitung: string
+          komponente_id: string
+          link: string
+          rolle: string
+          saison_id: string
+          schluessel: string
+          sortierung: number
+          status: string
+          titel: string
+          welle_nr: number
+          zustaendig: string
+        }[]
+      }
       teilproduktion_erfassen: {
         Args: {
           p_anlass?: string
