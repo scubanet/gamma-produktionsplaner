@@ -29,14 +29,14 @@ App (Küchenpass, Packliste, Scan-App)  →  Tabelle druckauftrag  →  Druckdie
    ```
    Die Rolle darf nur drei Funktionen ausführen (Auftrag holen, Ergebnis melden, Lebenszeichen) und keine Tabelle lesen.
 2. **Connect › Session pooler:** die Verbindungsadresse kopieren. Benutzer ersetzen durch `druckdienst.oqmtocxemtcsvtzmswwx`, Passwort durch das aus Schritt 1.
-3. **Database › Settings › SSL Configuration › Download certificate:** die Datei `prod-ca-2021.crt` herunterladen.
+3. Zertifikat der Datenbank: `prod-ca-2021.crt` liegt im Repo neben `index.js` (öffentliches Stammzertifikat «Supabase Root 2021 CA», gültig bis 26.04.2031, SHA-256 `80:70:25:AD:…:CA:FA`). Gleiche Datei wie unter **Database › Settings › SSL Configuration › Download certificate**. Ohne sie prüft der Dienst die Gegenstelle nicht und schreibt beim Start eine Warnung ins Log.
 
 Passwort und Adresse kommen nur auf den Druck-PC, nie ins Repo.
 
 ### 3. Druck-PC
 
 1. Node.js LTS installieren (https://nodejs.org, Version 22 oder neuer).
-2. Den Ordner `druckdienst/` nach `C:\GAMMA\druckdienst` kopieren und `prod-ca-2021.crt` dazulegen.
+2. Den Ordner `druckdienst/` nach `C:\GAMMA\druckdienst` kopieren (`prod-ca-2021.crt` ist dabei).
 3. `druckdienst.config.beispiel.json` kopieren als `druckdienst.config.json` und ausfüllen:
    ```json
    {
