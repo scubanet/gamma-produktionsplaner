@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { darf } from "@/lib/stufe";
@@ -254,6 +255,7 @@ function Seite() {
         </div>
       </header>
 
+      <DruckZustand />
       {fehler ? <Notice role="alert" title="Packliste nicht geladen">{fehler}</Notice> : null}
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
 

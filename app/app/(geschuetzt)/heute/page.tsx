@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { DruckZustand } from "@/components/DruckZustand";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
@@ -196,6 +197,7 @@ export default function Heute() {
         />
       </div>
 
+      <DruckZustand />
       {fehler ? <Notice role="alert" title="Tagesliste nicht geladen">{fehler}</Notice> : null}
       {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Tagesliste wird geladen" /> : null}
       {zeilen && !zeilen.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht nichts an.</p> : null}
