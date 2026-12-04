@@ -3393,55 +3393,6 @@ export type Database = {
         }
         Relationships: []
       }
-      routine: {
-        Row: {
-          aktiv: boolean
-          bemerkung: string | null
-          dauer_min: number | null
-          erstellt_am: string
-          erstellt_von: string | null
-          haccp: boolean
-          id: string
-          name: string
-          reihenfolge: number
-          rolle: string | null
-          wochentage: number[]
-          zeitpunkt: string | null
-          zustaendig: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          aktiv?: boolean
-          bemerkung?: string | null
-          dauer_min?: number | null
-          erstellt_am?: string
-          erstellt_von?: string | null
-          haccp?: boolean
-          id?: string
-          name: string
-          reihenfolge?: number
-          rolle?: string | null
-          wochentage?: number[]
-          zeitpunkt?: string | null
-          zustaendig?: string | null
-        }
-        Update: {
-          aktiv?: boolean
-          bemerkung?: string | null
-          dauer_min?: number | null
-          erstellt_am?: string
-          erstellt_von?: string | null
-          haccp?: boolean
-          id?: string
-          name?: string
-          reihenfolge?: number
-          rolle?: string | null
-          wochentage?: number[]
-          zeitpunkt?: string | null
-          zustaendig?: string | null
-        }
-        Relationships: []
-      }
       rezept: {
         Row: {
           basis_portionen: number | null
@@ -3593,6 +3544,55 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
+      }
+      routine: {
+        Row: {
+          aktiv: boolean
+          bemerkung: string | null
+          dauer_min: number | null
+          erstellt_am: string
+          erstellt_von: string | null
+          haccp: boolean
+          id: string
+          name: string
+          reihenfolge: number
+          rolle: string | null
+          wochentage: number[]
+          zeitpunkt: string | null
+          zustaendig: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          dauer_min?: number | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          haccp?: boolean
+          id?: string
+          name: string
+          reihenfolge?: number
+          rolle?: string | null
+          wochentage?: number[]
+          zeitpunkt?: string | null
+          zustaendig?: string | null
+        }
+        Update: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          dauer_min?: number | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          haccp?: boolean
+          id?: string
+          name?: string
+          reihenfolge?: number
+          rolle?: string | null
+          wochentage?: number[]
+          zeitpunkt?: string | null
+          zustaendig?: string | null
+        }
+        Relationships: []
       }
       rueckschub_rest: {
         Row: {
