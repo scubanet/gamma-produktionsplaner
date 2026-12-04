@@ -56,6 +56,17 @@ Passwort und Adresse kommen nur auf den Druck-PC, nie ins Repo.
    ```
 5. Als Administrator in PowerShell: `powershell -ExecutionPolicy Bypass -File .\einrichten.ps1`. Damit startet der Dienst mit Windows, ohne Anmeldung, und startet nach einem Absturz neu.
 
+### Übergangsweise auf einem Mac
+
+Solange der Küchen-PC nicht bereit ist, läuft der Dienst auch auf einem Mac im Küchennetz (Stand 04.12.2026: Dominiks MacBook). Ordner nach `~/Developer/Gamma/druckdienst`, Node.js installieren, dann:
+
+```
+cd ~/Developer/Gamma/druckdienst
+bash einrichten-mac.sh
+```
+
+Der Dienst startet bei der Anmeldung und nach einem Absturz neu. Gedruckt wird nur, solange der Mac wach und im Küchennetz ist; sonst bleiben die Aufträge offen und kommen, sobald er zurück ist. Nie Mac und PC gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Mac abmelden: `launchctl bootout gui/$(id -u)/ch.gamma.druckdienst`.
+
 ### 4. Kontrolle
 
 - `druckdienst.log` im Ordner zeigt Start, Drucke und Hinweise.
