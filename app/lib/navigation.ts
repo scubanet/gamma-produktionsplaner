@@ -85,6 +85,12 @@ export function seitenTabs(pfad: string, stufe?: Stufe): NavEintrag[] {
   return ansichten.map((a) => ({ label: a.label, href: a.href, current: ohneSchraegstrich(a.href) === aktuell }));
 }
 
+/** Seite des Tagesgeschäfts (Bereich «Küche heute»): grössere Schrift am iPad. */
+export function istKuechenSeite(pfad: string): boolean {
+  const g = GRUPPEN.find((x) => x.label === "Küche heute");
+  return !!g && g.bereiche.some((b) => aktiv(b.href, ohneSchraegstrich(pfad)));
+}
+
 export const ANMELDEN = "/anmelden/";
 
 /**

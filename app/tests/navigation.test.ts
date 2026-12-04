@@ -90,3 +90,14 @@ describe("Navigation in Bereichen", () => {
     expect(sichererPfad("javascript:alert(1)")).toBe("/");
   });
 });
+
+describe("Küchenmodus", () => {
+  it("gilt für die Seiten von «Küche heute» und ihre Unterseiten", async () => {
+    const { istKuechenSeite } = await import("../lib/navigation");
+    expect(istKuechenSeite("/heute/")).toBe(true);
+    expect(istKuechenSeite("/heute/routinen/")).toBe(true);
+    expect(istKuechenSeite("/kueche")).toBe(true);
+    expect(istKuechenSeite("/produktion/")).toBe(false);
+    expect(istKuechenSeite("/")).toBe(false);
+  });
+});

@@ -5,6 +5,7 @@ export interface IconProps { name: IconName; }
 export interface SkeletonProps { variant?: 'text' | 'zahl' | 'zeile' | 'karte'; rows?: number; label?: string; }
 export interface EtikettProps { kopf: ReactNode; zaehler?: ReactNode; titel: ReactNode; marke?: string; unterzeile?: ReactNode; felder: { label: string; wert: ReactNode }[]; datumLabel: string; datum: ReactNode; code: ReactNode; label?: string; }
 export interface ScanFlaecheProps { tone?: 'neutral' | 'ok' | 'warn' | 'fehler'; label?: string; kopf?: ReactNode; titel?: ReactNode; text?: ReactNode; hinweise?: ReactNode[]; actions?: ReactNode; children?: ReactNode; }
+export interface DruckkopfProps { brandSrc?: string; brandMono?: boolean; product?: string | null; gedruckt?: string; von?: string; }
 export interface QrBildProps { matrix: boolean[][]; label?: string; size?: 'md' | 'lg'; }
 export interface MeldezeileProps { tone?: 'status' | 'fehler'; actionLabel?: string; onAction?: () => void; onClose?: () => void; children?: ReactNode; }
 export interface EmptyStateProps { title: ReactNode; text?: ReactNode; actionLabel?: string; icon?: IconName; href?: string; onAction?: () => void; }
@@ -69,3 +70,4 @@ export declare const Meldezeile: (p: MeldezeileProps) => JSX.Element;
 export declare const Etikett: (p: EtikettProps) => JSX.Element;
 export declare const ScanFlaeche: (p: ScanFlaecheProps) => JSX.Element;
 export declare const QrBild: (p: QrBildProps) => JSX.Element;
+export declare const Druckkopf: (p: DruckkopfProps) => JSX.Element;

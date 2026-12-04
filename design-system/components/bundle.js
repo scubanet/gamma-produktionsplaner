@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Planer","components":[{"name":"Button"},{"name":"Card"},{"name":"KpiTile"},{"name":"StatusPill"},{"name":"LocationTag"},{"name":"SegmentedControl"},{"name":"TextField"},{"name":"Checkbox"},{"name":"DataTable"},{"name":"Timeline"},{"name":"SideNav"},{"name":"Notice"},{"name":"Select"},{"name":"Dialog"},{"name":"Fieldset"},{"name":"ItemList"},{"name":"Chip"},{"name":"RecipeGroups"},{"name":"TopNav"},{"name":"Tabs"},{"name":"DetailPanel"},{"name":"Brand"},{"name":"Icon"},{"name":"UserMenu"},{"name":"Skeleton"},{"name":"EmptyState"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Planer","components":[{"name":"Button"},{"name":"Card"},{"name":"KpiTile"},{"name":"StatusPill"},{"name":"LocationTag"},{"name":"SegmentedControl"},{"name":"TextField"},{"name":"Checkbox"},{"name":"DataTable"},{"name":"Timeline"},{"name":"SideNav"},{"name":"Notice"},{"name":"Select"},{"name":"Dialog"},{"name":"Fieldset"},{"name":"ItemList"},{"name":"Chip"},{"name":"RecipeGroups"},{"name":"TopNav"},{"name":"Tabs"},{"name":"DetailPanel"},{"name":"Brand"},{"name":"Icon"},{"name":"UserMenu"},{"name":"Skeleton"},{"name":"EmptyState"},{"name":"Druckkopf"}]} */
 (function () {
   var root = typeof window !== 'undefined' ? window : globalThis;
   var React = root.React;
@@ -109,10 +109,15 @@
           h('div', { className: 'pl-etikett__code' }, h('div', { className: 'pl-etikett__qr', 'aria-hidden': 'true' }, 'QR'), h('span', null, p.code)))));
   }
 
+  // Ein Wert, der nur aus einem Platzhalter besteht («[Preis]», «[Ergebnis]»), steht ruhig statt in 30 px Mono (0.35):
+  // «fehlt noch» in normaler Schrift, der Platzhalter klein daneben. Fachlich bleibt es der Platzhalter, nie eine Schätzung.
   function KpiTile(p) {
+    var platzhalter = typeof p.value === 'string' && /^\[[^\]]+\]$/.test(p.value.trim());
     return h('div', { className: cx('pl-kpi', p.tone === 'panel' && 'pl-kpi--panel') },
       h('div', { className: 'pl-kpi__label' }, p.label),
-      h('div', { className: 'pl-kpi__value' }, p.value),
+      platzhalter
+        ? h('div', { className: 'pl-kpi__value pl-kpi__value--offen' }, 'fehlt noch ', h('span', { className: 'pl-kpi__platzhalter' }, p.value))
+        : h('div', { className: 'pl-kpi__value' }, p.value),
       p.detail ? h('div', { className: 'pl-kpi__detail' }, p.detail) : null);
   }
 
@@ -448,6 +453,17 @@
       p.detail ? h('details', { className: 'pl-notice__detail' }, h('summary', null, 'Technische Angaben'), h('code', null, p.detail)) : null);
   }
 
-  root.Planer = { Button: Button, Card: Card, KpiTile: KpiTile, StatusPill: StatusPill, LocationTag: LocationTag, SegmentedControl: SegmentedControl, TextField: TextField, Checkbox: Checkbox, DataTable: DataTable, Timeline: Timeline, SideNav: SideNav, Notice: Notice, Select: Select, Dialog: Dialog, Fieldset: Fieldset, ItemList: ItemList, Chip: Chip, RecipeGroups: RecipeGroups, TopNav: TopNav, Tabs: Tabs, DetailPanel: DetailPanel, Brand: Brand, Icon: Icon, UserMenu: UserMenu, Skeleton: Skeleton, EmptyState: EmptyState, Meldezeile: Meldezeile, Etikett: Etikett, ScanFlaeche: ScanFlaeche, QrBild: QrBild };
+
+  // Kopf jedes A4-Blatts (0.35): Bildmarke, Firma und Produkt links, Zeitpunkt des Drucks und wer gedruckt hat rechts.
+  // Nur im Druck sichtbar. Die Seitenzahl setzt @page (Chrome, Edge); Safari druckt ohne.
+  function Druckkopf(p) {
+    return h('div', { className: 'pl-druckkopf', 'aria-hidden': 'true' },
+      h(Brand, { src: p.brandSrc, mono: p.brandMono, product: p.product }),
+      h('div', { className: 'pl-druckkopf__stand' },
+        p.gedruckt ? h('span', null, 'Gedruckt ' + p.gedruckt) : null,
+        p.von ? h('span', null, 'von ' + p.von) : null));
+  }
+
+  root.Planer = { Button: Button, Card: Card, KpiTile: KpiTile, StatusPill: StatusPill, LocationTag: LocationTag, SegmentedControl: SegmentedControl, TextField: TextField, Checkbox: Checkbox, DataTable: DataTable, Timeline: Timeline, SideNav: SideNav, Notice: Notice, Select: Select, Dialog: Dialog, Fieldset: Fieldset, ItemList: ItemList, Chip: Chip, RecipeGroups: RecipeGroups, TopNav: TopNav, Tabs: Tabs, DetailPanel: DetailPanel, Brand: Brand, Icon: Icon, UserMenu: UserMenu, Skeleton: Skeleton, EmptyState: EmptyState, Meldezeile: Meldezeile, Etikett: Etikett, ScanFlaeche: ScanFlaeche, QrBild: QrBild, Druckkopf: Druckkopf };
   if (typeof module === 'object' && module.exports) module.exports = root.Planer;
 })();

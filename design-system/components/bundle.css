@@ -91,6 +91,9 @@
 .pl-kpi--panel .pl-kpi__label, .pl-kpi--panel .pl-kpi__detail { color: var(--panel-muted); }
 .pl-kpi__value { font-family: var(--font-mono); font-size: 30px; line-height: 36px; font-weight: 500; margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pl-kpi__detail { font-size: 12px; color: var(--ink-muted); }
+/* Platzhalter statt Zahl (0.35): ruhig, in Grundschrift, gestrichelt wie eine Annahme. */
+.pl-kpi__value--offen { font-family: var(--font-sans); font-size: 18px; line-height: 36px; color: var(--ink-muted); }
+.pl-kpi__platzhalter { font-family: var(--font-mono); font-size: 13px; border-bottom: 1px dashed currentColor; }
 
 /* Status pill */
 .pl-pill { display: inline-block; padding: 3px 10px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; white-space: nowrap; }
@@ -478,3 +481,23 @@
   .pl-recipe__group { break-inside: avoid; }
   .pl-card__title, .pl-eyebrow { break-after: avoid; }
 }
+
+/* Küchenmodus (0.35): Seiten des Tagesgeschäfts (Heute, Küchenpass, Lager, Temperaturen, Packliste) am iPad mit Abstand
+   und schlechtem Licht lesbar. Grundschrift 16 px statt 14, Labels und Nebentexte 14 px statt 12 und in ink-secondary
+   statt ink-muted (höherer Kontrast in Hell und Dunkel). Sonst gleiches Layout. */
+.pl-main--kueche { font-size: 16px; }
+.pl-main--kueche .pl-small, .pl-main--kueche .pl-label, .pl-main--kueche .pl-field__label, .pl-main--kueche .pl-field__hint,
+.pl-main--kueche .pl-table .pl-sub, .pl-main--kueche .pl-pass__lager, .pl-main--kueche .pl-crumb { font-size: 14px; color: var(--ink-secondary); }
+.pl-main--kueche .pl-crumb a { color: var(--ink-secondary); }
+.pl-main--kueche .pl-seg__opt, .pl-main--kueche .pl-btn, .pl-main--kueche .pl-pass__rezept { font-size: 16px; }
+.pl-main--kueche .pl-sub { font-size: 17px; }
+.pl-main--kueche .pl-table { font-size: 16px; }
+
+/* Druckkopf (0.35): nur im Druck, oben auf dem Blatt; Seitenzahl unten rechts über @page (Chrome, Edge). */
+.pl-druckkopf { display: none; }
+@media print {
+  .pl-druckkopf { display: flex !important; align-items: center; justify-content: space-between; gap: var(--space-4); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--ink-secondary); }
+  .pl-druckkopf__stand { display: flex; flex-direction: column; align-items: flex-end; }
+  @page { margin: 14mm 12mm 16mm; @bottom-right { content: "Seite " counter(page) " von " counter(pages); font-family: "Inter Tight", sans-serif; font-size: 9pt; color: #5C5C5C; } }
+}
+
