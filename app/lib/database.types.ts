@@ -3610,6 +3610,7 @@ export type Database = {
       routine: {
         Row: {
           aktiv: boolean
+          anlaesse_naechste_woche: boolean
           bemerkung: string | null
           dauer_min: number | null
           erstellt_am: string
@@ -3626,6 +3627,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aktiv?: boolean
+          anlaesse_naechste_woche?: boolean
           bemerkung?: string | null
           dauer_min?: number | null
           erstellt_am?: string
@@ -3641,6 +3643,7 @@ export type Database = {
         }
         Update: {
           aktiv?: boolean
+          anlaesse_naechste_woche?: boolean
           bemerkung?: string | null
           dauer_min?: number | null
           erstellt_am?: string

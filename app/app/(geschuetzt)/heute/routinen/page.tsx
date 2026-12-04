@@ -70,7 +70,7 @@ export default function Routinen() {
           rows={liste.map((r) => ({
             id: r.id,
             name: r.name,
-            unter: [r.zeitpunkt, r.haccp ? "HACCP" : null, r.bemerkung].filter(Boolean).join(" · "),
+            unter: [r.zeitpunkt, r.haccp ? "HACCP" : null, r.anlaesse_naechste_woche ? "mit Anlässen der nächsten Woche" : null, r.bemerkung].filter(Boolean).join(" · "),
             tage: tageText(r.wochentage),
             wer: r.zustaendig ?? (r.rolle ? `${r.rolle} (Rolle)` : "Alle"),
             dauer: r.dauer_min !== null ? formatMinuten(r.dauer_min) : "",
@@ -154,6 +154,7 @@ function RoutineDialog({ routine, onClose, onGespeichert }: { routine: Routine |
       </div>
       <TextField id="rt-bemerkung" label="Bemerkung (freiwillig)" value={f.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} />
       <Checkbox label="HACCP-relevant" checked={f.haccp} onChange={(e) => set({ haccp: haken(e) })} />
+      <Checkbox label="Anlässe der nächsten Woche anzeigen (z. B. Wagen bereitstellen)" checked={f.anlaesse} onChange={(e) => set({ anlaesse: haken(e) })} />
       {routine ? <Checkbox label="Aktiv (erscheint in «Heute»)" checked={f.aktiv} onChange={(e) => set({ aktiv: haken(e) })} /> : null}
     </Dialog>
   );
