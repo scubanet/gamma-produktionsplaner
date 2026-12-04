@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, druckTitel, gruppeVon, gruppieren, stand, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, bisTag, druckTitel, faelligText, gruppeVon, gruppieren, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
+import { naechsterArbeitstag, terminZeile } from "../lib/termin";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
   ({
@@ -49,5 +50,42 @@ describe("Tagesliste", () => {
     expect(tagLesen(null, "2026-12-04")).toBe("2026-12-04");
     expect(druckTitel("2026-12-04")).toBe("Tagesliste 04.12.2026");
     expect(tageslisteHref("2026-12-04", "https://gamma.atoll-os.com")).toBe("https://gamma.atoll-os.com/heute/?tag=2026-12-04");
+  });
+});
+
+describe("Tagesliste am Freitag", () => {
+  it("reicht am Freitag bis Sonntag, sonst nur über den Tag", () => {
+    expect(bisTag("2026-12-04")).toBe("2026-12-06");
+    expect(bisTag("2026-12-03")).toBe("2026-12-03");
+    expect(bisTag("2026-12-05")).toBe("2026-12-05");
+    expect(bisTag("2027-01-01")).toBe("2027-01-03");
+  });
+
+  it("zeigt den Tag nur für spätere Aufgaben", () => {
+    expect(tagKurz("2026-12-05")).toBe("Sa 05.12.");
+    expect(faelligText(z({ faellig_am: "2026-12-06" }), "2026-12-04")).toBe("So 06.12.");
+    expect(faelligText(z({ faellig_am: "2026-12-04" }), "2026-12-04")).toBeNull();
+    expect(faelligText(z({ faellig_am: "2026-12-01", status: "ueberfaellig" }), "2026-12-04")).toBeNull();
+  });
+});
+
+describe("Einplanen", () => {
+  const h = { art: "welle" as const, saisonId: "s1", welle: 1 };
+  it("schlägt den nächsten Produktionstag vor", () => {
+    expect(naechsterArbeitstag("2026-12-04")).toBe("2026-12-07");
+    expect(naechsterArbeitstag("2026-12-07")).toBe("2026-12-08");
+    expect(naechsterArbeitstag("2026-12-05")).toBe("2026-12-07");
+  });
+  it("baut die Zeile mit oder ohne Menge", () => {
+    expect(terminZeile(h, "k1", "kg", { tag: "2026-12-07", menge: "30,5", bemerkung: " Nachproduktion " }, "2026-12-04")).toEqual({
+      komponente_id: "k1", saison_id: "s1", welle_nr: 1, tag: "2026-12-07", menge: 30.5, einheit: "kg", bemerkung: "Nachproduktion",
+    });
+    expect(terminZeile({ art: "anlass", anlassId: "a1", anlass: "X" }, "k1", "kg", { tag: "2026-12-07", menge: "", bemerkung: "" }, "2026-12-04")).toEqual({
+      komponente_id: "k1", anlass_id: "a1", tag: "2026-12-07", menge: null, einheit: null, bemerkung: null,
+    });
+  });
+  it("lehnt Vergangenheit und falsche Menge ab", () => {
+    expect(terminZeile(h, "k1", "kg", { tag: "2026-12-03", menge: "", bemerkung: "" }, "2026-12-04")).toEqual({ fehler: "Der Tag liegt in der Vergangenheit." });
+    expect("fehler" in terminZeile(h, "k1", "kg", { tag: "2026-12-07", menge: "abc", bemerkung: "" }, "2026-12-04")).toBe(true);
   });
 });

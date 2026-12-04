@@ -17,7 +17,8 @@ import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
 import type { EtikettGrundlage } from "@/lib/etikett";
 import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
 import { useStufe } from "@/components/Anmeldung";
-import { sichtbar } from "@/lib/stufe";
+import { darf, sichtbar } from "@/lib/stufe";
+import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 
 type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string>; teile: Map<string, TeilStand> };
 
@@ -57,7 +58,11 @@ type Melde = { art: "ok" | "fehler"; text: string; z: AnlassZeile; an: boolean }
 export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const [daten, setDaten] = useState<Daten | undefined>(undefined);
   // Systemzuteilung: Link nur, wo die Seite für diese Stufe offen ist.
-  const zuteilen = sichtbar(useStufe(), "/systemzuteilung");
+  const stufe = useStufe();
+  const zuteilen = sichtbar(stufe, "/systemzuteilung");
+  const planen = darf(stufe, "planen");
+  // Zeile, für die der Dialog «Einplanen» offen ist.
+  const [einplanen, setEinplanen] = useState<AnlassZeile | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
@@ -243,6 +248,9 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                           {teil ? "Teilmengen" : "Teilmenge"}
                         </button>
                       ) : null}
+                      {planen && (z.art === "ok" || z.art === "offen") ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen(z)} aria-label={`${z.komponente} auf einen Tag einplanen`}>Einplanen</button>
+                      ) : null}
                       {fertig && z.erledigt_am ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
                       ) : null}
@@ -279,6 +287,17 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
           grundlage={{ produziert_am: etiketten.produziert_am, haltbar_bis: etiketten.haltbar_bis, haltbarkeit_tage: etiketten.haltbarkeit_tage }}
           onClose={() => setEtiketten(null)}
           onErstellt={() => nachladen(false)}
+        />
+      ) : null}
+
+      {einplanen && einplanen.anlass_id && einplanen.komponente_id ? (
+        <EinplanenDialog
+          key={`termin|${anlassSchluessel(einplanen.anlass_id, einplanen.komponente_id)}`}
+          herkunft={{ art: "anlass", anlassId: einplanen.anlass_id, anlass: einplanen.anlass ?? "[Anlass]" }}
+          komponenteId={einplanen.komponente_id}
+          komponente={einplanen.komponente ?? "[Komponente]"}
+          einheit={einplanen.einheit_total}
+          onClose={() => setEinplanen(null)}
         />
       ) : null}
 

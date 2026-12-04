@@ -3043,6 +3043,202 @@ export type Database = {
           },
         ]
       }
+      produktion_termin: {
+        Row: {
+          anlass_id: string | null
+          bemerkung: string | null
+          einheit: string | null
+          erledigt_am: string | null
+          erledigt_von: string | null
+          erstellt_am: string
+          erstellt_von: string | null
+          id: string
+          komponente_id: string
+          menge: number | null
+          saison_id: string | null
+          tag: string
+          teilproduktion_id: string | null
+          welle_nr: number | null
+          zeile_abgehakt: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          komponente_id: string
+          menge?: number | null
+          saison_id?: string | null
+          tag: string
+          teilproduktion_id?: string | null
+          welle_nr?: number | null
+          zeile_abgehakt?: boolean
+        }
+        Update: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          komponente_id?: string
+          menge?: number | null
+          saison_id?: string | null
+          tag?: string
+          teilproduktion_id?: string | null
+          welle_nr?: number | null
+          zeile_abgehakt?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_deckungsbeitrag"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kalkulation"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kostenart"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_uebersicht"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "offerte_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_saison_id_fkey"
+            columns: ["saison_id"]
+            isOneToOne: false
+            referencedRelation: "einkauf_summe"
+            referencedColumns: ["saison_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_saison_id_fkey"
+            columns: ["saison_id"]
+            isOneToOne: false
+            referencedRelation: "einkauf_zutaten_stand"
+            referencedColumns: ["saison_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_saison_id_fkey"
+            columns: ["saison_id"]
+            isOneToOne: false
+            referencedRelation: "saison"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_saison_id_fkey"
+            columns: ["saison_id"]
+            isOneToOne: false
+            referencedRelation: "wellen_uebersicht"
+            referencedColumns: ["saison_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_teilproduktion_id_fkey"
+            columns: ["teilproduktion_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_teil"
+            referencedColumns: ["teilproduktion_id"]
+          },
+          {
+            foreignKeyName: "produktion_termin_teilproduktion_id_fkey"
+            columns: ["teilproduktion_id"]
+            isOneToOne: false
+            referencedRelation: "teilproduktion"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       produktionssystem: {
         Row: {
           bemerkung: string | null
@@ -9693,6 +9889,7 @@ export type Database = {
           anlass_id: string
           bereich: string
           detail: string
+          einheit: string
           erledigt_am: string
           faellig_am: string
           herleitung: string
@@ -9703,6 +9900,7 @@ export type Database = {
           schluessel: string
           sortierung: number
           status: string
+          termin_id: string
           titel: string
           welle_nr: number
           zustaendig: string
@@ -9737,6 +9935,8 @@ export type Database = {
         Args: { p_grund: string; p_messung: string }
         Returns: undefined
       }
+      termin_erledigen: { Args: { p_termin: string }; Returns: Json }
+      termin_zuruecknehmen: { Args: { p_termin: string }; Returns: Json }
       transport_recht: { Args: { p_recht: string }; Returns: boolean }
       transportart: {
         Args: { p_0_2: boolean; p_tk: boolean; p_trocken: boolean }
