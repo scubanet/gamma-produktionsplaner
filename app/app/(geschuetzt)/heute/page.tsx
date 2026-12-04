@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
+import * as Warteschlange from "@/lib/haken-warteschlange";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
@@ -29,8 +30,8 @@ function gruppierungStart(): Gruppierung {
 }
 
 /** Ein Häkchen speichern: in die Tabelle, die zur Aufgabe gehört (gleiches Häkchen wie im Küchenpass). */
-async function speichern(z: TagesZeile, tag: string, an: boolean): Promise<string | null> {
-  const erledigt_am = an ? new Date().toISOString() : null;
+async function speichern(z: TagesZeile, tag: string, an: boolean, zeit = new Date().toISOString()): Promise<string | null> {
+  const erledigt_am = an ? zeit : null;
   if (z.abhaken === "produktion") {
     const r = await checklisteSpeichern(z.saison_id, z.komponente_id, [z.welle_nr], { erledigt_am });
     return "fehler" in r ? r.fehler : null;
@@ -66,6 +67,7 @@ export default function Heute() {
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
   const [fehler, setFehler] = useState<string | null>(null);
   const [melde, setMelde] = useState<Melde | null>(null);
+  const [wartet, setWartet] = useState(0);
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
   const [mehrere, setMehrere] = useState(false);
@@ -94,7 +96,10 @@ export default function Heute() {
         if (r.error) return setFehler(fehlerText(r.error));
         setFehler(null);
         // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
-        setZeilen((alt) => r.data.map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)));
+        // Häkchen, die ohne Netz gemerkt sind, überlagern den geladenen Stand, bis sie nachgesendet sind.
+        const wartend = Warteschlange.lesen();
+        setZeilen((alt) => Warteschlange.ueberlagern(r.data.map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)), fuer, wartend));
+        setWartet(wartend.length);
       }),
     [],
   );
@@ -106,6 +111,31 @@ export default function Heute() {
     return () => window.clearInterval(t);
   }, [tag, laden]);
 
+  // Gemerkte Häkchen nachsenden: beim Öffnen, sobald das Netz zurück ist und jede Minute.
+  const nachsenden = useCallback(async () => {
+    const liste = Warteschlange.lesen<TagesZeile>();
+    if (!liste.length) return;
+    for (const h of liste) {
+      const f = await speichern(h.zeile, h.tag, h.an, h.zeit);
+      if (Warteschlange.istVerbindungsfehler(f)) break;
+      Warteschlange.entfernen(h.schluessel, h.tag);
+      if (f) setFehler(`${h.zeile.titel}: nachgesendetes Häkchen nicht gespeichert (${f})`);
+    }
+    setWartet(Warteschlange.lesen().length);
+    void laden(tag);
+  }, [laden, tag]);
+  useEffect(() => {
+    const online = () => void nachsenden();
+    const start = window.setTimeout(online, 0);
+    window.addEventListener("online", online);
+    const t = window.setInterval(online, 60_000);
+    return () => {
+      window.clearTimeout(start);
+      window.removeEventListener("online", online);
+      window.clearInterval(t);
+    };
+  }, [nachsenden]);
+
   function melden(m: Melde | null) {
     window.clearTimeout(meldeZeit.current);
     setMelde(m);
@@ -116,8 +146,16 @@ export default function Heute() {
     laeuft.current.add(z.schluessel);
     const vorher = z;
     setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? { ...x, status: an ? "erledigt" : "offen", erledigt_am: an ? new Date().toISOString() : (null as unknown as string) } : x)));
-    const f = await speichern(z, tag, an);
+    const zeit = new Date().toISOString();
+    const f = await speichern(z, tag, an, zeit);
     laeuft.current.delete(z.schluessel);
+    if (Warteschlange.istVerbindungsfehler(f)) {
+      // Ohne Netz: Häkchen bleibt stehen und wird nachgesendet.
+      Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z });
+      setWartet(Warteschlange.lesen().length);
+      return melden({ art: "ok", text: `${z.titel}: ohne Netz gemerkt, wird nachgesendet.`, z, an });
+    }
+    Warteschlange.entfernen(z.schluessel, tag);
     if (f) {
       setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? vorher : x)));
       return melden({ art: "fehler", text: `${z.titel} nicht gespeichert: ${f}`, z, an });
@@ -198,6 +236,11 @@ export default function Heute() {
       </div>
 
       <DruckZustand />
+      {wartet > 0 ? (
+        <div className="pl-print-hide">
+          <Notice role="status" title="Ohne Netz">{`${wartet} ${wartet === 1 ? "Häkchen ist" : "Häkchen sind"} auf diesem Gerät gemerkt und ${wartet === 1 ? "wird" : "werden"} nachgesendet, sobald das Netz zurück ist.`}</Notice>
+        </div>
+      ) : null}
       {fehler ? <Notice role="alert" title="Tagesliste nicht geladen">{fehler}</Notice> : null}
       {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Tagesliste wird geladen" /> : null}
       {zeilen && !zeilen.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht nichts an.</p> : null}
