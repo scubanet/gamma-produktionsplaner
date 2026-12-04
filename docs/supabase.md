@@ -297,4 +297,5 @@ Entscheid Dominik, 04.12.2026: tägliche To-do-Liste als Seite `/heute/` (Abhake
 - Abhaken: `produktion` → `produktion_aufgabe`, `produktion_anlass` → `produktion_aufgabe_anlass` (gleiches Häkchen wie im Küchenpass), `tagesaufgabe` → `tagesaufgabe_erledigt` (neu, Schlüssel pro Tag). Temperatur, Etiketten, Packen und Transport erledigen sich über ihre Seite.
 - Annahme Auftauen: Komponente mit Regeneration «Auftauen» oder Lagerung TK wird am Vortag des Services aufgetaut.
 - `rezept_hauptrolle`: Rolle mit der meisten Zeit in der Zentralküche, für die Gruppierung ohne zuständige Person.
+- Freitag mit Wochenende (Migration 20261204120000, Wunsch Dominik 04.12.2026: produziert wird nur Mo–Fr): am Freitag reicht die Liste bis Sonntag (Produktion Fr–So, Auftauen für Services Sa–Mo, Packen Fr–Mo, Transport Fr–So). Auftauen hakt auf den Tag des Auftauens ab (Service − 1). Feiertage nicht berücksichtigt (Annahme).
 - Offen: Routinen (Reinigung, Wareneingang usw.) als Vorlage pro Wochentag, sobald Dominik die Liste festlegt.

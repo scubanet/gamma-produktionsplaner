@@ -8,7 +8,7 @@ import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { fehlerText } from "@/lib/fehler";
 import { qrMatrix } from "@/lib/qr";
-import { abhakbar, druckTitel, gruppieren, istErledigt, stand, statusText, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, bisTag, druckTitel, faelligText, gruppieren, istErledigt, stand, statusText, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
@@ -35,8 +35,8 @@ async function speichern(z: TagesZeile, tag: string, an: boolean): Promise<strin
     return r.error ? fehlerText(r.error) : null;
   }
   const r = an
-    ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag, schluessel: z.schluessel }).select("tag")
-    : await supabase.from("tagesaufgabe_erledigt").delete().eq("tag", tag).eq("schluessel", z.schluessel).select("tag");
+    ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag: z.faellig_am ?? tag, schluessel: z.schluessel }).select("tag")
+    : await supabase.from("tagesaufgabe_erledigt").delete().eq("tag", z.faellig_am ?? tag).eq("schluessel", z.schluessel).select("tag");
   return r.error ? fehlerText(r.error) : null;
 }
 
@@ -106,13 +106,15 @@ export default function Heute() {
   const s = stand(zeilen ?? []);
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
   const morgen = plusTage(heute, 1);
+  const bis = bisTag(tag);
 
   return (
     <>
       <header className="pl-head">
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
-          <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}</h1>
+          <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}</h1>
+          {bis !== tag ? <div className="pl-sub">Freitag: mit Samstag und Sonntag, weil am Wochenende nicht produziert wird.</div> : null}
           <div className="pl-sub pl-print-only">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
         </div>
         {qr ? (
@@ -173,6 +175,7 @@ export default function Heute() {
                     <span className="pl-pass__text">
                       <span className="pl-pass__name">{z.titel}</span>
                       <span className="pl-pass__lager">
+                        {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
                         <span>{z.detail}</span>
                         {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
                         {hinweis ? <span>{hinweis}</span> : null}
@@ -225,7 +228,7 @@ export default function Heute() {
                     id: z.schluessel,
                     haken: istErledigt(z) ? "☑" : "☐",
                     titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
-                    detail: z.detail,
+                    detail: faelligText(z, tag) ? `${faelligText(z, tag)} · ${z.detail}` : z.detail,
                     zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
                     kuerzel: "",
                     um: "",

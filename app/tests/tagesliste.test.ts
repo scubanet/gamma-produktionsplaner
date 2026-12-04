@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, druckTitel, gruppeVon, gruppieren, stand, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, bisTag, druckTitel, faelligText, gruppeVon, gruppieren, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
   ({
@@ -49,5 +49,21 @@ describe("Tagesliste", () => {
     expect(tagLesen(null, "2026-12-04")).toBe("2026-12-04");
     expect(druckTitel("2026-12-04")).toBe("Tagesliste 04.12.2026");
     expect(tageslisteHref("2026-12-04", "https://gamma.atoll-os.com")).toBe("https://gamma.atoll-os.com/heute/?tag=2026-12-04");
+  });
+});
+
+describe("Tagesliste am Freitag", () => {
+  it("reicht am Freitag bis Sonntag, sonst nur über den Tag", () => {
+    expect(bisTag("2026-12-04")).toBe("2026-12-06");
+    expect(bisTag("2026-12-03")).toBe("2026-12-03");
+    expect(bisTag("2026-12-05")).toBe("2026-12-05");
+    expect(bisTag("2027-01-01")).toBe("2027-01-03");
+  });
+
+  it("zeigt den Tag nur für spätere Aufgaben", () => {
+    expect(tagKurz("2026-12-05")).toBe("Sa 05.12.");
+    expect(faelligText(z({ faellig_am: "2026-12-06" }), "2026-12-04")).toBe("So 06.12.");
+    expect(faelligText(z({ faellig_am: "2026-12-04" }), "2026-12-04")).toBeNull();
+    expect(faelligText(z({ faellig_am: "2026-12-01", status: "ueberfaellig" }), "2026-12-04")).toBeNull();
   });
 });

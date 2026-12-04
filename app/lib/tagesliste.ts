@@ -87,3 +87,27 @@ export function druckTitel(tag: string): string {
 export function tagLesen(text: string | null, heute: string): string {
   return text && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) ? text : heute;
 }
+
+/**
+ * Letzter Tag, den die Liste abdeckt (wie in tagesliste()): produziert wird Montag bis Freitag, darum reicht die Liste
+ * am Freitag bis Sonntag (Wunsch Dominik, 04.12.2026). Feiertage sind nicht berücksichtigt.
+ */
+export function bisTag(tag: string): string {
+  const d = new Date(`${tag}T12:00:00Z`);
+  if (d.getUTCDay() !== 5) return tag;
+  d.setUTCDate(d.getUTCDate() + 2);
+  return d.toISOString().slice(0, 10);
+}
+
+const WOCHENTAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+/** «Sa 05.12.» für Aufgaben, die nicht am Tag der Liste fällig sind. */
+export function tagKurz(iso: string): string {
+  const [, m, t] = iso.split("-");
+  return `${WOCHENTAGE[new Date(`${iso}T12:00:00Z`).getUTCDay()]} ${t}.${m}.`;
+}
+
+/** Fälligkeit anzeigen, wenn die Aufgabe an einem späteren Tag als dem der Liste fällig ist (Freitag mit Wochenende). */
+export function faelligText(z: Pick<TagesZeile, "faellig_am" | "status">, tag: string): string | null {
+  return z.faellig_am && z.faellig_am > tag && z.status !== "ueberfaellig" ? tagKurz(z.faellig_am) : null;
+}
