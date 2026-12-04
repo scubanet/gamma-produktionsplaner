@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
-import { kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
+import { dieseWoche, kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
 import { fehlerText } from "@/lib/fehler";
 import { statusLabel } from "@/lib/anlass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 import { balkenBreite, teilHref, type TeilStand } from "@/lib/teilproduktion";
+import { DruckZustand } from "@/components/DruckZustand";
 
 type Anlass = LeitAnlass & { status: string; produktion: string; saison: { name: string } | null };
 type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null };
@@ -94,6 +95,7 @@ export default function Leitstand() {
   // Teilweise produziert: Zeilen der Saison des nächsten Anlasses und der Kleinanlässe.
   const teile = (zusatz?.teile ?? []).filter((t) => t.anlass_id !== null || t.saison_id === saisonId);
   const kleinanlaesse = d ? kleinanlaesseKommend(anlaesse) : [];
+  const woche = d ? dieseWoche(anlaesse) : [];
   const zahl = (n: number | undefined) => (d ? formatZahl(n ?? 0) : fehler ? "–" : <Skeleton variant="zahl" />);
   const zuteilung = d ? d.ok + d.offen + d.zukauf : 0;
   const zutatenStand = zusatz?.zutaten?.find((z) => z.saison_id === saisonId) ?? null;
@@ -139,9 +141,30 @@ export default function Leitstand() {
       </header>
 
       {fehler ? <Notice role="alert" title="Daten nicht geladen">{fehler}</Notice> : null}
+      <DruckZustand />
 
       <div className="pl-row">
         <div className="pl-col-main">
+          {/* Was in den nächsten 7 Tagen ansteht (Durchsicht 04.12.2026, U8). */}
+          <section>
+            <h2 className="pl-section-title">Diese Woche</h2>
+            {woche.length ? (
+              woche.map((a) => (
+                <a key={a.id} className="pl-list-row" href={a.produktion === "anlass" ? `/kueche/?ansicht=anlaesse&anlass=${a.id}` : `/anlaesse/bearbeiten/?id=${a.id}`}>
+                  <span className="pl-list-row__titel">
+                    {a.name}
+                    <br />
+                    <span className="pl-small">{statusLabel(a.status)} · {wannText(a)}{a.produktion === "anlass" ? " · Kleinanlass" : ""}</span>
+                  </span>
+                  <span className="pl-mono">{zeitraum(a)}</span>
+                </a>
+              ))
+            ) : (
+              (d || fehler ? <p className="pl-muted" role="status">{d ? "Keine Anlässe in den nächsten 7 Tagen." : "Keine Daten."}</p> : <Skeleton variant="zeile" rows={2} />)
+            )}
+            <p className="pl-small"><a href="/heute/">Tagesliste «Heute»</a> zeigt, was in der Küche heute zu tun ist.</p>
+          </section>
+
           <section>
             <h2 className="pl-section-title">Zu erledigen</h2>
             {aufgaben.map((a) => (

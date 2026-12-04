@@ -52,3 +52,14 @@ export function rezepteStand(zeilen: { saison_id: string | null; rezepte: number
   const z = saisonId === null ? undefined : zeilen.find((x) => x.saison_id === saisonId);
   return { rezepte: z?.rezepte ?? 0, freigegeben: z?.freigegeben ?? 0 };
 }
+
+/** Anlässe, die in den nächsten 7 Tagen laufen oder beginnen (heute bis heute + 6), nach Datum. */
+export function dieseWoche<T extends LeitAnlass>(anlaesse: T[], heute: Date = new Date()): T[] {
+  const h = isoHeute(heute);
+  const ende = new Date(heute);
+  ende.setDate(ende.getDate() + 6);
+  const e = isoHeute(ende);
+  return anlaesse
+    .filter((a) => a.datum !== null && a.datum <= e && (a.datum_bis ?? a.datum) >= h)
+    .sort((a, b) => a.datum!.localeCompare(b.datum!));
+}
