@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatGramm, formatMinuten, formatProzent } from "../lib/format";
 import {
-  basisZutat, besonderesZeilen, ergibtText, geraete, gruppenAnzeige, listenSub, nachStatus, nichtFreigegeben, schrittChips, STATUS_ALLE, statusPill, statusSchritte, statusText,
+  basisZutat, besonderesZeilen, druckTitel, druckZeile, ergibtText, mengeWahlText, geraete, gruppenAnzeige, listenSub, nachStatus, nichtFreigegeben, schrittChips, STATUS_ALLE, statusPill, statusSchritte, statusText,
   voreinstellungen, wertAusEingabe,
   type Rezept, type Schritt, type Zutat,
 } from "../lib/rezepte";
@@ -159,5 +159,23 @@ describe("Freigabe", () => {
     // «Nicht freigegeben» = Entwurf und Geprüft zusammen (Link vom Leitstand).
     expect(nachStatus(alle, "offen").every((r) => r.status !== "freigegeben")).toBe(true);
     expect(nachStatus(alle, "offen")).toHaveLength(1);
+  });
+});
+
+describe("Rezept drucken", () => {
+  it("gewählte Menge in Worten", () => {
+    expect(mengeWahlText(gericht, 40)).toBe("40 Portionen");
+    expect(mengeWahlText(gericht, 1)).toBe("1 Portion");
+    expect(mengeWahlText(gericht, 1200)).toBe("1’200 Portionen");
+    expect(mengeWahlText(sugo, 1)).toBe("1 Charge");
+    expect(mengeWahlText(sugo, 1.5)).toBe("1.5 Chargen");
+    expect(mengeWahlText(sugo, 2)).toBe("2 Chargen");
+  });
+  it("Kopfzeile und Dateiname", () => {
+    expect(druckZeile(gericht, 40, "2026-12-04")).toBe("Menge für 40 Portionen · Status Entwurf · gedruckt am 04.12.2026");
+    expect(druckZeile({ ...sugo, status: "freigegeben" }, 2, "2026-12-04")).toBe("Menge für 2 Chargen · Status Freigegeben · gedruckt am 04.12.2026");
+    expect(druckZeile(gericht, null, "2026-12-04")).toBe("[Menge] · Status Entwurf · gedruckt am 04.12.2026");
+    expect(druckTitel(gericht, 120)).toBe("Rezept Hacktätschli – 120 Portionen");
+    expect(druckTitel(sugo, null)).toBe("Rezept Sugo");
   });
 });

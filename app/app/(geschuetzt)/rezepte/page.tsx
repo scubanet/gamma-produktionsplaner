@@ -9,10 +9,11 @@ import { PlanungKarte } from "@/components/rezepte/PlanungKarte";
 import { RezeptStatus } from "@/components/rezepte/RezeptStatus";
 import { formatGramm, formatMinuten, formatZahl } from "@/lib/format";
 import {
-  basisZutat, besonderesZeilen, ergibtText, geraete, gruppenAnzeige, istGericht, listenSub, nachStatus, STATUS_ALLE, STATUS_FILTER, voreinstellungen, wertAusEingabe,
+  basisZutat, besonderesZeilen, druckTitel, druckZeile, ergibtText, geraete, gruppenAnzeige, istGericht, listenSub, nachStatus, STATUS_ALLE, STATUS_FILTER, voreinstellungen, wertAusEingabe,
   type Faktor, type Gruppe, type KomponenteSkaliert, type Punkt, type Rezept, type Schritt, type Zutat,
 } from "@/lib/rezepte";
 import { fehlerText } from "@/lib/fehler";
+import { heuteIso } from "@/lib/offerte";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 
@@ -165,6 +166,15 @@ function Rezeptbibliothek() {
   const gruppen = d?.daten && s?.daten ? gruppenAnzeige(d.daten.gruppen, s.daten.zutaten, d.daten.schritte, s.daten.faktor?.faktor ?? null) : [];
   const ergibt = rezept && s?.daten ? ergibtText(rezept, s.daten.faktor) : null;
   const slugVon = new Map((rezepte ?? []).map((r) => [r.id, r.slug]));
+  // Gedruckt wird die Rezeptkarte in der gewählten Menge; «Als PDF sichern» im Druckdialog ergibt die PDF-Datei.
+  const druckbereit = !!(rezept && d?.daten && s?.daten);
+  const drucken = () => {
+    if (!rezept) return;
+    const alt = document.title;
+    document.title = druckTitel(rezept, wert);
+    window.addEventListener("afterprint", () => (document.title = alt), { once: true });
+    window.print();
+  };
 
   return (
     <>
@@ -178,9 +188,12 @@ function Rezeptbibliothek() {
           <div className="pl-crumb">Rezepte · {rezepte ? `${rezepte.length} Rezepte` : <Skeleton variant="zahl" />}</div>
           <h1 className={rezept ? "pl-h1 pl-h1--name" : "pl-h1"}>{rezept?.name ?? "Rezeptbibliothek"}</h1>
           {rezept?.untertitel ? <div className="pl-sub">{rezept.untertitel}</div> : null}
+          {rezept ? <div className="pl-sub pl-print-only">{druckZeile(rezept, wert, heuteIso())}</div> : null}
         </div>
-        {rezept && presets.length ? (
-          <div className="pl-actions pl-actions--unten">
+        {rezept ? (
+          <div className="pl-actions pl-actions--unten pl-print-hide">
+            {presets.length ? (
+            <>
             <div>
               <div className="pl-label">{gericht ? "Portionen" : "Chargen"}</div>
               <SegmentedControl
@@ -208,15 +221,18 @@ function Rezeptbibliothek() {
               />
               <Button type="submit" disabled={eingabeWert === null}>Skalieren</Button>
             </form>
+            </>
+            ) : null}
+            <Button icon="print" variant="primary" onClick={drucken} disabled={!druckbereit}>Drucken / PDF</Button>
           </div>
         ) : null}
       </header>
 
       {fehler ? <Notice role="alert" title="Rezept nicht geladen">{fehler}</Notice> : null}
-      <p className="pl-small" role="status">{gespeichert && rezept ? `Rezept «${rezept.name}» gespeichert.` : ""}</p>
+      <p className="pl-small pl-print-hide" role="status">{gespeichert && rezept ? `Rezept «${rezept.name}» gespeichert.` : ""}</p>
 
       <div className={rezept ? "pl-row pl-row--haupt-zuerst" : "pl-row"}>
-        <div className="pl-col-side" id="rezept-liste">
+        <div className="pl-col-side pl-print-hide" id="rezept-liste">
           {pflegen ? (
             <div>
               <Button icon="plus" variant="dashed" href="/rezepte/bearbeiten/">Rezept</Button>
@@ -260,7 +276,7 @@ function Rezeptbibliothek() {
             <Card
               title={[gericht ? "Gericht" : "Komponente", rezept.kategorie].filter(Boolean).join(" · ")}
               actions={
-                <>
+                <span className="pl-actions pl-print-hide">
                   <RezeptStatus
                     key={rezept.id}
                     rezept={rezept}
@@ -268,7 +284,7 @@ function Rezeptbibliothek() {
                     onGesetzt={(status, geaendert_am) => setRezepte((alle) => alle?.map((r) => (r.id === rezept.id ? { ...r, status, geaendert_am } : r)) ?? null)}
                   />
                   {pflegen ? <Button href={`/rezepte/bearbeiten/?r=${encodeURIComponent(rezept.slug)}`}>Bearbeiten</Button> : null}
-                </>
+                </span>
               }
             >
               <div className="pl-grid-3">
@@ -317,9 +333,14 @@ function Rezeptbibliothek() {
                     key: "name",
                     label: "Komponente",
                     render: (r) => (
-                      <Button ariaLabel={`Rezept ${r.name as string} öffnen`} onClick={() => waehlen(r.slug as string)}>
-                        {r.name as string}
-                      </Button>
+                      <>
+                        <span className="pl-print-hide">
+                          <Button ariaLabel={`Rezept ${r.name as string} öffnen`} onClick={() => waehlen(r.slug as string)}>
+                            {r.name as string}
+                          </Button>
+                        </span>
+                        <span className="pl-print-only">{r.name as string}</span>
+                      </>
                     ),
                   },
                   { key: "pro", label: "Menge / Portion", numeric: true, render: (r) => formatGramm(r.menge_pro_portion_g as number) },
@@ -393,7 +414,7 @@ function Rezeptbibliothek() {
             </Card>
           ) : null}
 
-          {rezept ? <PlanungKarte rezept={rezept} bearbeitenHref={`/rezepte/bearbeiten/?r=${encodeURIComponent(rezept.slug)}`} /> : null}
+          {rezept ? <div className="pl-print-hide"><PlanungKarte rezept={rezept} bearbeitenHref={`/rezepte/bearbeiten/?r=${encodeURIComponent(rezept.slug)}`} /></div> : null}
 
           {besonderes.length ? <Notice title="Besonders zu beachten" items={besonderes} /> : null}
 

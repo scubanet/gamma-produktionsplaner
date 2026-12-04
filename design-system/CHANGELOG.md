@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.32 | 04.12.2026 | Druck: Hilfsklasse `pl-print-only` (nur im Druck sichtbar, Gegenstück zu `pl-print-hide`). RecipeGroups behält im Druck Zutaten links und Schritte rechts (A4 ist schmaler als 760 px), eine Gruppe bricht nicht über zwei Seiten. |
 | 0.31 | 22.11.2026 | Neue Komponente QrBild: zeichnet einen QR-Code aus einer Matrix, schwarz auf weiss in jedem Thema (`label-paper`, `label-ink`), 160 px oder mit `size="lg"` 280 px. ScanFlaeche: `pl-scan__eingabe` für die Eingabe von Hand über dem Kamerabild. |
 | 0.30 | 22.11.2026 | Neue Komponente ScanFlaeche: Scannen am Handy, die ganze Fläche trägt die Farbe des letzten Ergebnisses (`tone` `ok`, `warn`, `fehler`), mit Kopfzeile, Kamerabild, grosser Meldung und Knöpfen ab 56 px. Tokens `scan-ok`, `scan-warn`, `scan-fehler`, `scan-ink`, `scan-warn-ink` (Signalfarben, in Hell und Dunkel gleich). |
 | 0.29 | 20.11.2026 | Neue Komponente Etikett: Vorschau eines Etiketts 100 × 50 mm, schwarz auf weiss in jedem Thema. Tokens `label-paper`, `label-ink`, `label-aspect`. `pl-pass__rezept` gilt auch für Knöpfe (zweite Aktion in der Küchenpass-Zeile). |
