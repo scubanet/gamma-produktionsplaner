@@ -986,6 +986,7 @@ export type Database = {
           fehler: string | null
           gedruckt_am: string | null
           id: string
+          in_arbeit_seit: string | null
           kiste_id: string | null
           lagereinheit_id: string | null
           status: string
@@ -998,6 +999,7 @@ export type Database = {
           fehler?: string | null
           gedruckt_am?: string | null
           id?: string
+          in_arbeit_seit?: string | null
           kiste_id?: string | null
           lagereinheit_id?: string | null
           status?: string
@@ -1009,6 +1011,7 @@ export type Database = {
           fehler?: string | null
           gedruckt_am?: string | null
           id?: string
+          in_arbeit_seit?: string | null
           kiste_id?: string | null
           lagereinheit_id?: string | null
           status?: string
@@ -1058,6 +1061,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      druckdienst_status: {
+        Row: {
+          drucker: string | null
+          id: number
+          letzte_meldung: string
+          meldung: string | null
+          rechner: string | null
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          drucker?: string | null
+          id?: number
+          letzte_meldung?: string
+          meldung?: string | null
+          rechner?: string | null
+          version?: string | null
+        }
+        Update: {
+          drucker?: string | null
+          id?: number
+          letzte_meldung?: string
+          meldung?: string | null
+          rechner?: string | null
+          version?: string | null
+        }
+        Relationships: []
       }
       einstellung: {
         Row: {
@@ -5265,6 +5296,21 @@ export type Database = {
           },
         ]
       }
+      druck_zustand: {
+        Row: {
+          drucker: string | null
+          erreichbar: boolean | null
+          fehler: number | null
+          in_arbeit: number | null
+          letzte_meldung: string | null
+          meldung: string | null
+          offen: number | null
+          rechner: string | null
+          version: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       einkauf_artikel: {
         Row: {
           annahme: boolean | null
@@ -9328,6 +9374,7 @@ export type Database = {
         }
         Returns: Json
       }
+      druckauftrag_nochmals: { Args: { p_auftrag: string }; Returns: string }
       einheit_ausbuchen: {
         Args: { p_grund: string; p_seriennummer: string }
         Returns: Json
@@ -9650,6 +9697,10 @@ export type Database = {
         }[]
       }
       wellenplan_uebernehmen: { Args: { p_saison: string }; Returns: number }
+      zpl_beutel: { Args: { p_lagereinheit: string }; Returns: string }
+      zpl_datum: { Args: { p_datum: string }; Returns: string }
+      zpl_feld: { Args: { p_max?: number; p_text: string }; Returns: string }
+      zpl_kiste: { Args: { p_kiste: string }; Returns: string }
       zutat_artikel_loesen: {
         Args: { p_artikel: string; p_schluessel: string }
         Returns: number
