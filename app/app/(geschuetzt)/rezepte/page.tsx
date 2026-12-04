@@ -414,7 +414,7 @@ function Rezeptbibliothek() {
             </Card>
           ) : null}
 
-          {rezept ? <div className="pl-print-hide"><PlanungKarte rezept={rezept} bearbeitenHref={`/rezepte/bearbeiten/?r=${encodeURIComponent(rezept.slug)}`} /></div> : null}
+          {rezept ? <PlanungKarte rezept={rezept} bearbeitenHref={`/rezepte/bearbeiten/?r=${encodeURIComponent(rezept.slug)}`} /> : null}
 
           {besonderes.length ? <Notice title="Besonders zu beachten" items={besonderes} /> : null}
 
