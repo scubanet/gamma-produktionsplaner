@@ -10,11 +10,13 @@ export const BEREICHE: Record<string, string> = {
   kontrolle: "Kontrolle",
   produktion: "Produktion",
   vorbereiten: "Vorbereiten für morgen",
+  lager: "Lager",
   etiketten: "Etiketten",
   packen: "Packen und Verladen",
+  routine: "Routinen",
 };
 
-/** Gruppe ohne Person und ohne Rolle (Kontrolle, Etiketten, Packen): betrifft das ganze Team. */
+/** Gruppe ohne Person und ohne Rolle (Kontrolle, Lager, Etiketten, Packen, Routinen ohne Rolle): betrifft das ganze Team. */
 export const ALLE = "Alle";
 
 export const istErledigt = (z: Pick<TagesZeile, "status">) => z.status === "erledigt";
@@ -22,12 +24,12 @@ export const istErledigt = (z: Pick<TagesZeile, "status">) => z.status === "erle
 /** Abhaken direkt in der Liste geht nur, wo die Datenbank ein Häkchen kennt; der Rest erledigt sich über die verlinkte Seite. */
 export const abhakbar = (z: Pick<TagesZeile, "abhaken">) => z.abhaken === "produktion" || z.abhaken === "produktion_anlass" || z.abhaken === "tagesaufgabe" || z.abhaken === "termin";
 
-/** Gruppe einer Zeile: zuständige Person, sonst Hauptrolle des Rezepts, sonst «Alle» bzw. der Bereich. */
+/** Gruppe einer Zeile: zuständige Person, sonst Rolle (Hauptrolle des Rezepts oder der Routine), sonst «Alle» bzw. der Bereich. */
 export function gruppeVon(z: Pick<TagesZeile, "zustaendig" | "rolle" | "bereich">, nach: Gruppierung): string {
   if (nach === "bereich") return BEREICHE[z.bereich] ?? z.bereich;
   if (z.zustaendig) return z.zustaendig;
-  if (z.bereich === "produktion") return z.rolle ? `${z.rolle} (Rolle)` : "[Rolle]";
-  return ALLE;
+  if (z.rolle) return `${z.rolle} (Rolle)`;
+  return z.bereich === "produktion" ? "[Rolle]" : ALLE;
 }
 
 /**

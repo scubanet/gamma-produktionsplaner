@@ -3393,6 +3393,55 @@ export type Database = {
         }
         Relationships: []
       }
+      routine: {
+        Row: {
+          aktiv: boolean
+          bemerkung: string | null
+          dauer_min: number | null
+          erstellt_am: string
+          erstellt_von: string | null
+          haccp: boolean
+          id: string
+          name: string
+          reihenfolge: number
+          rolle: string | null
+          wochentage: number[]
+          zeitpunkt: string | null
+          zustaendig: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          dauer_min?: number | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          haccp?: boolean
+          id?: string
+          name: string
+          reihenfolge?: number
+          rolle?: string | null
+          wochentage?: number[]
+          zeitpunkt?: string | null
+          zustaendig?: string | null
+        }
+        Update: {
+          aktiv?: boolean
+          bemerkung?: string | null
+          dauer_min?: number | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          haccp?: boolean
+          id?: string
+          name?: string
+          reihenfolge?: number
+          rolle?: string | null
+          wochentage?: number[]
+          zeitpunkt?: string | null
+          zustaendig?: string | null
+        }
+        Relationships: []
+      }
       rezept: {
         Row: {
           basis_portionen: number | null
@@ -9759,6 +9808,28 @@ export type Database = {
           gebinde: string
           komponente_id: string
           tara_g: number
+        }[]
+      }
+      lager_entnahme: {
+        Args: { p_bis: string; p_mindest?: number; p_von: string }
+        Returns: {
+          anlass: string
+          anlass_id: string
+          bedarf: number
+          beutel: number
+          beutel_ids: string[]
+          beutel_text: string
+          datum: string
+          einheit: string
+          herleitung: string
+          komponente_id: string
+          menge: number
+          produkt: string
+          produkt_id: string
+          rest: number
+          service: string
+          service_id: string
+          zu_gross: string
         }[]
       }
       lager_recht: { Args: { p_recht: string }; Returns: boolean }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALLE, abhakbar, bisTag, druckTitel, faelligText, gruppeVon, gruppieren, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, terminZeile } from "../lib/termin";
+import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
   ({
@@ -25,7 +26,7 @@ describe("Tagesliste", () => {
         z({ schluessel: "2", titel: "A" }),
         z({ schluessel: "3", titel: "Z", status: "ueberfaellig" }),
         z({ schluessel: "4", zustaendig: "Anna" }),
-        z({ schluessel: "5", bereich: "kontrolle", sortierung: 0, titel: "Temperatur", abhaken: null as unknown as string }),
+        z({ schluessel: "5", bereich: "kontrolle", sortierung: 0, titel: "Temperatur", rolle: null as unknown as string, abhaken: null as unknown as string }),
       ],
       "person",
     );
@@ -87,5 +88,35 @@ describe("Einplanen", () => {
   it("lehnt Vergangenheit und falsche Menge ab", () => {
     expect(terminZeile(h, "k1", "kg", { tag: "2026-12-03", menge: "", bemerkung: "" }, "2026-12-04")).toEqual({ fehler: "Der Tag liegt in der Vergangenheit." });
     expect("fehler" in terminZeile(h, "k1", "kg", { tag: "2026-12-07", menge: "abc", bemerkung: "" }, "2026-12-04")).toBe(true);
+  });
+});
+
+describe("Routinen", () => {
+  it("gruppiert Routinen nach Rolle, Lager unter «Alle»", () => {
+    expect(gruppeVon(z({ bereich: "routine", rolle: "Abwasch-Crew" }), "person")).toBe("Abwasch-Crew (Rolle)");
+    expect(gruppeVon(z({ bereich: "routine", rolle: null as unknown as string }), "person")).toBe(ALLE);
+    expect(gruppeVon(z({ bereich: "lager", rolle: null as unknown as string }), "person")).toBe(ALLE);
+    expect(gruppeVon(z({ bereich: "lager" }), "bereich")).toBe("Lager");
+    expect(gruppeVon(z({ bereich: "routine" }), "bereich")).toBe("Routinen");
+  });
+
+  it("schreibt Wochentage kurz", () => {
+    expect(tageText([1, 2, 3, 4, 5])).toBe("Mo–Fr");
+    expect(tageText([5])).toBe("Fr");
+    expect(tageText([1, 3, 5])).toBe("Mo, Mi, Fr");
+    expect(tageText([7, 6, 5, 4, 3, 2, 1])).toBe("täglich");
+    expect(tagUmschalten([1, 5], 3)).toEqual([1, 3, 5]);
+    expect(tagUmschalten([1, 3, 5], 3)).toEqual([1, 5]);
+  });
+
+  it("prüft das Formular", () => {
+    expect(routineEingabe({ ...routineStandard(), name: " Grossreinigung ", wochentage: [5], rolle: " Abwasch-Crew ", zeitpunkt: "nach Ende Produktion" })).toEqual({
+      name: "Grossreinigung", wochentage: [5], zeitpunkt: "nach Ende Produktion", zustaendig: null, rolle: "Abwasch-Crew",
+      dauer_min: null, haccp: false, aktiv: true, reihenfolge: 100, bemerkung: null,
+    });
+    expect(routineEingabe({ ...routineStandard(), name: "" })).toHaveProperty("fehler");
+    expect(routineEingabe({ ...routineStandard(), name: "X", wochentage: [] })).toEqual({ fehler: "Mindestens einen Wochentag wählen." });
+    expect(routineEingabe({ ...routineStandard(), name: "X", dauer: "1.5" })).toHaveProperty("fehler");
+    expect(routineEingabe({ ...routineStandard(), name: "X", dauer: "30" })).toMatchObject({ dauer_min: 30 });
   });
 });

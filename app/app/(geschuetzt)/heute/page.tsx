@@ -140,6 +140,7 @@ export default function Heute() {
           </div>
         ) : null}
         <div className="pl-actions pl-actions--unten pl-print-hide">
+          <Button href="/heute/routinen/">Routinen</Button>
           <Button icon="print" onClick={drucken} disabled={!zeilen}>Drucken / PDF</Button>
         </div>
       </header>
@@ -227,7 +228,8 @@ export default function Heute() {
               </section>
             ))}
             <p className="pl-small">
-              Produktion: dasselbe Häkchen wie im Küchenpass; «eingeplant» erfasst beim Abhaken die Menge als Teilmenge. Temperaturen, Etiketten und Packen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
+              Produktion: dasselbe Häkchen wie im Küchenpass; «eingeplant» erfasst beim Abhaken die Menge als Teilmenge. Temperaturen, Etiketten, Packen und Entsorgen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
+              Lager: Beutel mit dem frühesten Ablauf zuerst, aber nur, wenn mindestens die Hälfte davon gebraucht wird (Annahme); sonst wird frisch produziert.
               Ohne zuständige Person steht die Rolle mit der meisten Zeit im Rezept.
             </p>
           </div>
