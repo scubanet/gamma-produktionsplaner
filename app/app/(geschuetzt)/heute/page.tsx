@@ -5,6 +5,8 @@ import { Button, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import * as Warteschlange from "@/lib/haken-warteschlange";
+import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
+import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
@@ -30,22 +32,25 @@ function gruppierungStart(): Gruppierung {
 }
 
 /** Ein Häkchen speichern: in die Tabelle, die zur Aufgabe gehört (gleiches Häkchen wie im Küchenpass). */
-async function speichern(z: TagesZeile, tag: string, an: boolean, zeit = new Date().toISOString()): Promise<string | null> {
+async function speichern(z: TagesZeile, tag: string, an: boolean, zeit = new Date().toISOString(), kuerzel: string | null = null): Promise<string | null> {
   const erledigt_am = an ? zeit : null;
+  const k = an ? kuerzel : null;
   if (z.abhaken === "produktion") {
-    const r = await checklisteSpeichern(z.saison_id, z.komponente_id, [z.welle_nr], { erledigt_am });
+    const r = await checklisteSpeichern(z.saison_id, z.komponente_id, [z.welle_nr], { erledigt_am, kuerzel: k });
     return "fehler" in r ? r.fehler : null;
   }
   if (z.abhaken === "termin") {
-    const r = await supabase.rpc(an ? "termin_erledigen" : "termin_zuruecknehmen", { p_termin: z.termin_id });
+    const r = an
+      ? await supabase.rpc("termin_erledigen", { p_termin: z.termin_id, p_kuerzel: k ?? "" })
+      : await supabase.rpc("termin_zuruecknehmen", { p_termin: z.termin_id });
     return r.error ? fehlerText(r.error) : null;
   }
   if (z.abhaken === "produktion_anlass") {
-    const r = await supabase.from("produktion_aufgabe_anlass").upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am }).select("anlass_id");
+    const r = await supabase.from("produktion_aufgabe_anlass").upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am, kuerzel: k }).select("anlass_id");
     return r.error ? fehlerText(r.error) : null;
   }
   const r = an
-    ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag: z.faellig_am ?? tag, schluessel: z.schluessel }).select("tag")
+    ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag: z.faellig_am ?? tag, schluessel: z.schluessel, kuerzel: k }).select("tag")
     : await supabase.from("tagesaufgabe_erledigt").delete().eq("tag", z.faellig_am ?? tag).eq("schluessel", z.schluessel).select("tag");
   return r.error ? fehlerText(r.error) : null;
 }
@@ -68,6 +73,7 @@ export default function Heute() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [melde, setMelde] = useState<Melde | null>(null);
   const [wartet, setWartet] = useState(0);
+  const [kuerzel, setKuerzel] = useState(() => (typeof window === "undefined" ? "" : kuerzelLesen(heute)));
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
   const [mehrere, setMehrere] = useState(false);
@@ -116,7 +122,7 @@ export default function Heute() {
     const liste = Warteschlange.lesen<TagesZeile>();
     if (!liste.length) return;
     for (const h of liste) {
-      const f = await speichern(h.zeile, h.tag, h.an, h.zeit);
+      const f = await speichern(h.zeile, h.tag, h.an, h.zeit, h.kuerzel ?? null);
       if (Warteschlange.istVerbindungsfehler(f)) break;
       Warteschlange.entfernen(h.schluessel, h.tag);
       if (f) setFehler(`${h.zeile.titel}: nachgesendetes Häkchen nicht gespeichert (${f})`);
@@ -143,15 +149,16 @@ export default function Heute() {
   }
 
   async function abhaken(z: TagesZeile, an: boolean) {
+    if (an && !kuerzel) return melden({ art: "fehler", text: KUERZEL_FEHLT, z, an });
     laeuft.current.add(z.schluessel);
     const vorher = z;
     setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? { ...x, status: an ? "erledigt" : "offen", erledigt_am: an ? new Date().toISOString() : (null as unknown as string) } : x)));
     const zeit = new Date().toISOString();
-    const f = await speichern(z, tag, an, zeit);
+    const f = await speichern(z, tag, an, zeit, kuerzel);
     laeuft.current.delete(z.schluessel);
     if (Warteschlange.istVerbindungsfehler(f)) {
       // Ohne Netz: Häkchen bleibt stehen und wird nachgesendet.
-      Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z });
+      Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z, kuerzel });
       setWartet(Warteschlange.lesen().length);
       return melden({ art: "ok", text: `${z.titel}: ohne Netz gemerkt, wird nachgesendet.`, z, an });
     }
@@ -219,6 +226,7 @@ export default function Heute() {
             if (tagLesen(v, "") === v) tagWaehlen(v);
           }}
         />
+        <KuerzelFeld id="heute-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heute); }} />
         <SegmentedControl
           label="Gruppieren"
           value={nach}

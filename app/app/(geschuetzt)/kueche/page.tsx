@@ -8,6 +8,9 @@ import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { aufgabenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
+import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
+import { heuteZuerich } from "@/lib/kleinanlass";
+import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { ersteOffeneWelle, istErledigt, nachKategorie, passFiltern, passHaltbar, passKonservierung, passRezeptHref, passStand, passWellen, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
 import type { Vorschlag } from "@/lib/wellen";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
@@ -98,6 +101,7 @@ export default function Kuechenpass() {
 function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const planen = darf(useStufe(), "planen");
   const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
+  const [kuerzel, setKuerzel] = useState(() => (typeof window === "undefined" ? "" : kuerzelLesen(heuteZuerich())));
   const [fehler, setFehler] = useState<string | null>(null);
   const [aufgaben, setAufgaben] = useState<Map<string, Aufgabe>>(new Map());
   // Rückweg von der Rezeptkarte: /kueche/?welle=2 öffnet wieder dieselbe Welle.
@@ -217,6 +221,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   /** Abhaken für genau diese Welle; die Datenbank setzt Zeitpunkt und Person. Bei einem Fehler geht das Häkchen zurück. */
   async function abhaken(z: PassZeile, an: boolean) {
     if (!daten) return;
+    if (an && !kuerzel) return melden({ art: "fehler", text: KUERZEL_FEHLT, z, an });
     // Nur die Meldung dieser Zeile räumen (z.B. beim Wiederholen); der Fehler einer anderen Zeile bleibt stehen.
     if (meldeJetzt.current?.art !== "fehler" || meldeJetzt.current.z === z) melden(null);
     const k = schluessel(z.komponenteId, z.nr);
@@ -225,7 +230,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
     lauf.current.set(k, n);
     beruehrt.current.add(k);
     setAufgaben((m) => new Map(m).set(k, { komponente_id: z.komponenteId, welle_nr: z.nr, zustaendig: m.get(k)?.zustaendig ?? null, erledigt_am: an ? new Date().toISOString() : null }));
-    const r = await checklisteSpeichern(daten.saisonId, z.komponenteId, [z.nr], { erledigt_am: an ? new Date().toISOString() : null });
+    const r = await checklisteSpeichern(daten.saisonId, z.komponenteId, [z.nr], { erledigt_am: an ? new Date().toISOString() : null, kuerzel: an ? kuerzel : null });
     // Wurde dieselbe Zeile inzwischen nochmals angetippt, zählt nur die jüngste Antwort.
     if (lauf.current.get(k) !== n) return;
     lauf.current.delete(k);
@@ -295,6 +300,8 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             <span className="pl-small">{standText(stand0)}; lädt jede Minute nach</span>
             <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
           </div>
+
+          <KuerzelFeld id="pass-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
 
           <SegmentedControl
             label="Anzeigen"

@@ -2,7 +2,7 @@
 // stehen, wird auf dem Gerät gemerkt (localStorage) und nachgesendet, sobald das Netz zurück ist. Massgebend bleibt
 // die Datenbank: lehnt sie ein nachgesendetes Häkchen ab, fällt es weg und die Seite meldet es.
 
-export type WartendesHaekchen<Z> = { schluessel: string; tag: string; an: boolean; zeit: string; zeile: Z };
+export type WartendesHaekchen<Z> = { schluessel: string; tag: string; an: boolean; zeit: string; zeile: Z; kuerzel?: string };
 
 const SPEICHER = "gamma.heute.warteschlange";
 
