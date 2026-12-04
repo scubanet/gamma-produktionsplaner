@@ -122,8 +122,8 @@ Deno.serve(async (req) => {
       } else {
         if (id === ich.id) return fehler("Das eigene Admin-Recht kann man nicht entziehen. Ein anderer Admin kann das tun.");
         // Wer das Admin-Recht verliert, bleibt Planer (wie vor dem 05.12.2026), nicht Küche.
-        const p = await admin.from("app_planer").upsert({ user_id: id });
-        if (p.error) return fehler(p.error.message);
+        const pl = await admin.from("app_planer").upsert({ user_id: id });
+        if (pl.error) return fehler(pl.error.message);
         const r = await admin.from("app_admin").delete().eq("user_id", id);
         if (r.error) return fehler(r.error.message);
       }

@@ -625,6 +625,22 @@ export type Database = {
         }
         Relationships: []
       }
+      app_planer: {
+        Row: {
+          erstellt_am: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          erstellt_am?: string
+          user_id: string
+        }
+        Update: {
+          erstellt_am?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_scannen: {
         Row: {
           erstellt_am: string
