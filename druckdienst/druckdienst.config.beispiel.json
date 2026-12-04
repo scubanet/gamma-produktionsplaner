@@ -1,0 +1,7 @@
+{
+  "datenbank": "postgresql://druckdienst.oqmtocxemtcsvtzmswwx:[PASSWORT]@[POOLER-HOST]:5432/postgres",
+  "ca_datei": "prod-ca-2021.crt",
+  "drucker": "172.20.140.93",
+  "port": 9100,
+  "intervall_s": 3
+}

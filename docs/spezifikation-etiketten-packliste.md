@@ -25,6 +25,7 @@ Bestätigt am 21.11.2026 und unverändert: Gepackt wird pro Spiel. Die Kiste geh
 | Datum | Entscheid |
 | --- | --- |
 | 16.11.2026 | Der Druckdienst läuft auf einem Windows-PC. |
+| 03.12.2026 | Drucker per LAN in der Küche, feste IP 172.20.140.93. Geliefert ist ein Zebra ZD421 (Thermotransfer, 203 dpi, gleiches ZPL wie der ZD621T). Der Druckdienst läuft auf einem Küchen-PC, der ohnehin läuft (kein Mini-Rechner). |
 | 16.11.2026 | Gescannt wird mit einer eigenen iPhone-App in Swift, 2 bis 3 Personen, Verteilung über TestFlight. |
 | 20.11.2026 | Drucker Zebra ZD621T, 203 dpi. |
 | 20.11.2026 | Etikett 100 × 50 mm. Das Material wird noch abgeklärt (tiefkühl- und kühlraumtauglich); die Grösse bleibt. |
@@ -242,7 +243,7 @@ Jede Funktion prüft das Recht über `lager_recht` (einzige Stelle für die Rech
 ## Druck
 
 - Zebra ZD621T, Druckersprache ZPL. Der ZPL-Text nutzt die skalierbare Schrift des Druckers und UTF-8 für Umlaute. Druckbreite, Befehle für QR-Code und UTF-8 und der Rohdaten-Anschluss über das Netzwerk werden vor dem Bau am Datenblatt geprüft; die Angaben in Fassung 1 galten dem Citizen.
-- Druckdienst wie in Fassung 1: kleines Programm in Node.js als Windows-Dienst, im Repo unter `druckdienst/`. Holt offene Druckaufträge, sendet den ZPL-Text an den Drucker, meldet «gedruckt» oder den Fehler.
+- Druckdienst wie in Fassung 1: kleines Programm in Node.js, startet als geplante Aufgabe mit Windows (ohne Anmeldung), im Repo unter `druckdienst/` mit Anleitung (`druckdienst/README.md`). Gebaut am 03.12.2026 (Migration `20261203150000_druck.sql`). Holt offene Druckaufträge, sendet den ZPL-Text an den Drucker, meldet «gedruckt» oder den Fehler.
 - Anschluss als Einstellung: Netzwerk (LAN oder WLAN) oder USB.
 - Der Druckdienst hat eine eigene Datenbank-Rolle ohne Tabellenrechte. Sie darf nur zwei Funktionen ausführen: den ältesten offenen Auftrag holen (setzt «in Arbeit» und das Lebenszeichen, gibt den ZPL-Text zurück) und das Ergebnis melden. Das Passwort liegt nur auf dem Druck-PC.
 - Lebenszeichen jede Minute. Ist es älter als 5 Minuten, zeigt die App «Drucker nicht erreichbar seit …».
@@ -302,7 +303,7 @@ Gilt für beide Oberflächen.
 | Fall | Verhalten |
 | --- | --- |
 | Druckdienst steht | Auftrag bleibt offen, App zeigt den Hinweis, Druck folgt später |
-| Drucker ohne Etiketten oder Farbband | Auftrag «Fehler» mit Text, «nochmals drucken» |
+| Drucker ohne Etiketten oder Farbband, Kopf offen, Pause | Druckdienst holt keine Aufträge, sie bleiben offen; der Grund steht im Lebenszeichen. Nach dem Nachfüllen wird gedruckt (seit 03.12.2026, vorher: Fehler) |
 | Etikett beschädigt | «nochmals drucken», gleiche Seriennummer |
 | Zu viele Etiketten gedruckt | überzählige Beutel ausbuchen (Grund «nicht produziert»); sie zählen nicht im Lager |
 | Zu wenige Etiketten gedruckt | weitere Beutel derselben Charge nachdrucken; die Zähler «von n» der schon gedruckten stimmen dann nicht mehr |
@@ -328,7 +329,7 @@ Gilt für beide Oberflächen.
 
 1. **Daten und Beutel-Etikett** (gebaut, Migration 41): Produktnummer, Charge, Lagereinheit, Bewegung, Druckauftrag, Vorschlag, Dialog im Küchenpass, Vorschau des Beutel-Etiketts für 203 dpi. Druckaufträge bleiben «offen».
 2. **Lager** (gebaut, Migration 42): Seite «Lager», «Produkt einlagern», Ausbuchen, Bestand gegen Bedarf.
-3. **Druck:** ZPL, Druckdienst, Probedruck am ZD621T. Ab hier im Betrieb nutzbar (etikettieren und Lager führen).
+3. **Druck:** ZPL, Druckdienst (gebaut 03.12.2026; Seite «Druckaufträge» und Probedruck am ZD621T offen), Probedruck am ZD621T. Ab hier im Betrieb nutzbar (etikettieren und Lager führen).
 4. **Packen und Scannen in der Web-App**, in den Schritten des Plans `docs/plan-scan-app.md`: Stufe «Scannen» (S1), Packen-Kern in der Datenbank (S2), Gewicht für die Logistik (S3), Seite «Packliste» und Seite `/e` (S4), Seite «Scannen» mit Kamera (S5).
 5. **iPhone-App** (S6): gleiche Bildschirme in SwiftUI, erster Build in TestFlight.
 6. **Probelauf** (S7): eine echte Packliste mit gedruckten Etiketten packen und verladen, mit einem iPhone und einem Android-Gerät, einmal im Flugmodus. Braucht den Druck.

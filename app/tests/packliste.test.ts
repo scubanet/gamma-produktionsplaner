@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
+import { abteilungen, rueckschubStand, rueckschubText, type RueckPosition, entscheidOptionen, fortschrittBreite, fortschrittText, grundText, positionText, positionZuProdukt, serviceLabel, type Position, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText, type Kiste, type Logistik, type Zeile } from "../lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "../lib/scan-code";
 
 describe("Scan-Code lesen", () => {
@@ -101,5 +101,56 @@ describe("Gewicht für die Logistik", () => {
         "  Hinweis: 20 Produkte ohne Tara für den Planwert",
       ].join("\n"),
     );
+  });
+});
+
+const pos = (p: Partial<Position>) => ({ art: "beutel", zaehlt: true, erledigt: false, einheit: "kg", soll: 1, ist: 0, beutel: 0, lager_beutel: 0, zu_klaeren: 0, status: "offen", abteilung: "0–2 °C", abteilung_sortierung: 1, ...p }) as Position;
+
+describe("Packliste als Einkaufsliste", () => {
+  it("gruppiert nach Lagerung wie Regale, offene zuerst, und zählt nur, was zählt", () => {
+    const a = abteilungen([
+      pos({ name: "Thonsauce", erledigt: true, status: "erreicht" }),
+      pos({ name: "Brownie", abteilung: "Ohne Lagerung", abteilung_sortierung: 9 }),
+      pos({ name: "Apfel", }),
+      pos({ name: "Glace", abteilung: "TK −18 °C", abteilung_sortierung: 2 }),
+      pos({ name: "Extra", zaehlt: false, status: "zusaetzlich" }),
+    ]);
+    expect(a.map((x) => x.titel)).toEqual(["0–2 °C", "TK −18 °C", "Ohne Lagerung"]);
+    expect(a[0].positionen.map((p) => p.name)).toEqual(["Apfel", "Extra", "Thonsauce"]);
+    expect([a[0].offen, a[0].total]).toEqual([1, 2]);
+    const nurOffen = abteilungen([pos({ name: "A", erledigt: true }), pos({ name: "B", abteilung: "TK −18 °C", abteilung_sortierung: 2 })], true);
+    expect(nurOffen.map((x) => x.titel)).toEqual(["TK −18 °C"]);
+  });
+  it("beschreibt Beutel- und Abhak-Positionen", () => {
+    expect(positionText(pos({ soll: 12, ist: 4, beutel: 2, lager_beutel: 5, kisten_text: "Kiste 1" }))).toBe("4.00 von 12.00 kg · 2 Beutel · in Kiste 1 · im Lager 5");
+    expect(positionText(pos({ status: "ohne_soll", soll: null, ist: 0 }))).toBe("0.00 kg von [Menge] · 0 Beutel · im Lager 0");
+    expect(positionText(pos({ erledigt: true, status: "erreicht", soll: 3, ist: 3, beutel: 3, einheit: "Stk" }))).toBe("3 von 3 Stk · 3 Beutel");
+    expect(positionText(pos({ art: "abhaken", grund: "Status Zukauf", kisten_text: "Kühlbox 2" }))).toBe("Zukauf · in Kühlbox 2");
+    expect(positionText(pos({ art: "abhaken", grund: "Status offen" }))).toBe("Systemzuteilung offen");
+    expect(grundText("nur vor Ort")).toBe("vor Ort");
+  });
+  it("zeigt den Fortschritt und findet die Position zu einem gescannten Produkt", () => {
+    expect(fortschrittText({ erledigt: 7, positionen: 12 })).toBe("7 von 12 Positionen");
+    expect(fortschrittText({ erledigt: 0, positionen: 1 })).toBe("0 von 1 Position");
+    expect(fortschrittText({ erledigt: 0, positionen: 0 })).toBe("Keine Positionen");
+    expect(fortschrittBreite({ erledigt: 3, positionen: 12 })).toBe(25);
+    expect(fortschrittBreite(null)).toBe(0);
+    const liste = [pos({ position: "a", art: "abhaken", produkt_id: "p1" }), pos({ position: "b", produkt_id: "p1" })];
+    expect(positionZuProdukt(liste, "p1")?.position).toBe("b");
+    expect(positionZuProdukt(liste, null)).toBeUndefined();
+    expect(serviceLabel({ anlass: "Leidessen Roffi", service: "Apéro riche", datum: "2026-12-05" }, { erledigt: 3, positionen: 30 } as never)).toBe("Leidessen Roffi · Apéro riche · 05.12.2026 · 3 von 30 Positionen");
+  });
+});
+
+describe("Rückschub", () => {
+  const r = (p: Partial<RueckPosition>) => ({ art: "beutel", mitgenommen: 3, zurueck: 0, entsorgt: 0, offen: 3, erledigt: false, einheit: "kg", menge_mit: null, menge_zurueck: null, ...p }) as RueckPosition;
+  it("beschreibt Beutel und Restmengen", () => {
+    expect(rueckschubText(r({ zurueck: 2, entsorgt: 0, offen: 1 }))).toBe("2 von 3 Beutel zurück · 1 offen");
+    expect(rueckschubText(r({ zurueck: 1, entsorgt: 2, offen: 0 }))).toBe("1 von 3 Beutel zurück · 2 entsorgt");
+    expect(rueckschubText(r({ art: "abhaken", einheit: "l", menge_mit: 10, menge_zurueck: 3.5 }))).toBe("mitgenommen 10.00 l · zurück 3.50 l");
+    expect(rueckschubText(r({ art: "abhaken", einheit: "Stk", menge_mit: 4, menge_zurueck: null }))).toBe("mitgenommen 4 Stk · Rest noch nicht erfasst");
+  });
+  it("zählt erledigte Positionen", () => {
+    expect(rueckschubStand([r({ erledigt: true }), r({}), r({ art: "abhaken" })])).toEqual({ erledigt: 1, positionen: 3 });
   });
 });

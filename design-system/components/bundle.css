@@ -270,6 +270,9 @@
 .pl-pass__menge { flex: none; font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pl-pass--erledigt .pl-pass__name { text-decoration: line-through; color: var(--ink-muted); }
 .pl-pass--erledigt .pl-pass__menge { color: var(--ink-muted); }
+/* Zuletzt gescannte oder abgehakte Zeile (Packliste in der Scan-App): Hintergrund accent-tint, Strich links accent. */
+.pl-pass--aktiv { background: var(--accent-tint); box-shadow: inset 4px 0 0 var(--accent); }
+.pl-pass--aktiv .pl-pass__haken { padding-left: var(--space-3); }
 
 /* Etikett: Vorschau 100 × 50 mm, schwarz auf weiss in jedem Thema. Alle Masse hängen an der Breite (1em = 1 % der Breite). */
 .pl-etikett { margin: 0; container-type: inline-size; width: 100%; max-width: 560px; aspect-ratio: var(--label-aspect); background: var(--label-paper); color: var(--label-ink); border: 1px solid var(--border-control); border-radius: var(--radius-sm); overflow: hidden; }
