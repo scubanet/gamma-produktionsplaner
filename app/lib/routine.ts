@@ -3,7 +3,7 @@
 import type { Database } from "./database.types";
 
 export type Routine = Database["public"]["Tables"]["routine"]["Row"];
-export type RoutineDaten = Pick<Routine, "name" | "wochentage" | "zeitpunkt" | "zustaendig" | "rolle" | "dauer_min" | "haccp" | "aktiv" | "reihenfolge" | "bemerkung">;
+export type RoutineDaten = Pick<Routine, "name" | "wochentage" | "zeitpunkt" | "zustaendig" | "rolle" | "dauer_min" | "haccp" | "aktiv" | "reihenfolge" | "bemerkung" | "anlaesse_naechste_woche">;
 
 /** ISO-Wochentage: 1 = Montag … 7 = Sonntag. */
 export const WOCHENTAGE = [
@@ -13,16 +13,17 @@ export const WOCHENTAGE = [
 
 export type RoutineFormular = {
   name: string; wochentage: number[]; zeitpunkt: string; zustaendig: string; rolle: string;
-  dauer: string; haccp: boolean; aktiv: boolean; reihenfolge: string; bemerkung: string;
+  dauer: string; haccp: boolean; aktiv: boolean; reihenfolge: string; bemerkung: string; anlaesse: boolean;
 };
 
 export const routineStandard = (): RoutineFormular => ({
-  name: "", wochentage: [1, 2, 3, 4, 5], zeitpunkt: "", zustaendig: "", rolle: "", dauer: "", haccp: false, aktiv: true, reihenfolge: "100", bemerkung: "",
+  name: "", wochentage: [1, 2, 3, 4, 5], zeitpunkt: "", zustaendig: "", rolle: "", dauer: "", haccp: false, aktiv: true, reihenfolge: "100", bemerkung: "", anlaesse: false,
 });
 
 export const routineFormular = (r: Routine): RoutineFormular => ({
   name: r.name, wochentage: [...r.wochentage], zeitpunkt: r.zeitpunkt ?? "", zustaendig: r.zustaendig ?? "", rolle: r.rolle ?? "",
   dauer: r.dauer_min === null ? "" : String(r.dauer_min), haccp: r.haccp, aktiv: r.aktiv, reihenfolge: String(r.reihenfolge), bemerkung: r.bemerkung ?? "",
+  anlaesse: r.anlaesse_naechste_woche,
 });
 
 /** Wochentage als kurzer Text: «Mo–Fr», «Fr», «Mo, Mi, Fr», «täglich». */
@@ -61,5 +62,5 @@ export function routineEingabe(f: RoutineFormular): RoutineDaten | { fehler: str
   }
   const reihenfolge = Number(f.reihenfolge.trim() || "100");
   if (!Number.isInteger(reihenfolge)) return { fehler: "Reihenfolge: eine ganze Zahl." };
-  return { name, wochentage, zeitpunkt, zustaendig, rolle, dauer_min, haccp: f.haccp, aktiv: f.aktiv, reihenfolge, bemerkung };
+  return { name, wochentage, zeitpunkt, zustaendig, rolle, dauer_min, haccp: f.haccp, aktiv: f.aktiv, reihenfolge, bemerkung, anlaesse_naechste_woche: f.anlaesse };
 }

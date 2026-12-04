@@ -112,8 +112,9 @@ describe("Routinen", () => {
   it("prüft das Formular", () => {
     expect(routineEingabe({ ...routineStandard(), name: " Grossreinigung ", wochentage: [5], rolle: " Abwasch-Crew ", zeitpunkt: "nach Ende Produktion" })).toEqual({
       name: "Grossreinigung", wochentage: [5], zeitpunkt: "nach Ende Produktion", zustaendig: null, rolle: "Abwasch-Crew",
-      dauer_min: null, haccp: false, aktiv: true, reihenfolge: 100, bemerkung: null,
+      dauer_min: null, haccp: false, aktiv: true, reihenfolge: 100, bemerkung: null, anlaesse_naechste_woche: false,
     });
+    expect(routineEingabe({ ...routineStandard(), name: "Wagen bereitstellen", wochentage: [5], anlaesse: true })).toMatchObject({ anlaesse_naechste_woche: true });
     expect(routineEingabe({ ...routineStandard(), name: "" })).toHaveProperty("fehler");
     expect(routineEingabe({ ...routineStandard(), name: "X", wochentage: [] })).toEqual({ fehler: "Mindestens einen Wochentag wählen." });
     expect(routineEingabe({ ...routineStandard(), name: "X", dauer: "1.5" })).toHaveProperty("fehler");
