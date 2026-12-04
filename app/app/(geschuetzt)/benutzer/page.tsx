@@ -77,7 +77,7 @@ export default function BenutzerSeite() {
     try {
       await rufen({ aktion: "anlegen", ...p });
       setOffen(false);
-      if (await neuLaden()) melden(`Zugang für ${p.email} angelegt. Die Person öffnet gamma.atoll-os.com und lässt sich mit dieser Adresse einen Anmeldelink schicken.`);
+      if (await neuLaden()) melden(`Zugang für ${p.email} angelegt. Neue Zugänge haben die Stufe Küche; für Planung und Preise «Stufe ändern». Die Person öffnet gamma.atoll-os.com und lässt sich mit dieser Adresse einen Anmeldelink schicken.`);
     } catch (e) {
       setForm({ ...form, fehler: fehlerText(e) });
     } finally {
@@ -110,7 +110,7 @@ export default function BenutzerSeite() {
             <KpiTile label="Noch nie angemeldet" value={String(alle.filter((b) => !b.letzte_anmeldung).length)} detail="Zugang angelegt, Anmeldelink noch nicht benutzt" />
           </div>
 
-          <Card title="Benutzer" meta="Benutzer lesen und schreiben; Admins verwalten dazu Benutzer und löschen Rezepte; Küche liest ohne Preise, hakt ab und führt Etiketten und Lager">
+          <Card title="Benutzer" meta="Planer lesen und schreiben; Admins verwalten dazu Benutzer und löschen Rezepte; Küche liest ohne Preise, hakt ab und führt Etiketten und Lager (Standard für neue Zugänge)">
             <DataTable
               columns={[
                 { key: "name", label: "Benutzer", subKey: "email" },
@@ -198,7 +198,7 @@ export default function BenutzerSeite() {
         open={offen}
         id="benutzer-neu"
         title="Zugang anlegen"
-        meta="Die Person meldet sich danach mit dem Anmeldelink an"
+        meta="Startet mit der Stufe Küche; die Person meldet sich mit dem Anmeldelink an"
         onClose={() => setOffen(false)}
         onCancel={(e) => arbeitet === "neu" && e.preventDefault()}
         actions={

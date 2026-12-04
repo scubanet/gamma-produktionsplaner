@@ -4,8 +4,8 @@ export type Stufe = "admin" | "benutzer" | "kueche" | "scannen";
 
 export const STUFEN: { stufe: Stufe; label: string; darf: string }[] = [
   { stufe: "admin", label: "Admin", darf: "alles, dazu Benutzer verwalten und Rezepte löschen" },
-  { stufe: "benutzer", label: "Benutzer", darf: "alles lesen und schreiben" },
-  { stufe: "kueche", label: "Küche", darf: "lesen ohne Preise, abhaken, Etiketten und Lager" },
+  { stufe: "benutzer", label: "Planer", darf: "alles lesen und schreiben, Preise sehen" },
+  { stufe: "kueche", label: "Küche", darf: "lesen ohne Preise, abhaken, Etiketten und Lager (Standard für neue Zugänge)" },
   { stufe: "scannen", label: "Scannen", darf: "nur packen, scannen und nachschlagen" },
 ];
 

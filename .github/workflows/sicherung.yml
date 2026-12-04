@@ -1,0 +1,59 @@
+# Nächtliche Sicherung der Datenbank ausserhalb von Supabase (Durchsicht 04.12.2026, Punkt S5).
+# Läuft jede Nacht um 02:30 Zürich (01:30 UTC im Winter) und von Hand über «Run workflow».
+# Ergebnis: verschlüsselte Datei gamma-JJJJ-MM-TT.dump.gpg als Artefakt dieses Laufs, 35 Tage aufbewahrt.
+#
+# Nötige Secrets im Repo (Settings → Secrets and variables → Actions):
+#   SICHERUNG_DB_URL       Verbindung aus Supabase (Connect → Session pooler), mit Passwort:
+#                          postgresql://postgres.oqmtocxemtcsvtzmswwx:PASSWORT@aws-…pooler.supabase.com:5432/postgres
+#   SICHERUNG_PASSPHRASE   Langes Passwort für die Verschlüsselung. Ausserhalb von GitHub aufbewahren (Passwortmanager):
+#                          ohne es lässt sich die Sicherung nicht öffnen.
+#
+# Zurückholen (Terminal, im Ordner mit der heruntergeladenen Datei):
+#   gpg --decrypt gamma-2026-12-05.dump.gpg > gamma.dump
+#   pg_restore --list gamma.dump | head            # Inhalt ansehen
+#   pg_restore --no-owner --dbname "ZIEL-URL" gamma.dump   # nur in eine leere Datenbank, nie in die laufende
+name: Sicherung
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sichern:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Datenbank sichern (pg_dump 17 wie die Datenbank)
+        env:
+          DB_URL: ${{ secrets.SICHERUNG_DB_URL }}
+        run: |
+          test -n "$DB_URL" || { echo "Secret SICHERUNG_DB_URL fehlt"; exit 1; }
+          datum=$(TZ=Europe/Zurich date +%F)
+          echo "DATUM=$datum" >> "$GITHUB_ENV"
+          # Schemas der App und Anmeldung; Supabase-interne Schemas kommen beim Umzug aus dem neuen System.
+          docker run --rm -e DB_URL -v "$PWD:/out" postgres:17 \
+            sh -c 'pg_dump "$DB_URL" --format=custom --no-owner --no-privileges \
+                   --schema=public --schema=importer --schema=druckdienst --schema=auth --schema=supabase_migrations \
+                   --file=/out/gamma.dump'
+          test -s gamma.dump
+          ls -l gamma.dump
+
+      - name: Verschlüsseln
+        env:
+          PASSPHRASE: ${{ secrets.SICHERUNG_PASSPHRASE }}
+        run: |
+          test -n "$PASSPHRASE" || { echo "Secret SICHERUNG_PASSPHRASE fehlt"; exit 1; }
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+              --output "gamma-$DATUM.dump.gpg" gamma.dump <<< "$PASSPHRASE"
+          rm gamma.dump
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gamma-${{ env.DATUM }}
+          path: gamma-${{ env.DATUM }}.dump.gpg
+          retention-days: 35
+          if-no-files-found: error

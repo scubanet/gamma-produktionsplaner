@@ -36,6 +36,8 @@ function merken(benutzerId: string, stufe: Stufe) {
 
 // Geschützte Routen: ohne Sitzung zur Anmeldung. Statischer Export, darum Prüfung im Browser;
 // die eigentliche Sperre ist Row Level Security in der Datenbank (anonym sieht nichts).
+const KUECHE_GELANDET = "gamma.kueche.gelandet";
+
 export function Anmeldung({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pfad = usePathname();
@@ -91,8 +93,22 @@ export function Anmeldung({ children }: { children: ReactNode }) {
     };
   }, [benutzerId, versuch, alt]);
 
+  const meine = !sitzung ? null : stufe && stufe.fuer === benutzerId ? stufe : alt ? { fuer: benutzerId, stufe: alt } : null;
+  const meineStufe = meine && !("fehler" in meine) ? meine.stufe : null;
+  // Küche landet beim ersten Öffnen in einer Sitzung auf «Heute» statt im Leitstand (Durchsicht 04.12.2026, U2).
+  // Danach bleibt der Leitstand über die Navigation erreichbar.
+  useEffect(() => {
+    if (meineStufe !== "kueche" || pfad !== "/") return;
+    try {
+      if (window.sessionStorage.getItem(KUECHE_GELANDET)) return;
+      window.sessionStorage.setItem(KUECHE_GELANDET, "1");
+    } catch {
+      return;
+    }
+    router.replace("/heute/");
+  }, [meineStufe, pfad, router]);
+
   if (!sitzung) return <div className="pl-main"><Skeleton variant="karte" label="Anmeldung wird geprüft" /></div>;
-  const meine = stufe && stufe.fuer === benutzerId ? stufe : alt ? { fuer: benutzerId, stufe: alt } : null;
   if (!meine) return <div className="pl-main"><Skeleton variant="karte" label="Berechtigung wird geladen" /></div>;
   if ("fehler" in meine) {
     return (

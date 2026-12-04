@@ -45,8 +45,8 @@ describe("Navigation", () => {
 });
 
 describe("Navigation in Bereichen", () => {
-  it("hat sechs Bereiche in dieser Reihenfolge", () => {
-    expect(GRUPPEN.map((g) => g.label)).toEqual(["Leitstand", "Verkauf", "Produktion", "Küche", "Auswertung", "Verwaltung"]);
+  it("hat sieben Bereiche in dieser Reihenfolge", () => {
+    expect(GRUPPEN.map((g) => g.label)).toEqual(["Leitstand", "Verkauf", "Produktion", "Küche heute", "Grundlagen", "Auswertung", "Verwaltung"]);
   });
 
   it("jede Seite gehört zu genau einem Bereich", () => {
@@ -57,7 +57,7 @@ describe("Navigation in Bereichen", () => {
   });
 
   it("markiert den Bereich der aktuellen Seite und verlinkt auf dessen erste Seite", () => {
-    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Küche", href: "/rezepte/", current: true });
+    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Grundlagen", href: "/rezepte/", current: true });
     expect(hauptnav("/").filter((x) => x.current).map((x) => x.label)).toEqual(["Leitstand"]);
   });
 
@@ -66,7 +66,8 @@ describe("Navigation in Bereichen", () => {
   });
 
   it("zeigt die Seiten des Bereichs, ausser er hat nur eine", () => {
-    expect(unternav("/einkauf/lieferanten/").map((x) => [x.label, x.current])).toEqual([["Produktionsplan", false], ["Ressourcen", false], ["Einkauf", true], ["Heute", false], ["Küchenpass", false], ["Lager", false], ["Temperaturen", false], ["Packliste", false], ["Scannen", false]]);
+    expect(unternav("/einkauf/lieferanten/").map((x) => [x.label, x.current])).toEqual([["Produktionsplan", false], ["Ressourcen", false], ["Einkauf", true]]);
+    expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false], ["Lager", false], ["Temperaturen", false], ["Packliste", false], ["Scannen", false]]);
     expect(unternav("/")).toEqual([]);
     expect(unternav("/rentabilitaet/")).toEqual([]);
   });

@@ -5,12 +5,15 @@ export type Bereich = { label: string; href: string };
 export type Gruppe = { label: string; bereiche: Bereich[] };
 export type NavEintrag = { label: string; href: string; current: boolean };
 
-// Sechs Bereiche in der Hauptnavigation; die Seiten eines Bereichs stehen als Tabs darunter.
+// Sieben Bereiche in der Hauptnavigation; die Seiten eines Bereichs stehen als Tabs darunter.
+// Planung (Produktion) und Tagesgeschäft (Küche heute) getrennt, damit am iPad nicht neun Tabs in einer Zeile stehen
+// (Durchsicht 04.12.2026, U1). «Grundlagen» sind Rezepte, Katalog und Systemzuteilung.
 export const GRUPPEN: Gruppe[] = [
   { label: "Leitstand", bereiche: [{ label: "Leitstand", href: "/" }] },
   { label: "Verkauf", bereiche: [{ label: "Offerten", href: "/offerten/" }, { label: "Anlässe", href: "/anlaesse/" }] },
-  { label: "Produktion", bereiche: [{ label: "Produktionsplan", href: "/produktion/" }, { label: "Ressourcen", href: "/ressourcen/" }, { label: "Einkauf", href: "/einkauf/" }, { label: "Heute", href: "/heute/" }, { label: "Küchenpass", href: "/kueche/" }, { label: "Lager", href: "/lager/" }, { label: "Temperaturen", href: "/temperatur/" }, { label: "Packliste", href: "/packliste/" }, { label: "Scannen", href: "/scannen/" }] },
-  { label: "Küche", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Katalog", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
+  { label: "Produktion", bereiche: [{ label: "Produktionsplan", href: "/produktion/" }, { label: "Ressourcen", href: "/ressourcen/" }, { label: "Einkauf", href: "/einkauf/" }] },
+  { label: "Küche heute", bereiche: [{ label: "Heute", href: "/heute/" }, { label: "Küchenpass", href: "/kueche/" }, { label: "Lager", href: "/lager/" }, { label: "Temperaturen", href: "/temperatur/" }, { label: "Packliste", href: "/packliste/" }, { label: "Scannen", href: "/scannen/" }] },
+  { label: "Grundlagen", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Katalog", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
   { label: "Auswertung", bereiche: [{ label: "Rentabilität", href: "/rentabilitaet/" }] },
   { label: "Verwaltung", bereiche: [{ label: "Stammdaten", href: "/stammdaten/" }, { label: "Benutzer", href: "/benutzer/" }] },
 ];
