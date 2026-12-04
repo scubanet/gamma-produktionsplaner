@@ -8,6 +8,10 @@ import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { fehlerText } from "@/lib/fehler";
 import { qrMatrix } from "@/lib/qr";
+import { useStufe } from "@/components/Anmeldung";
+import { darf } from "@/lib/stufe";
+import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, bisTag, druckTitel, faelligText, gruppieren, istErledigt, stand, statusText, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
@@ -30,6 +34,10 @@ async function speichern(z: TagesZeile, tag: string, an: boolean): Promise<strin
     const r = await checklisteSpeichern(z.saison_id, z.komponente_id, [z.welle_nr], { erledigt_am });
     return "fehler" in r ? r.fehler : null;
   }
+  if (z.abhaken === "termin") {
+    const r = await supabase.rpc(an ? "termin_erledigen" : "termin_zuruecknehmen", { p_termin: z.termin_id });
+    return r.error ? fehlerText(r.error) : null;
+  }
   if (z.abhaken === "produktion_anlass") {
     const r = await supabase.from("produktion_aufgabe_anlass").upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am }).select("anlass_id");
     return r.error ? fehlerText(r.error) : null;
@@ -41,8 +49,17 @@ async function speichern(z: TagesZeile, tag: string, an: boolean): Promise<strin
 }
 
 /** Tagesliste: alle Aufgaben eines Tages zum Abhaken (iPad) und als A4-Blatt zum Aushängen. */
+/** Herkunft einer Produktionszeile für «Einplanen»; null bei Aufgaben, die keine Zeile der Checkliste sind. */
+function herkunftVon(z: TagesZeile): TeilHerkunft | null {
+  if (z.abhaken === "produktion" && z.saison_id && z.welle_nr) return { art: "welle", saisonId: z.saison_id, welle: z.welle_nr };
+  if (z.abhaken === "produktion_anlass" && z.anlass_id) return { art: "anlass", anlassId: z.anlass_id, anlass: z.detail?.split(" · ")[1] ?? "" };
+  return null;
+}
+
 export default function Heute() {
   const heute = heuteZuerich();
+  const planen = darf(useStufe(), "planen");
+  const [einplanen, setEinplanen] = useState<{ z: TagesZeile; h: TeilHerkunft } | null>(null);
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
@@ -198,6 +215,11 @@ export default function Heute() {
                           {text}
                         </div>
                       )}
+                      {planen && herkunftVon(z) ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
+                          Einplanen
+                        </button>
+                      ) : null}
                       {z.link ? <a className="pl-pass__rezept" href={z.link}>Öffnen</a> : null}
                     </div>
                   );
@@ -205,7 +227,7 @@ export default function Heute() {
               </section>
             ))}
             <p className="pl-small">
-              Produktion: dasselbe Häkchen wie im Küchenpass. Temperaturen, Etiketten und Packen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
+              Produktion: dasselbe Häkchen wie im Küchenpass; «eingeplant» erfasst beim Abhaken die Menge als Teilmenge. Temperaturen, Etiketten und Packen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
               Ohne zuständige Person steht die Rolle mit der meisten Zeit im Rezept.
             </p>
           </div>
@@ -239,6 +261,18 @@ export default function Heute() {
             <p className="pl-small">Gedruckt {formatDatum(heute)} · Stand {formatZahl(s.erledigt)} von {formatZahl(s.total)} erledigt</p>
           </div>
         </>
+      ) : null}
+
+      {einplanen ? (
+        <EinplanenDialog
+          key={einplanen.z.schluessel}
+          herkunft={einplanen.h}
+          komponenteId={einplanen.z.komponente_id}
+          komponente={einplanen.z.titel}
+          einheit={einplanen.z.einheit}
+          onClose={() => setEinplanen(null)}
+          onGeaendert={() => void laden(tag)}
+        />
       ) : null}
 
       <Meldezeile

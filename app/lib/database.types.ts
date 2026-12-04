@@ -3043,6 +3043,61 @@ export type Database = {
           },
         ]
       }
+      produktion_termin: {
+        Row: {
+          anlass_id: string | null
+          bemerkung: string | null
+          einheit: string | null
+          erledigt_am: string | null
+          erledigt_von: string | null
+          erstellt_am: string
+          erstellt_von: string | null
+          id: string
+          komponente_id: string
+          menge: number | null
+          saison_id: string | null
+          tag: string
+          teilproduktion_id: string | null
+          welle_nr: number | null
+          zeile_abgehakt: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          komponente_id: string
+          menge?: number | null
+          saison_id?: string | null
+          tag: string
+          teilproduktion_id?: string | null
+          welle_nr?: number | null
+          zeile_abgehakt?: boolean
+        }
+        Update: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          komponente_id?: string
+          menge?: number | null
+          saison_id?: string | null
+          tag?: string
+          teilproduktion_id?: string | null
+          welle_nr?: number | null
+          zeile_abgehakt?: boolean
+        }
+        Relationships: []
+      }
       produktionssystem: {
         Row: {
           bemerkung: string | null
@@ -9693,6 +9748,7 @@ export type Database = {
           anlass_id: string
           bereich: string
           detail: string
+          einheit: string
           erledigt_am: string
           faellig_am: string
           herleitung: string
@@ -9703,6 +9759,7 @@ export type Database = {
           schluessel: string
           sortierung: number
           status: string
+          termin_id: string
           titel: string
           welle_nr: number
           zustaendig: string
@@ -9737,6 +9794,8 @@ export type Database = {
         Args: { p_grund: string; p_messung: string }
         Returns: undefined
       }
+      termin_erledigen: { Args: { p_termin: string }; Returns: Json }
+      termin_zuruecknehmen: { Args: { p_termin: string }; Returns: Json }
       transport_recht: { Args: { p_recht: string }; Returns: boolean }
       transportart: {
         Args: { p_0_2: boolean; p_tk: boolean; p_trocken: boolean }

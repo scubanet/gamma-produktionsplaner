@@ -15,6 +15,7 @@ import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
 import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
 import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
+import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { EtikettGrundlage } from "@/lib/etikett";
 import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
 import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
@@ -115,6 +116,8 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const [etiketten, setEtiketten] = useState<PassZeile | null>(null);
   // Zeile, für die der Dialog «Teilmengen» offen ist, und die Teilmenge, für die Etiketten angelegt werden.
   const [teilZeile, setTeilZeile] = useState<PassZeile | null>(null);
+  // Zeile, für die der Dialog «Einplanen» offen ist.
+  const [einplanen, setEinplanen] = useState<PassZeile | null>(null);
   const [teilEtiketten, setTeilEtiketten] = useState<{ z: PassZeile; teil: Teil; grundlage: EtikettGrundlage } | null>(null);
   const [stand0, setStand0] = useState<Date | null>(null);
   const [laedtNach, setLaedtNach] = useState(false);
@@ -348,6 +351,9 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                           {teil ? "Teilmengen" : "Teilmenge"}
                         </button>
                       ) : null}
+                      {planen && !fertig ? (
+                        <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen(z)} aria-label={`${z.komponente} auf einen Tag einplanen`}>Einplanen</button>
+                      ) : null}
                       {/* Etiketten gibt es erst für abgehakte Zeilen, und erst wenn der Stand der Datenbank das Häkchen kennt. */}
                       {fertig && c?.erledigt_am ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
@@ -385,6 +391,17 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
           })()}
           onClose={() => setEtiketten(null)}
           onErstellt={() => nachladen(false, true)}
+        />
+      ) : null}
+
+      {einplanen && daten ? (
+        <EinplanenDialog
+          key={`termin|${schluessel(einplanen.komponenteId, einplanen.nr)}`}
+          herkunft={{ art: "welle", saisonId: daten.saisonId, welle: einplanen.nr }}
+          komponenteId={einplanen.komponenteId}
+          komponente={einplanen.komponente}
+          einheit={einplanen.einheit}
+          onClose={() => setEinplanen(null)}
         />
       ) : null}
 

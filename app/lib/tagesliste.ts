@@ -20,7 +20,7 @@ export const ALLE = "Alle";
 export const istErledigt = (z: Pick<TagesZeile, "status">) => z.status === "erledigt";
 
 /** Abhaken direkt in der Liste geht nur, wo die Datenbank ein Häkchen kennt; der Rest erledigt sich über die verlinkte Seite. */
-export const abhakbar = (z: Pick<TagesZeile, "abhaken">) => z.abhaken === "produktion" || z.abhaken === "produktion_anlass" || z.abhaken === "tagesaufgabe";
+export const abhakbar = (z: Pick<TagesZeile, "abhaken">) => z.abhaken === "produktion" || z.abhaken === "produktion_anlass" || z.abhaken === "tagesaufgabe" || z.abhaken === "termin";
 
 /** Gruppe einer Zeile: zuständige Person, sonst Hauptrolle des Rezepts, sonst «Alle» bzw. der Bereich. */
 export function gruppeVon(z: Pick<TagesZeile, "zustaendig" | "rolle" | "bereich">, nach: Gruppierung): string {
