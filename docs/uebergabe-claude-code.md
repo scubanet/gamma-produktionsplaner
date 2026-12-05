@@ -480,3 +480,11 @@ Wunsch Dominik 05.12.2026, Vorschlag im Claude Doc «Vorschlag: Verpacken mit Ro
 - Freitags-Etiketten: pg_cron `rollwagen-freitag` ruft `rollwagen_freitag()` auf, das um 14:00 Zürcher Zeit pro Service bestätigter Anlässe bis Ende nächster Woche einen Rollwagen anlegt (Etikett in die Druckwarteschlange). Neu bestätigte Anlässe und neue Services in diesem Zeitraum bekommen ihren Wagen per Trigger; `rollwagen_jetzt()` für den Knopf. «Heute» zeigt bei der Routine «Wagen bereitstellen» den Stand der Etiketten.
 - App: Scannen mit Stufen «Aufladen» (Rollwagen, Palette, Einrollen, Gesamtgewicht) und «Kontrolle» (nur bei Sicherheitskontrolle), Knopf «Beipack» beim Packen, Liste «Gepackt» und «Soll laut Packliste» (`components/packen/PackStand.tsx`). Planer: `/packliste/rollwagen/`, `/packliste/ladeliste/` (Palettenschein und Kistenliste zum Drucken), Häkchen «Sicherheitskontrolle» am Anlass.
 - Offen bei Dominik: Lesart WEF, Rollwagen fest nummeriert, Palette pro Transport, TK und gekühlt trennen, Tara der Gebinde, Leergut im Rückschub.
+
+## Nachtrag 05.12.2026: Preise für die Küche gesperrt (Migration 20261205200000, Durchsicht S2)
+
+Preisspalten liegen nicht mehr in allgemein lesbaren Tabellen, sondern in `preis_artikel`, `preis_anlass`, `preis_betrieb`, `preis_geraet`, `preis_kategorie`, `preis_service_artikel` (RLS: nur Planer). Gelesen wird über die Views `artikel_mit_preis`, `anlass_mit_umsatz`, `betrieb_mit_faktor`, `geraet_mit_preis`, `kategorie_mit_preis`, `service_artikel_mit_preis` (security_invoker; Planer sehen den Wert, Küche null). Die Kosten-Views lesen aus diesen Views, Zahlen vorher und nachher gleich.
+
+- Neuer Preis: in die Tabelle `preis_*` schreiben, nicht in die Stammtabelle. Stammdaten «Geräte» und «Geschirr» schreiben über `geraet_mit_preis` / `service_artikel_mit_preis` (INSTEAD-OF-Trigger verteilen auf beide Tabellen).
+- Neue Spalte mit Geldbetrag: nie in eine Tabelle, die die Küche liest; in eine `preis_*`-Tabelle oder eine Tabelle mit Policy `ist_planer()`.
+- `importer.artikel` schreibt Preise nach `preis_artikel` und den Verlauf nach `artikel_preis`.

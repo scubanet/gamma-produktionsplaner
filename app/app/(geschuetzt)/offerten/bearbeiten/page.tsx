@@ -14,7 +14,7 @@ import { PRODUKTION } from "@/lib/anlass";
 type Stamm = {
   saisons: { id: string; name: string }[];
   angebotsformen: { code: string; name: string }[];
-  betriebe: { code: string; name: string; faktor_vk: number }[];
+  betriebe: { code: string; name: string; faktor_vk: number | null }[];
   mengentypen: string[];
   gerichte: { id: string; name: string; gang: string | null; kategorie: string }[];
 };
@@ -29,12 +29,12 @@ async function stammLaden(): Promise<Stamm> {
   const [s, a, b, m, g] = await Promise.all([
     supabase.from("saison").select("id, name").order("name"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
-    supabase.from("betrieb").select("code, name, faktor_vk").order("name"),
+    supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("mengentyp").select("code").order("reihenfolge"),
     supabase.from("gericht_katalog").select("id, name, gang, kategorie").order("name"),
   ]);
   for (const x of [s, a, b, m, g]) if (x.error) throw x.error;
-  return { saisons: s.data ?? [], angebotsformen: a.data ?? [], betriebe: b.data ?? [], mengentypen: (m.data ?? []).map((x) => x.code), gerichte: g.data ?? [] };
+  return { saisons: s.data ?? [], angebotsformen: a.data ?? [], betriebe: (b.data ?? []).map((x) => ({ code: x.code ?? "", name: x.name ?? "", faktor_vk: x.faktor_vk })), mengentypen: (m.data ?? []).map((x) => x.code), gerichte: g.data ?? [] };
 }
 
 async function offerteLaden(id: string): Promise<Offerte | null> {
@@ -251,7 +251,7 @@ function Bearbeiten() {
                     label="Betrieb (Faktor)"
                     value={kopf.betrieb}
                     onChange={(v) => setK({ betrieb: v })}
-                    options={[{ value: "", label: "[Betrieb wählen]" }, ...stamm.betriebe.map((b) => ({ value: b.code, label: `${b.name} (Faktor ${formatZahl(b.faktor_vk, 1)})` }))]}
+                    options={[{ value: "", label: "[Betrieb wählen]" }, ...stamm.betriebe.map((b) => ({ value: b.code, label: `${b.name} (Faktor ${b.faktor_vk === null ? "[Faktor]" : formatZahl(b.faktor_vk, 1)})` }))]}
                   />
                   <TextField id="bemerkung" label="Interne Bemerkung" value={kopf.bemerkung} onChange={(e) => setK({ bemerkung: wert(e) })} hint="erscheint nicht in der Offerte für den Kunden" />
                 </div>

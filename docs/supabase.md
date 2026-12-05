@@ -40,7 +40,7 @@ Entscheide Dominik, 20. und 21.11.2026. Migration 44 (Stufe «Scannen») ist am 
 | --- | --- | --- |
 | Admin | steht in `app_admin` | alles, dazu Benutzer verwalten, Rezepte löschen, Ware entsorgen |
 | Benutzer | alle anderen Angemeldeten | alles lesen und schreiben |
-| Küche | steht in `app_kueche` (und nicht in `app_admin`) | lesen ohne die Geld-Tabellen; schreiben nur: abhaken (`produktion_aufgabe`, ohne `zustaendig`), `etiketten_erstellen`, `produkt_einlagern`, `einheit_ausbuchen` mit «nicht produziert» |
+| Küche | steht in `app_kueche` (und nicht in `app_admin`) | lesen ohne die Geld-Tabellen (seit 05.12.2026 auch ohne Preise, Umsatz und Faktor: `preis_*`, Views `*_mit_preis` zeigen null); schreiben nur: abhaken (`produktion_aufgabe`, ohne `zustaendig`), `etiketten_erstellen`, `produkt_einlagern`, `einheit_ausbuchen` mit «nicht produziert» |
 | Scannen | steht in `app_scannen` (und weder in `app_admin` noch in `app_kueche`) | liest nur 13 Tabellen (siehe unten); schreibt nichts direkt. Packen und Scannen laufen über Funktionen, die mit dem Packen-Kern kommen (Plan Scan-App, S2) |
 
 - `stufe()` gibt die Stufe des Angemeldeten. Bausteine für Regeln: `ist_admin()`, `ist_kueche()`, `ist_scannen()` und `ist_planer()` (Admin oder Benutzer; eine weitere Stufe ist damit von selbst ausgeschlossen). Die App liest `stufe()` einmal nach der Anmeldung (`components/Anmeldung.tsx`, `useStufe`); was sie zeigt, steht in `app/lib/stufe.ts` (Rechte `planen`, `preise`, gesperrte Seiten).

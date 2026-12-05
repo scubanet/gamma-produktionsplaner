@@ -16,9 +16,9 @@ async function laden(): Promise<Daten> {
     supabase.from("lohnsatz").select("*").order("rolle").order("gueltig_ab", { ascending: false }),
     supabase.from("energiepreis").select("*").order("gueltig_ab", { ascending: false }),
     supabase.from("fixkosten").select("*").order("kategorie").order("bezeichnung"),
-    supabase.from("geraet").select("*").order("name"),
+    supabase.from("geraet_mit_preis").select("*").order("name"),
     supabase.from("gebinde").select("*").order("name"),
-    supabase.from("service_artikel").select("*").order("art").order("name"),
+    supabase.from("service_artikel_mit_preis").select("*").order("art").order("name"),
     supabase.from("geschirr_standard").select("*").order("angebotsform").order("gang"),
     supabase.from("koch").select("*").order("aktiv", { ascending: false }).order("name"),
     supabase.from("saison").select("id, name, produktion_ab, anlass(count)").order("name"),
@@ -140,7 +140,7 @@ export default function Stammdaten() {
       />
 
       <Stammtabelle
-        tabelle="geraet"
+        tabelle="geraet_mit_preis"
         titel="Geräte"
         meta="eigener Bestand und Mietpreis bestimmen den Zusatzbedarf pro Anlass"
         einzahl="Gerät"
@@ -209,7 +209,7 @@ export default function Stammdaten() {
       />
 
       <Stammtabelle
-        tabelle="service_artikel"
+        tabelle="service_artikel_mit_preis"
         titel="Geschirr und Besteck"
         meta="Artikel für den Service; eigener Bestand und Mietpreis bestimmen den Zusatzbedarf pro Anlass"
         einzahl="Artikel"

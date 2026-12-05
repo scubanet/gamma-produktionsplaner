@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { fehlerText, formularAus, werteAus, type Feld, type Formular, type Zeile } from "@/lib/stammdaten";
 
-type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet" | "gebinde" | "service_artikel" | "geschirr_standard" | "koch" | "saison";
+type Tabelle = "lohnsatz" | "energiepreis" | "fixkosten" | "geraet_mit_preis" | "gebinde" | "service_artikel_mit_preis" | "geschirr_standard" | "koch" | "saison";
 
 /** Eine Stammdaten-Tabelle mit Erfassen, Ändern und Löschen im Dialog. */
 export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel, zeilen, ladefehler, spalten, anzeige, onGeaendert, onMeldung, leerText = "Bis dahin stehen die Kosten als [Preis]." }: {
@@ -41,7 +41,7 @@ export function Stammtabelle({ tabelle, titel, meta, einzahl, felder, schluessel
   }
 
   // Die Tabellen sind zur Laufzeit gewählt; die Typen der vier Tabellen prüft werteAus über die Feldbeschreibung.
-  const tab = () => supabase.from(tabelle);
+  const tab = () => supabase.from(tabelle as "lohnsatz");
   const filter = <Q extends { eq: (s: string, v: never) => Q }>(q: Q): Q => schluessel.reduce((x, s) => x.eq(s, original![s] as never), q);
 
   async function speichern() {

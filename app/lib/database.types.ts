@@ -14,6 +14,105 @@ export type Database = {
   }
   public: {
     Tables: {
+      preis_anlass: {
+        Row: {
+          anlass_id: string
+          umsatz_netto_chf: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          anlass_id: string
+          umsatz_netto_chf?: number | null
+        }
+        Update: {
+          anlass_id?: string
+          umsatz_netto_chf?: number | null
+        }
+        Relationships: []
+      }
+      preis_artikel: {
+        Row: {
+          artikel_id: string
+          preis_chf: number | null
+          preis_pro_einheit: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          artikel_id: string
+          preis_chf?: number | null
+          preis_pro_einheit?: number | null
+        }
+        Update: {
+          artikel_id?: string
+          preis_chf?: number | null
+          preis_pro_einheit?: number | null
+        }
+        Relationships: []
+      }
+      preis_betrieb: {
+        Row: {
+          betrieb_code: string
+          faktor_vk: number
+        }
+        ComputedFields: never
+        Insert: {
+          betrieb_code: string
+          faktor_vk: number
+        }
+        Update: {
+          betrieb_code?: string
+          faktor_vk?: number
+        }
+        Relationships: []
+      }
+      preis_geraet: {
+        Row: {
+          geraet_id: string
+          mietpreis_chf_tag: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          geraet_id: string
+          mietpreis_chf_tag?: number | null
+        }
+        Update: {
+          geraet_id?: string
+          mietpreis_chf_tag?: number | null
+        }
+        Relationships: []
+      }
+      preis_kategorie: {
+        Row: {
+          kategorie_code: string
+          wk_chf_pro_kg_schaetzung: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          kategorie_code: string
+          wk_chf_pro_kg_schaetzung?: number | null
+        }
+        Update: {
+          kategorie_code?: string
+          wk_chf_pro_kg_schaetzung?: number | null
+        }
+        Relationships: []
+      }
+      preis_service_artikel: {
+        Row: {
+          mietpreis_chf: number | null
+          service_artikel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          mietpreis_chf?: number | null
+          service_artikel_id: string
+        }
+        Update: {
+          mietpreis_chf?: number | null
+          service_artikel_id?: string
+        }
+        Relationships: []
+      }
       allergen: {
         Row: {
           code: string
@@ -67,7 +166,6 @@ export type Database = {
           serviceart: string | null
           sicherheitskontrolle: boolean
           status: string
-          umsatz_netto_chf: number | null
           vorlauf_tage: number
         }
         ComputedFields: never
@@ -88,7 +186,6 @@ export type Database = {
           serviceart?: string | null
           sicherheitskontrolle?: boolean
           status?: string
-          umsatz_netto_chf?: number | null
           vorlauf_tage?: number
         }
         Update: {
@@ -108,7 +205,6 @@ export type Database = {
           serviceart?: string | null
           sicherheitskontrolle?: boolean
           status?: string
-          umsatz_netto_chf?: number | null
           vorlauf_tage?: number
         }
         Relationships: [
@@ -704,8 +800,6 @@ export type Database = {
           id: string
           lieferant_id: string | null
           name: string
-          preis_chf: number | null
-          preis_pro_einheit: number | null
           preisquelle: string | null
           stueck_g: number | null
           verlust_pct: number | null
@@ -719,8 +813,6 @@ export type Database = {
           id?: string
           lieferant_id?: string | null
           name: string
-          preis_chf?: number | null
-          preis_pro_einheit?: number | null
           preisquelle?: string | null
           stueck_g?: number | null
           verlust_pct?: number | null
@@ -733,8 +825,6 @@ export type Database = {
           id?: string
           lieferant_id?: string | null
           name?: string
-          preis_chf?: number | null
-          preis_pro_einheit?: number | null
           preisquelle?: string | null
           stueck_g?: number | null
           verlust_pct?: number | null
@@ -813,20 +903,17 @@ export type Database = {
       betrieb: {
         Row: {
           code: string
-          faktor_vk: number
           name: string
           quelle: string | null
         }
         ComputedFields: never
         Insert: {
           code: string
-          faktor_vk: number
           name: string
           quelle?: string | null
         }
         Update: {
           code?: string
-          faktor_vk?: number
           name?: string
           quelle?: string | null
         }
@@ -1281,7 +1368,6 @@ export type Database = {
           kapazitaet: string | null
           leistung_kw: number | null
           mietbar: boolean
-          mietpreis_chf_tag: number | null
           name: string
         }
         ComputedFields: never
@@ -1291,7 +1377,6 @@ export type Database = {
           kapazitaet?: string | null
           leistung_kw?: number | null
           mietbar?: boolean
-          mietpreis_chf_tag?: number | null
           name: string
         }
         Update: {
@@ -1300,7 +1385,6 @@ export type Database = {
           kapazitaet?: string | null
           leistung_kw?: number | null
           mietbar?: boolean
-          mietpreis_chf_tag?: number | null
           name?: string
         }
         Relationships: []
@@ -1674,18 +1758,15 @@ export type Database = {
         Row: {
           code: string
           reihenfolge: number
-          wk_chf_pro_kg_schaetzung: number | null
         }
         ComputedFields: never
         Insert: {
           code: string
           reihenfolge: number
-          wk_chf_pro_kg_schaetzung?: number | null
         }
         Update: {
           code?: string
           reihenfolge?: number
-          wk_chf_pro_kg_schaetzung?: number | null
         }
         Relationships: []
       }
@@ -4451,7 +4532,6 @@ export type Database = {
           art: string
           gewicht_g: number | null
           id: string
-          mietpreis_chf: number | null
           name: string
           stueck_pro_korb: number | null
         }
@@ -4462,7 +4542,6 @@ export type Database = {
           art?: string
           gewicht_g?: number | null
           id?: string
-          mietpreis_chf?: number | null
           name: string
           stueck_pro_korb?: number | null
         }
@@ -4472,7 +4551,6 @@ export type Database = {
           art?: string
           gewicht_g?: number | null
           id?: string
-          mietpreis_chf?: number | null
           name?: string
           stueck_pro_korb?: number | null
         }
@@ -5187,6 +5265,132 @@ export type Database = {
       }
     }
     Views: {
+      anlass_mit_umsatz: {
+        Row: {
+          angebotsform: string | null
+          bemerkung: string | null
+          betrieb: string | null
+          datum: string | null
+          datum_bis: string | null
+          gaeste: number | null
+          id: string | null
+          kunde: string | null
+          name: string | null
+          nummer: string | null
+          ort: string | null
+          produktion: boolean | null
+          saison_id: string | null
+          serviceart: string | null
+          sicherheitskontrolle: boolean | null
+          status: string | null
+          umsatz_netto_chf: number | null
+          vorlauf_tage: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      artikel_mit_preis: {
+        Row: {
+          aktiv: boolean | null
+          artikelnummer: string | null
+          einheit: string | null
+          gebinde_g: number | null
+          id: string | null
+          lieferant_id: string | null
+          name: string | null
+          preis_chf: number | null
+          preis_pro_einheit: number | null
+          preisquelle: string | null
+          stueck_g: number | null
+          verlust_pct: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      betrieb_mit_faktor: {
+        Row: {
+          code: string | null
+          faktor_vk: number | null
+          name: string | null
+          quelle: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      geraet_mit_preis: {
+        Row: {
+          anzahl_eigen: number | null
+          id: string | null
+          kapazitaet: string | null
+          leistung_kw: number | null
+          mietbar: boolean | null
+          mietpreis_chf_tag: number | null
+          name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anzahl_eigen?: number | null
+          id?: string | null
+          kapazitaet?: string | null
+          leistung_kw?: number | null
+          mietbar?: boolean | null
+          mietpreis_chf_tag?: number | null
+          name?: string | null
+        }
+        Update: {
+          anzahl_eigen?: number | null
+          id?: string | null
+          kapazitaet?: string | null
+          leistung_kw?: number | null
+          mietbar?: boolean | null
+          mietpreis_chf_tag?: number | null
+          name?: string | null
+        }
+        Relationships: []
+      }
+      kategorie_mit_preis: {
+        Row: {
+          code: string | null
+          reihenfolge: number | null
+          wk_chf_pro_kg_schaetzung: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      service_artikel_mit_preis: {
+        Row: {
+          aktiv: boolean | null
+          anzahl_eigen: number | null
+          art: string | null
+          gewicht_g: number | null
+          id: string | null
+          mietpreis_chf: number | null
+          name: string | null
+          stueck_pro_korb: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean | null
+          anzahl_eigen?: number | null
+          art?: string | null
+          gewicht_g?: number | null
+          id?: string | null
+          mietpreis_chf?: number | null
+          name?: string | null
+          stueck_pro_korb?: number | null
+        }
+        Update: {
+          aktiv?: boolean | null
+          anzahl_eigen?: number | null
+          art?: string | null
+          gewicht_g?: number | null
+          id?: string | null
+          mietpreis_chf?: number | null
+          name?: string | null
+          stueck_pro_korb?: number | null
+        }
+        Relationships: []
+      }
       anlass_deckungsbeitrag: {
         Row: {
           datum: string | null
