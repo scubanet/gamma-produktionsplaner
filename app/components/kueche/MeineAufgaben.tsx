@@ -1,0 +1,191 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Button, Dialog, Notice, TextField } from "@/lib/planer";
+import { supabase } from "@/lib/supabase";
+import { fehlerText } from "@/lib/fehler";
+import { aufgabePruefen, einteilen, faelligHinweis, type Aufgabe } from "@/lib/aufgaben";
+import { useBestaetigen } from "@/components/Bestaetigen";
+
+const wertAus = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
+
+type Props = {
+  /** Tag der Liste (fällig bis und mit diesem Tag). */
+  tag: string;
+  heute: string;
+  /** Kürzel am Gerät; wird beim Abhaken mitgespeichert, ist hier aber nicht Pflicht. */
+  kuerzel: string;
+  onMeldung: (text: string, art: "ok" | "fehler") => void;
+};
+
+/**
+ * «Meine Aufgaben» auf «Heute»: persönliche Aufgaben des angemeldeten Zugangs (Tabelle persoenliche_aufgabe).
+ * Jeder sieht nur seine eigenen; auf dem gemeinsamen Küchenzugang sind es die Aufgaben dieses Zugangs. Nicht im Druck.
+ */
+export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
+  const [liste, setListe] = useState<Aufgabe[] | undefined>(undefined);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [faellig, setFaellig] = useState("");
+  const [speichert, setSpeichert] = useState(false);
+  const [bearbeiten, setBearbeiten] = useState<Aufgabe | null>(null);
+  const [spaeterOffen, setSpaeterOffen] = useState(false);
+
+  const laden = useCallback(async () => {
+    // Offene und die der letzten zwei Tage erledigten; angezeigt werden nur die heute erledigten.
+    const seit = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const r = await supabase.from("persoenliche_aufgabe").select("*").or(`erledigt_am.is.null,erledigt_am.gte.${seit}`);
+    if (r.error) return setFehler(fehlerText(r.error));
+    setFehler(null);
+    setListe(r.data);
+  }, []);
+
+  useEffect(() => {
+    const start = window.setTimeout(() => void laden(), 0);
+    const t = window.setInterval(() => void laden(), 60_000);
+    return () => {
+      window.clearTimeout(start);
+      window.clearInterval(t);
+    };
+  }, [laden]);
+
+  async function hinzufuegen() {
+    const p = aufgabePruefen(text, faellig);
+    if ("fehler" in p) return setFehler(p.fehler);
+    setSpeichert(true);
+    const r = await supabase.from("persoenliche_aufgabe").insert(p).select("*").single();
+    setSpeichert(false);
+    if (r.error) return setFehler(fehlerText(r.error));
+    setFehler(null);
+    setText("");
+    setFaellig("");
+    setListe((l) => [...(l ?? []), r.data]);
+    onMeldung(`Aufgabe «${r.data.text}» notiert.`, "ok");
+  }
+
+  async function abhaken(a: Aufgabe, an: boolean) {
+    const erledigt_am = an ? new Date().toISOString() : null;
+    setListe((l) => l?.map((x) => (x.id === a.id ? { ...x, erledigt_am } : x)));
+    const r = await supabase.from("persoenliche_aufgabe").update({ erledigt_am, kuerzel: an ? kuerzel || null : null }).eq("id", a.id).select("id");
+    if (r.error) {
+      setListe((l) => l?.map((x) => (x.id === a.id ? a : x)));
+      return onMeldung(`${a.text}: nicht gespeichert (${fehlerText(r.error)})`, "fehler");
+    }
+    onMeldung(an ? `${a.text}: erledigt.` : `${a.text}: wieder offen.`, "ok");
+  }
+
+  const e = einteilen(liste ?? [], tag, heute);
+
+  function zeile(a: Aufgabe) {
+    const fertig = !!a.erledigt_am;
+    const hinweis = fertig ? (a.kuerzel ? `erledigt · ${a.kuerzel}` : "erledigt") : faelligHinweis(a, tag);
+    return (
+      <div key={a.id} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
+        <label className="pl-pass__haken">
+          <input type="checkbox" checked={fertig} onChange={(ev) => abhaken(a, ev.target.checked)} />
+          <span className="pl-pass__text">
+            <span className="pl-pass__name">{a.text}</span>
+            {hinweis ? <span className="pl-pass__lager"><span>{hinweis}</span></span> : null}
+          </span>
+        </label>
+        <button type="button" className="pl-pass__rezept" onClick={() => setBearbeiten(a)} aria-label={`${a.text} ändern`}>
+          Ändern
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section className="pl-print-hide" aria-labelledby="meine-aufgaben">
+      <h2 className="pl-section-title" id="meine-aufgaben">Meine Aufgaben{liste ? ` · ${e.faellig.length} offen` : ""}</h2>
+      {fehler ? <Notice role="alert" title="Meine Aufgaben">{fehler}</Notice> : null}
+      <form
+        className="pl-grid-2"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          void hinzufuegen();
+        }}
+      >
+        <TextField id="aufgabe-text" label="Neue Aufgabe" value={text} onChange={(ev) => setText(wertAus(ev))} placeholder="z.B. Mit David das Karottentatar besprechen" />
+        <TextField id="aufgabe-faellig" type="date" label="Fällig am (freiwillig)" value={faellig} onChange={(ev) => setFaellig(wertAus(ev))} />
+        <div className="pl-actions">
+          <Button type="submit" icon="plus" disabled={speichert || !text.trim()}>{speichert ? "Wird gespeichert …" : "Hinzufügen"}</Button>
+        </div>
+      </form>
+      {liste && !e.faellig.length && !e.erledigt.length ? <p className="pl-muted">Keine offenen Aufgaben für {tag === heute ? "heute" : "diesen Tag"}.</p> : null}
+      {e.faellig.map(zeile)}
+      {e.erledigt.map(zeile)}
+      {e.spaeter.length ? (
+        <>
+          <div className="pl-actions">
+            <Button onClick={() => setSpaeterOffen((o) => !o)}>{spaeterOffen ? "Spätere ausblenden" : `Später fällig (${e.spaeter.length}) zeigen`}</Button>
+          </div>
+          {spaeterOffen ? e.spaeter.map(zeile) : null}
+        </>
+      ) : null}
+      <p className="pl-small">Nur du siehst diese Aufgaben (auf einem gemeinsamen Zugang alle, die ihn benutzen). Sie erscheinen nicht im Druck.</p>
+      {bearbeiten ? (
+        <AufgabeDialog
+          key={bearbeiten.id}
+          aufgabe={bearbeiten}
+          onClose={() => setBearbeiten(null)}
+          onGeaendert={(neu) => setListe((l) => (neu ? l?.map((x) => (x.id === neu.id ? neu : x)) : l?.filter((x) => x.id !== bearbeiten.id)))}
+          onMeldung={onMeldung}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+/** Aufgabe ändern oder löschen. onGeaendert(null) nach dem Löschen. */
+function AufgabeDialog({ aufgabe, onClose, onGeaendert, onMeldung }: { aufgabe: Aufgabe; onClose: () => void; onGeaendert: (neu: Aufgabe | null) => void; onMeldung: Props["onMeldung"] }) {
+  const [offen, setOffen] = useState(true);
+  const [text, setText] = useState(aufgabe.text);
+  const [faellig, setFaellig] = useState(aufgabe.faellig_am ?? "");
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [speichert, setSpeichert] = useState(false);
+  const [fragen, rueckfrage] = useBestaetigen();
+
+  async function speichern() {
+    const p = aufgabePruefen(text, faellig);
+    if ("fehler" in p) return setFehler(p.fehler);
+    setSpeichert(true);
+    const r = await supabase.from("persoenliche_aufgabe").update(p).eq("id", aufgabe.id).select("*").single();
+    setSpeichert(false);
+    if (r.error) return setFehler(fehlerText(r.error));
+    onGeaendert(r.data);
+    setOffen(false);
+  }
+
+  async function loeschen() {
+    const r = await supabase.from("persoenliche_aufgabe").delete().eq("id", aufgabe.id).select("id");
+    if (r.error) return setFehler(fehlerText(r.error));
+    onGeaendert(null);
+    onMeldung(`Aufgabe «${aufgabe.text}» gelöscht.`, "ok");
+    setOffen(false);
+  }
+
+  return (
+    <>
+      <Dialog
+        open={offen}
+        id="aufgabe-aendern"
+        title="Aufgabe ändern"
+        onClose={onClose}
+        onCancel={(ev) => speichert && ev.preventDefault()}
+        actions={
+          <>
+            <Button onClick={() => fragen({ titel: "Aufgabe löschen?", text: aufgabe.text, bestaetigen: "Löschen", aktion: loeschen })} disabled={speichert}>Löschen</Button>
+            <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
+            <Button variant="primary" onClick={speichern} disabled={speichert}>{speichert ? "Wird gespeichert …" : "Speichern"}</Button>
+          </>
+        }
+      >
+        {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
+        <TextField id="aufgabe-aendern-text" label="Aufgabe" multiline rows={3} value={text} onChange={(ev) => setText(wertAus(ev))} />
+        <TextField id="aufgabe-aendern-faellig" type="date" label="Fällig am (freiwillig)" value={faellig} onChange={(ev) => setFaellig(wertAus(ev))} hint="Leer lassen: steht, bis sie erledigt ist." />
+      </Dialog>
+      {rueckfrage}
+    </>
+  );
+}

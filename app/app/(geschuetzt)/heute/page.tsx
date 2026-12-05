@@ -15,13 +15,15 @@ import { qrMatrix } from "@/lib/qr";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, bezugVon, bisTag, buendeln, mengenText, mengeVon, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
 
-type Melde = { art: "ok" | "fehler"; text: string; z: TagesZeile; an: boolean };
+/** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig). */
+type Melde = { art: "ok" | "fehler"; text: string; z?: TagesZeile; an: boolean };
 
 function gruppierungStart(): Gruppierung {
   try {
@@ -284,6 +286,8 @@ export default function Heute() {
         />
       </div>
 
+      <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
+
       <DruckZustand />
       {wartet > 0 ? (
         <div className="pl-print-hide">
@@ -369,8 +373,8 @@ export default function Heute() {
 
       <Meldezeile
         tone={melde?.art === "fehler" ? "fehler" : "status"}
-        actionLabel={melde ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
-        onAction={() => melde && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
+        actionLabel={melde?.z ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
+        onAction={() => melde?.z && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
         onClose={() => melden(null)}
       >
         {melde?.text}
