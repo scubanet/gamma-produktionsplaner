@@ -230,3 +230,39 @@ export function kopieVorschlag(v: Pick<Anlass, "id" | "name" | "gaeste">): Pick<
   const name = v.name.replace(/[\s_,–-]*\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?\s*$/, "").trim();
   return { vorlage: v.id, name: name || v.name, gaeste: v.gaeste == null ? "" : String(v.gaeste) };
 }
+
+/** Komponente aus der Kollektion, zur Auswahl beim Hinzufügen zu einem Gericht der Menülinie. */
+export type KomponenteWahl = { id: string; name: string; kategorie: string };
+
+/** Treffer für die Suche: Name enthält alle Wörter (Gross/Klein egal), kürzere Namen zuerst; höchstens max. */
+export function komponenteSuchen(liste: KomponenteWahl[], text: string, max = 20): KomponenteWahl[] {
+  const woerter = text.trim().toLocaleLowerCase("de-CH").split(/\s+/).filter(Boolean);
+  if (!woerter.length) return [];
+  return liste
+    .filter((k) => {
+      const n = k.name.toLocaleLowerCase("de-CH");
+      return woerter.every((w) => n.includes(w));
+    })
+    .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "de-CH"))
+    .slice(0, max);
+}
+
+/** Dialog «Komponente hinzufügen»: bestehende Komponente oder neue (Name, Kategorie), Menge pro Gast und Einheit. */
+export type KomponenteForm = { modus: "bestehend" | "neu"; komponenteId: string; name: string; kategorie: string; menge: string; einheit: string };
+
+export function komponenteAufruf(linieGericht: string, f: KomponenteForm):
+  | { args: { p_linie_gericht: string; p_komponente?: string; p_neu_name?: string; p_neu_kategorie?: string; p_menge?: number; p_einheit: string } }
+  | { fehler: string } {
+  if (!["g", "ml", "Stk"].includes(f.einheit)) return { fehler: "Einheit: g, ml oder Stk." };
+  const menge = dezimal(f.menge, 100000);
+  if (menge === undefined) return { fehler: "Menge pro Gast: Zahl ab 0 mit höchstens 2 Stellen, oder leer für [Menge]." };
+  const m = menge === null ? {} : { p_menge: menge };
+  if (f.modus === "bestehend") {
+    if (!f.komponenteId) return { fehler: "Komponente in der Liste wählen, oder «neue Komponente» anlegen." };
+    return { args: { p_linie_gericht: linieGericht, p_komponente: f.komponenteId, ...m, p_einheit: f.einheit } };
+  }
+  const name = f.name.trim();
+  if (!name) return { fehler: "Name der neuen Komponente eingeben." };
+  if (!f.kategorie) return { fehler: "Kategorie der neuen Komponente wählen." };
+  return { args: { p_linie_gericht: linieGericht, p_neu_name: name, p_neu_kategorie: f.kategorie, ...m, p_einheit: f.einheit } };
+}

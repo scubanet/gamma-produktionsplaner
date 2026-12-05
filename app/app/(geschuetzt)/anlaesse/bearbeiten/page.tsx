@@ -6,7 +6,7 @@ import { Button, Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
-import { ANLASS_SPALTEN, kopieVorschlag, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
+import { ANLASS_SPALTEN, kopieVorschlag, type KomponenteWahl, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
 import { AnlassKopf, type Stamm } from "@/components/anlass/AnlassKopf";
 import { Services } from "@/components/anlass/Services";
 import { Geschirr } from "@/components/anlass/Geschirr";
@@ -31,24 +31,29 @@ type Daten = {
 
 const LEER = "00000000-0000-0000-0000-000000000000";
 
-type StammDaten = Stamm & { katalog: KatalogGericht[]; rezeptVonKomponente: Map<string, string>; rezeptVonGericht: Map<string, string> };
+type StammDaten = Stamm & { katalog: KatalogGericht[]; komponentenWahl: KomponenteWahl[]; kategorien: string[]; rezeptVonKomponente: Map<string, string>; rezeptVonGericht: Map<string, string> };
 
 async function stammLaden(): Promise<StammDaten> {
-  const [s, b, a, g] = await Promise.all([
+  const [s, b, a, g, kat] = await Promise.all([
     supabase.from("saison").select("id, name").order("name"),
     supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
     supabase.from("gericht_katalog").select("id, name, gang, kategorie, rezept_id").order("name"),
+    supabase.from("kategorie").select("code").order("reihenfolge"),
   ]);
-  for (const x of [s, b, a, g]) if (x.error) throw x.error;
+  for (const x of [s, b, a, g, kat]) if (x.error) throw x.error;
   // Für den Sprung zur Rezeptkarte: nur Komponenten mit verknüpftem Rezept.
-  const [komp, rez] = await Promise.all([
+  const [komp, rez, wahl] = await Promise.all([
     alleSeiten((von, bis) => supabase.from("komponente").select("id, rezept_id").not("rezept_id", "is", null).order("id").range(von, bis)),
     alleSeiten((von, bis) => supabase.from("rezept").select("id, slug").order("id").range(von, bis)),
+    // Für «Komponente hinzufügen»: alle Komponenten der Kollektion (rund 600).
+    alleSeiten((von, bis) => supabase.from("komponente").select("id, name, kategorie").order("id").range(von, bis)),
   ]);
   return {
     saisons: s.data ?? [], betriebe: (b.data ?? []).map((x) => ({ code: x.code ?? "", name: x.name ?? "", faktor_vk: x.faktor_vk })), angebotsformen: a.data ?? [],
     katalog: (g.data ?? []).map(({ id, name, gang, kategorie }) => ({ id, name, gang, kategorie })),
+    komponentenWahl: wahl,
+    kategorien: (kat.data ?? []).map((x) => x.code),
     rezeptVonKomponente: rezeptSlugs(komp, rez),
     rezeptVonGericht: rezeptSlugs(g.data ?? [], rez),
   };
@@ -205,6 +210,8 @@ function Bearbeiten() {
             gerichte={daten.gerichte}
             komponenten={daten.komponenten}
             katalog={stamm.katalog}
+            komponentenWahl={stamm.komponentenWahl}
+            kategorien={stamm.kategorien}
             rezeptVonKomponente={stamm.rezeptVonKomponente}
             rezeptVonGericht={stamm.rezeptVonGericht}
             onGeaendert={neuLaden}

@@ -10952,8 +10952,28 @@ export type Database = {
         }
         Returns: string
       }
+      menuelinie_gericht_eigen: {
+        Args: {
+          p_anteil?: number
+          p_bezeichnung: string
+          p_gang: string
+          p_linie: string
+        }
+        Returns: string
+      }
       menuelinie_gericht_hinzufuegen: {
         Args: { p_anteil?: number; p_gericht: string; p_linie: string }
+        Returns: string
+      }
+      menuelinie_komponente_hinzufuegen: {
+        Args: {
+          p_einheit?: string
+          p_komponente?: string
+          p_linie_gericht: string
+          p_menge?: number
+          p_neu_kategorie?: string
+          p_neu_name?: string
+        }
         Returns: string
       }
       offerte_bestaetigen: {

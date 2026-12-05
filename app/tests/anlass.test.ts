@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERFASSEN_LEER, dezimal, erfassenAufruf, kopieVorschlag, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
+import { ERFASSEN_LEER, dezimal, erfassenAufruf, komponenteAufruf, komponenteSuchen, kopieVorschlag, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
 import { formatDatum } from "../lib/format";
 
 const anlass: Anlass = {
@@ -128,5 +128,32 @@ describe("Anlass erfassen", () => {
   it("Vorschlag beim Kopieren ohne Datum im Namen", () => {
     expect(kopieVorschlag({ id: "a", name: "Adventsapéro Gut Altstad 8.12.", gaeste: 60 })).toEqual({ vorlage: "a", name: "Adventsapéro Gut Altstad", gaeste: "60" });
     expect(kopieVorschlag({ id: "a", name: "TAG Heuer Cocktail Zürich", gaeste: null })).toEqual({ vorlage: "a", name: "TAG Heuer Cocktail Zürich", gaeste: "" });
+  });
+});
+
+describe("Komponente hinzufügen", () => {
+  const liste = [
+    { id: "1", name: "Sauce Hollandaise", kategorie: "Sauce" },
+    { id: "2", name: "Hollandaise", kategorie: "Sauce" },
+    { id: "3", name: "Rindsfilet", kategorie: "Fleisch" },
+  ];
+  it("sucht nach allen Wörtern, kürzere Namen zuerst", () => {
+    expect(komponenteSuchen(liste, "holland").map((k) => k.id)).toEqual(["2", "1"]);
+    expect(komponenteSuchen(liste, "sauce holl").map((k) => k.id)).toEqual(["1"]);
+    expect(komponenteSuchen(liste, " ")).toEqual([]);
+  });
+  const f = { modus: "bestehend" as const, komponenteId: "3", name: "", kategorie: "", menge: "120", einheit: "g" };
+  it("bestehende Komponente mit Menge", () => {
+    expect(komponenteAufruf("lg", f)).toEqual({ args: { p_linie_gericht: "lg", p_komponente: "3", p_menge: 120, p_einheit: "g" } });
+    expect(komponenteAufruf("lg", { ...f, menge: "" })).toEqual({ args: { p_linie_gericht: "lg", p_komponente: "3", p_einheit: "g" } });
+    expect(komponenteAufruf("lg", { ...f, komponenteId: "" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...f, menge: "1.234" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...f, einheit: "kg" })).toHaveProperty("fehler");
+  });
+  it("neue Komponente braucht Name und Kategorie", () => {
+    const neu = { ...f, modus: "neu" as const, komponenteId: "", name: " Kürbissauce ", kategorie: "Sauce", einheit: "ml", menge: "40" };
+    expect(komponenteAufruf("lg", neu)).toEqual({ args: { p_linie_gericht: "lg", p_neu_name: "Kürbissauce", p_neu_kategorie: "Sauce", p_menge: 40, p_einheit: "ml" } });
+    expect(komponenteAufruf("lg", { ...neu, name: "" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...neu, kategorie: "" })).toHaveProperty("fehler");
   });
 });
