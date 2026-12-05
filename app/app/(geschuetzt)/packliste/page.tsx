@@ -161,8 +161,14 @@ function Seite() {
   ];
 
   const kistenSpalten: DataTableColumn[] = [
-    { key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => kisteTitel(r as unknown as Kiste) },
-    { key: "produkt", label: "Inhalt", render: (r) => kisteInhalt(r as unknown as Kiste) },
+    {
+      key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => {
+        const k = r as unknown as Kiste;
+        const zusatz = [k.beipack_zu_titel ? `Beipack zu ${k.beipack_zu_titel}` : null, k.auf_traeger_titel ? `auf ${k.auf_traeger_titel}` : null, k.eingerollt_am ? "eingerollt" : null].filter(Boolean).join(" · ");
+        return <>{kisteTitel(k)}{zusatz ? <span className="pl-small"> ({zusatz})</span> : null}</>;
+      },
+    },
+    { key: "produkt", label: "Inhalt", render: (r) => { const k = r as unknown as Kiste; return k.traeger ? `${formatZahl(k.kisten_auf ?? 0)} Kisten darauf${k.beutel ? ` · ${formatZahl(k.beutel)} Beutel direkt` : ""}` : kisteInhalt(k); } },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
     { key: "menge_text", label: "Menge", numeric: true, render: (r) => (r.menge_text as string | null) ?? "–" },
     { key: "fruehestes_datum", label: "Frühestes Verbrauchsdatum", numeric: true, render: (r) => formatDatum(r.fruehestes_datum as string | null) },
@@ -251,6 +257,8 @@ function Seite() {
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()}>Drucken</Button>
           {spielId ? <Button href={`/packliste/codes/?service=${spielId}`}>Codes zum Scannen</Button> : null}
+          {spielId ? <Button href={`/packliste/ladeliste/?service=${spielId}`}>Ladeliste</Button> : null}
+          <Button href="/packliste/rollwagen/">Rollwagen</Button>
           {packen && d ? <Button onClick={() => setAbschluss(true)}>Spiel abschliessen</Button> : null}
         </div>
       </header>
@@ -514,7 +522,7 @@ function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; g
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     const k = r.data as unknown as { code: string; laufnummer: number; gebinde: string };
-    onAngelegt(k.code, `${gebinde.find((g) => g.id === wahl)?.art === "kuehlbox" ? "Kühlbox" : "Kiste"} ${k.laufnummer} angelegt (${k.code}, ${k.gebinde}). Das Etikett steht in den Druckaufträgen.`);
+    onAngelegt(k.code, `${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: gebinde.find((g) => g.id === wahl)?.art })} angelegt (${k.code}, ${k.gebinde}). Das Etikett steht in den Druckaufträgen.`);
     setOffen(false);
   }
 

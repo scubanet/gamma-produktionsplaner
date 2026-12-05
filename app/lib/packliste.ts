@@ -124,9 +124,21 @@ export function entscheidOptionen(zustand: string | null): { value: Entscheid; l
   return o;
 }
 
-/** «Kiste 2 von 5» oder «Kühlbox 3 von 5». Kisten und Kühlboxen teilen die Laufnummer im Spiel. */
+const ART_NAME: Record<string, string> = { kuehlbox: "Kühlbox", rollwagen: "Rollwagen", palette: "Palette" };
+
+/**
+ * «Kiste 2 von 5», «Kühlbox 3 von 5», «Rollwagen 1 von 1», «Palette 2 von 3». Kisten und Kühlboxen teilen die
+ * Laufnummer im Spiel; Rollwagen und Paletten zählen je für sich (Migration 20261205120000).
+ */
 export const kisteTitel = (k: { laufnummer: number | null; kisten_im_spiel?: number | null; gebinde_art?: string | null }): string =>
-  `${istKuehlbox(k) ? "Kühlbox" : "Kiste"} ${k.laufnummer ?? "?"}${k.kisten_im_spiel ? ` von ${k.kisten_im_spiel}` : ""}`;
+  `${ART_NAME[k.gebinde_art ?? ""] ?? "Kiste"} ${k.laufnummer ?? "?"}${k.kisten_im_spiel ? ` von ${k.kisten_im_spiel}` : ""}`;
+
+/** Ladungsträger: Rollwagen oder Palette. Kisten werden auf ihn geladen; ein Scan beim Verladen nimmt sie mit. */
+export const istTraeger = (k: { gebinde_art?: string | null }): boolean => k.gebinde_art === "rollwagen" || k.gebinde_art === "palette";
+
+/** Nicht sortenrein: Kühlbox, Rollwagen und Beipack dürfen verschiedene Produkte enthalten (wie in der Datenbank). */
+export const istGemischt = (k: { gebinde_art?: string | null; beipack_zu_code?: string | null }): boolean =>
+  k.gebinde_art === "kuehlbox" || k.gebinde_art === "rollwagen" || !!k.beipack_zu_code;
 
 /** Eine Kühlbox ist nicht sortenrein: verschiedene Produkte dürfen hinein (Datenbank, Migration 20261201160000). */
 export const istKuehlbox = (k: { gebinde_art?: string | null }): boolean => k.gebinde_art === "kuehlbox";
@@ -237,3 +249,78 @@ export const rueckschubStand = (liste: RueckPosition[]): { erledigt: number; pos
   erledigt: liste.filter((p) => p.erledigt).length,
   positionen: liste.length,
 });
+
+// --- Rollwagen, Paletten, Beipack (Migration 20261205120000) ---------------------------------------------------------
+// Gewicht und Herleitung rechnet die View ladeliste; hier nur Texte und die Gruppierung für die Anzeige.
+export type Lade = V["ladeliste"]["Row"];
+
+/**
+ * Gewicht eines Ladungsträgers: «412.50 kg gesamt» mit Tara; fehlt nur die Tara des Rollwagens oder der Palette,
+ * «84.20 kg Ladung + Tara [Gewicht]»; fehlt das Gewicht einer Kiste, der Platzhalter.
+ */
+export function gewichtTraeger(l: Pick<Lade, "brutto_kg" | "ladung_kg" | "tara_kg">): string {
+  if (l.brutto_kg !== null && l.brutto_kg !== undefined) return `${gewichtText(l.brutto_kg)} gesamt`;
+  if (l.ladung_kg !== null && l.ladung_kg !== undefined) return `${gewichtText(l.ladung_kg)} Ladung + Tara [Gewicht]`;
+  return "[Gewicht]";
+}
+
+export type LadeGruppe = { traeger: Lade | null; kisten: Lade[] };
+
+/**
+ * Kisten nach Ladungsträger gruppiert, in der Reihenfolge Rollwagen, Paletten, dann «ohne Ladungsträger». Beipacks
+ * stehen direkt unter ihrer Kiste. Ein Ladungsträger eines anderen Services (Palette für mehrere Spiele) erscheint,
+ * sobald eine Kiste dieses Services darauf steht.
+ */
+export function ladeGruppen(liste: Lade[]): LadeGruppe[] {
+  const traeger = liste.filter((l) => l.traeger).sort((a, b) => (a.gebinde_art ?? "").localeCompare(b.gebinde_art ?? "") * -1 || (a.laufnummer ?? 0) - (b.laufnummer ?? 0));
+  const kisten = liste.filter((l) => !l.traeger);
+  const ordnen = (xs: Lade[]): Lade[] => {
+    const haupt = xs.filter((x) => !x.beipack_zu_code || !xs.some((y) => y.code === x.beipack_zu_code)).sort((a, b) => (a.laufnummer ?? 0) - (b.laufnummer ?? 0));
+    return haupt.flatMap((h) => [h, ...xs.filter((x) => x.beipack_zu_code === h.code)]);
+  };
+  const gruppen: LadeGruppe[] = traeger.map((t) => ({ traeger: t, kisten: ordnen(kisten.filter((x) => x.auf_traeger_code === t.code)) }));
+  const lose = kisten.filter((x) => !x.auf_traeger_code || !traeger.some((t) => t.code === x.auf_traeger_code));
+  if (lose.length) gruppen.push({ traeger: null, kisten: ordnen(lose) });
+  return gruppen;
+}
+
+/** Inhalt einer Zeile der Ladeliste: Produkte und abgehakte Positionen, bei einem Ladungsträger die Kisten darauf. */
+export function ladeInhalt(l: Pick<Lade, "traeger" | "produkt" | "abgehakt" | "kisten_auf" | "beutel">): string {
+  if (l.traeger) {
+    const teile = [l.kisten_auf ? `${formatZahl(l.kisten_auf)} ${l.kisten_auf === 1 ? "Kiste" : "Kisten"}` : null, l.beutel ? `${formatZahl(l.beutel)} Beutel direkt` : null, l.abgehakt];
+    return teile.filter(Boolean).join(" · ") || "leer";
+  }
+  return [l.produkt, l.abgehakt].filter(Boolean).join(" · ") || "leer";
+}
+
+/** Noch offene Positionen für die Zeile unter dem Kamerabild: «Noch offen (3): Risotto, Brot, Salat». */
+export function offenKurz(positionen: Position[], max = 4): string {
+  const offen = positionen.filter((p) => p.zaehlt && !p.erledigt);
+  if (!offen.length) return positionen.length ? "Alles gepackt." : "";
+  const namen = offen.slice(0, max).map((p) => p.name ?? "[Position]");
+  return `Noch offen (${formatZahl(offen.length)}): ${namen.join(", ")}${offen.length > max ? " …" : ""}`;
+}
+
+/** Montag der nächsten Woche (wie die Freitags-Routine «Wagen für die Anlässe der nächsten Woche»), als JJJJ-MM-TT. */
+export function naechsterMontag(heute: Date): string {
+  const d = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate());
+  d.setDate(d.getDate() + (((8 - d.getDay()) % 7) || 7));
+  return isoTag(d);
+}
+
+export const isoTag = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Tag plus n Tage, als JJJJ-MM-TT (ohne Zeitzonen-Verschiebung). */
+export function plusTage(iso: string, n: number): string {
+  const [j, m, t] = iso.split("-").map(Number);
+  return isoTag(new Date(j, m - 1, t + n));
+}
+
+/** Stand des Rollwagen-Etiketts aus der View rollwagen_liste. */
+export function etikettStand(r: { code: string | null; druck_status: string | null; druck_fehler?: string | null }): { text: string; pill: "ok" | "info" | "warn" | "neutral" } {
+  if (!r.code) return { text: "noch kein Rollwagen", pill: "neutral" };
+  if (r.druck_status === "gedruckt") return { text: "gedruckt", pill: "ok" };
+  if (r.druck_status === "fehler") return { text: `Druckfehler${r.druck_fehler ? `: ${r.druck_fehler}` : ""}`, pill: "warn" };
+  if (!r.druck_status) return { text: "kein Druckauftrag", pill: "warn" };
+  return { text: "wartet auf den Drucker", pill: "info" };
+}
