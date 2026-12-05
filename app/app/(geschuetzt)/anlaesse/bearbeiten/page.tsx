@@ -34,7 +34,7 @@ type StammDaten = Stamm & { katalog: KatalogGericht[]; rezeptVonKomponente: Map<
 async function stammLaden(): Promise<StammDaten> {
   const [s, b, a, g] = await Promise.all([
     supabase.from("saison").select("id, name").order("name"),
-    supabase.from("betrieb").select("code, name, faktor_vk").order("name"),
+    supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
     supabase.from("gericht_katalog").select("id, name, gang, kategorie, rezept_id").order("name"),
   ]);
@@ -45,7 +45,7 @@ async function stammLaden(): Promise<StammDaten> {
     alleSeiten((von, bis) => supabase.from("rezept").select("id, slug").order("id").range(von, bis)),
   ]);
   return {
-    saisons: s.data ?? [], betriebe: b.data ?? [], angebotsformen: a.data ?? [],
+    saisons: s.data ?? [], betriebe: (b.data ?? []).map((x) => ({ code: x.code ?? "", name: x.name ?? "", faktor_vk: x.faktor_vk })), angebotsformen: a.data ?? [],
     katalog: (g.data ?? []).map(({ id, name, gang, kategorie }) => ({ id, name, gang, kategorie })),
     rezeptVonKomponente: rezeptSlugs(komp, rez),
     rezeptVonGericht: rezeptSlugs(g.data ?? [], rez),

@@ -134,7 +134,7 @@ function Ressourcen() {
     const u = betrag(b.text);
     if (u === undefined) return setB({ ...b, fehler: "Umsatz: Zahl ab 0 mit höchstens 2 Stellen, oder leer." });
     setSpeichert(true);
-    const q = await supabase.from("anlass").update({ umsatz_netto_chf: u }).eq("id", anlassId);
+    const q = await supabase.from("preis_anlass").upsert({ anlass_id: anlassId, umsatz_netto_chf: u as number | null });
     setSpeichert(false);
     if (q.error) return setB({ ...b, fehler: fehlerText(q.error) });
     return fertig("Umsatz gespeichert.");

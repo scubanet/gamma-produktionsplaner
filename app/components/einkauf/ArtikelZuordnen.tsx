@@ -30,7 +30,7 @@ export function ArtikelZuordnen({ ziel, offen, onClose, onGespeichert }: {
     // Platzhalter % und _ der Suche entschärfen.
     const muster = `%${begriff.replace(/[%_\\]/g, "\\$&")}%`;
     supabase
-      .from("artikel")
+      .from("artikel_mit_preis")
       .select("id, name, einheit, preis_pro_einheit, artikelnummer")
       .eq("aktiv", true)
       .ilike("name", muster)
@@ -40,7 +40,7 @@ export function ArtikelZuordnen({ ziel, offen, onClose, onGespeichert }: {
         if (!gilt) return;
         if (r.error) return setFehler({ titel: "Suche fehlgeschlagen", text: fehlerText(r.error) });
         setFehler(null);
-        setTreffer(r.data);
+        setTreffer(r.data.filter((a): a is Artikel => a.id !== null && a.name !== null));
       });
     return () => {
       gilt = false;

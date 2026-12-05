@@ -34,7 +34,7 @@ export function ArtikelWaehlen({ titel, meta, vorgabe, offen, gesperrt, fehler, 
     // Platzhalter % und _ der Suche entschärfen.
     const muster = `%${begriff.replace(/[%_\\]/g, "\\$&")}%`;
     supabase
-      .from("artikel")
+      .from("artikel_mit_preis")
       .select("id, name, einheit, preis_pro_einheit, artikelnummer")
       .eq("aktiv", true)
       .ilike("name", muster)
@@ -44,7 +44,7 @@ export function ArtikelWaehlen({ titel, meta, vorgabe, offen, gesperrt, fehler, 
         if (!gilt) return;
         if (r.error) return setSuchFehler(fehlerText(r.error));
         setSuchFehler(null);
-        setTreffer(r.data);
+        setTreffer(r.data.filter((a): a is Artikel => a.id !== null && a.name !== null));
       });
     return () => {
       gilt = false;

@@ -12,7 +12,7 @@ import { darf } from "@/lib/stufe";
 
 export type Stamm = {
   saisons: { id: string; name: string }[];
-  betriebe: { code: string; name: string; faktor_vk: number }[];
+  betriebe: { code: string; name: string; faktor_vk: number | null }[];
   angebotsformen: { code: string; name: string }[];
 };
 
@@ -124,7 +124,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
             label="Betrieb"
             value={k.betrieb}
             onChange={(v) => set({ betrieb: v })}
-            options={[{ value: "", label: "[Betrieb wählen]" }, ...stamm.betriebe.map((b) => ({ value: b.code, label: preise ? `${b.name} (Faktor ${formatZahl(b.faktor_vk, 1)})` : b.name }))]}
+            options={[{ value: "", label: "[Betrieb wählen]" }, ...stamm.betriebe.map((b) => ({ value: b.code, label: preise ? `${b.name} (Faktor ${b.faktor_vk === null ? "[Faktor]" : formatZahl(b.faktor_vk, 1)})` : b.name }))]}
           />
           <Select
             id="angebotsform"
