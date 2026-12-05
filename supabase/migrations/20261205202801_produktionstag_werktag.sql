@@ -1,4 +1,3 @@
--- NOCH NICHT EINGESPIELT (wartet auf Dominiks Ja, Stand 05.12.2026). Danach Datei nach der DB-Version umbenennen.
 -- Produktionstag von Kleinanlässen nur Montag bis Freitag (Vorgabe Dominik: «GAMMA produziert nur Montag bis Freitag;
 -- am Freitag gehört das Wochenende mit auf die Liste»).
 --

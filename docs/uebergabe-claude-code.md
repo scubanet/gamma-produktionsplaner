@@ -504,3 +504,7 @@ Wunsch Dominik 05.12.2026: «edit Funktion für die Anlässe und neue erstellen�
 4. **Vollständigkeit** (offen): Prüfhinweise im Anlass (Service ohne Datum, Komponente ohne Menge oder Systemzuteilung).
 
 Geprüft gegen die Pilot-Datenbank (in einer zurückgerollten Transaktion als Admin): Kopie von «Adventsapéro Gut Altstad Meggen» auf 15.12.2026 mit 80 Gästen ergibt 1 Service (80 Gäste), 1 Menülinie, 8 Gerichte, 11 Komponenten wie die Vorlage und 11 Zeilen in `produktion_checkliste_anlass`.
+
+## Nachtrag 05.12.2026: Produktionstag Montag bis Freitag (Migration 20261205202801)
+
+Entscheid Dominik 05.12.2026 («Ja, auf Freitag, jetzt einspielen»): Fällt der Produktionstag eines Kleinanlasses (erster Service minus Vorlauf) auf Samstag oder Sonntag, gilt der Freitag davor. Funktion `werktag_bis(datum)`, verwendet in `produktion_checkliste_anlass` (Produktionstag, geplante Haltbarkeit), `einkauf_bedarf` Weg «kleinanlass» und in der Herleitung von `tagesliste`. Feiertage sind nicht berücksichtigt; Wellen und `liefern_bis` im Einkauf unverändert. Live geprüft: Weihnachtsfeier Gut Altstad (Mo 7.12.) → Fr 4.12., Gübelin (So 13.12.) → Fr 11.12., Servicebestellung 1 (So 20.12.) → Fr 18.12.; alle anderen unverändert.
