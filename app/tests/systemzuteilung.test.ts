@@ -7,7 +7,7 @@ import {
 const z = (p: Partial<Zuteilung>): Zuteilung => ({
   id: "k1", kollektion_id: "c", kategorie: "Fleisch", quelle_zeile: 5, name: "Rindsentrecote", cf_stufe: null,
   produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_gedeckt: true, lager_tage: null, regeneration: ["Steamer"],
-  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ...p,
+  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ab_lager: false, ...p,
 });
 const h = (p: Partial<Hinweis>): Hinweis => ({ komponente_id: "k1", kategorie: "Fleisch", name: "x", code: "c", farbe: "gelb", text: "t", ...p });
 

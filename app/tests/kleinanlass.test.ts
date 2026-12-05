@@ -47,8 +47,8 @@ describe("Küchenpass Kleinanlässe", () => {
     expect(anlassNachKategorie([z({}), z({ kategorie: "Suppe" }), z({})]).map((g) => [g.kategorie, g.zeilen.length])).toEqual([["Vorspeise", 2], ["Suppe", 1]]);
   });
 
-  it("kennzeichnet Zukauf, vor Ort und offene Zuteilung", () => {
-    expect([artText("zukauf"), artText("vor_ort"), artText("offen"), artText("ok")]).toEqual(["Zukauf", "à la minute vor Ort", "Systemzuteilung offen", null]);
+  it("kennzeichnet Zukauf, Lagerware, vor Ort und offene Zuteilung", () => {
+    expect([artText("zukauf"), artText("lager"), artText("vor_ort"), artText("offen"), artText("ok")]).toEqual(["Zukauf", "aus dem Lager", "à la minute vor Ort", "Systemzuteilung offen", null]);
   });
 
   it("zeigt die Haltbarkeit mit Platzhaltern", () => {
@@ -72,6 +72,7 @@ describe("Sprung in die Systemzuteilung", () => {
     expect(zuteilungFehlt({ art: "ok", haltbarkeit_tage: 3 })).toBe(false);
     expect(zuteilungFehlt({ art: "zukauf", haltbarkeit_tage: null })).toBe(false);
     expect(zuteilungFehlt({ art: "vor_ort", haltbarkeit_tage: null })).toBe(false);
+    expect(zuteilungFehlt({ art: "lager", haltbarkeit_tage: null })).toBe(false);
   });
 
   it("öffnet die Komponente mit Anlass und Rückweg", () => {
