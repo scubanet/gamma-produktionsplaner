@@ -6,58 +6,75 @@ import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import TransportMessen from "@/components/TransportMessen";
+import PackStand from "@/components/packen/PackStand";
 import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
-  abteilungen, fortschrittBreite, fortschrittText, kisteTitel, kistenZustand, positionText, positionZuProdukt, rueckschubStand, rueckschubText, serviceLabel, standText,
-  type Fortschritt, type Position, type RueckPosition, type ScanAntwort, type Zeile,
+  abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
+  rueckschubStand, rueckschubText, serviceLabel, standText,
+  type Fortschritt, type Lade, type Position, type RueckPosition, type ScanAntwort, type Zeile,
 } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import { kameraFehler, kameraStarten, signal, type Kamera } from "@/lib/scan-kamera";
 import {
   beutelVorpruefen, istWiederholung, kisteVorpruefen, kistenOffen, nachgesendet, offeneLesen, offenLoeschen, offenSpeichern, wartetText,
-  type OffenerScan, type ScanInhalt, type ScanStufe, type Vorrat,
+  type KistenStufe, type OffenerScan, type ScanInhalt, type ScanStufe, type Vorrat,
 } from "@/lib/scan-offline";
 
-type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string } };
+type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string; sicherheitskontrolle?: boolean | null } };
 type Gebinde = { id: string; name: string; art: string };
-type Modus = ScanStufe | "rueckschub" | "nachschlagen";
+type Modus = ScanStufe | "aufladen" | "rueckschub" | "nachschlagen";
 type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
 const STUFEN: { modus: Modus; titel: string; text: string }[] = [
   { modus: "packen", titel: "Packen", text: "Packliste abarbeiten: Beutel scannen, Positionen ohne Etikett abhaken" },
-  { modus: "verladen", titel: "Verladen", text: "Kisten beim Beladen scannen" },
-  { modus: "angekommen", titel: "Angekommen", text: "Kisten am Anlassort scannen" },
+  { modus: "aufladen", titel: "Aufladen", text: "Kisten auf Rollwagen oder Palette laden, Palette einrollen; mit Gesamtgewicht" },
+  { modus: "verladen", titel: "Verladen", text: "Kisten, Rollwagen und Paletten beim Beladen scannen (ein Scan nimmt alles darauf mit)" },
+  { modus: "kontrolle", titel: "Kontrolle", text: "Sicherheitskontrolle (z.B. WEF): jede Kiste einzeln scannen, wenn sie geröntgt ist" },
+  { modus: "angekommen", titel: "Angekommen", text: "Kisten, Rollwagen und Paletten am Anlassort scannen" },
   { modus: "rueckschub", titel: "Rückschub", text: "Nach dem Anlass: Beutel zurück ins Lager scannen, Restmengen erfassen" },
   { modus: "nachschlagen", titel: "Nachschlagen", text: "Angaben zu einem Beutel oder einer Kiste" },
 ];
 const TON: Record<string, "ok" | "warn" | "fehler"> = { gruen: "ok", gelb: "warn", rot: "fehler" };
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
-type Stand = { vorrat: Vorrat; zeilen: Zeile[]; positionen: Position[]; fortschritt: Fortschritt | null };
+type Stand = { vorrat: Vorrat; zeilen: Zeile[]; positionen: Position[]; fortschritt: Fortschritt | null; lade: Lade[] };
 
 /** Packliste (auch als Einkaufsliste) und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
 async function vorratLaden(service: string): Promise<Stand> {
-  const [kisten, zeilen, beutel, positionen, fortschritt] = await Promise.all([
-    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art").eq("service_id", service).order("laufnummer"),
+  const [kisten, zeilen, beutel, positionen, fortschritt, ladeRoh] = await Promise.all([
+    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art, traeger, auf_traeger_code, beipack_zu_code").eq("service_id", service).order("laufnummer"),
     supabase.from("packliste").select("*").eq("service_id", service).order("produkt").order("produkt_id").order("einheit"),
     alleSeiten<{ seriennummer: string; zustand: string; kiste: { code: string } | null; charge: { produkt_id: string; produkt: { name: string } | null } | null }>((von, bis) =>
       supabase.from("lagereinheit").select("seriennummer, zustand, kiste(code), charge(produkt_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
     ),
     supabase.from("packliste_position").select("*").eq("service_id", service).order("abteilung_sortierung").order("name"),
     supabase.from("packliste_fortschritt").select("*").eq("service_id", service).maybeSingle(),
+    supabase.from("ladeliste").select("*").eq("service_id", service).order("laufnummer"),
   ]);
   if (kisten.error || zeilen.error) throw kisten.error ?? zeilen.error;
+  // Eine Palette kann zu einem anderen Service desselben Anlasses gehören: sie trotzdem zeigen, samt Gewicht.
+  let lade: Lade[] = ladeRoh.error ? [] : (ladeRoh.data ?? []);
+  const fremd = [...new Set(lade.map((l) => l.auf_traeger_code).filter((c): c is string => !!c && !lade.some((l) => l.code === c)))];
+  if (fremd.length) {
+    const t = await supabase.from("ladeliste").select("*").in("code", fremd);
+    if (!t.error) lade = [...lade, ...(t.data ?? [])];
+  }
+  const kontrolliert = new Set(lade.filter((l) => l.kontrolliert_am).map((l) => l.code));
   return {
+    lade,
     zeilen: zeilen.data ?? [],
     // Ohne die Migration der Einkaufsliste bleiben Liste und Fortschritt leer; Scannen geht trotzdem.
     positionen: positionen.error ? [] : (positionen.data ?? []),
     fortschritt: fortschritt.error ? null : (fortschritt.data ?? null),
     vorrat: {
-      kisten: (kisten.data ?? []).map((k) => ({ code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0, gebinde_art: k.gebinde_art })),
+      kisten: (kisten.data ?? []).map((k) => ({
+        code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0, gebinde_art: k.gebinde_art,
+        traeger: !!k.traeger, auf_traeger: k.auf_traeger_code, beipack_zu_code: k.beipack_zu_code, kontrolliert: kontrolliert.has(k.code),
+      })),
       soll: (zeilen.data ?? []).filter((z) => z.status !== "zusaetzlich" && z.produkt_id).map((z) => z.produkt_id as string),
       beutel: beutel.map((b) => ({ seriennummer: b.seriennummer, zustand: b.zustand, kiste: b.zustand === "in_kiste" ? b.kiste?.code ?? null : null, produkt_id: b.charge?.produkt_id ?? "", produkt: b.charge?.produkt?.name ?? "[Produkt]" })),
     },
@@ -95,6 +112,10 @@ export default function Scannen() {
   const [gebindeWahl, setGebindeWahl] = useState("");
   // Formular F 5.4: Temperatur der zuletzt gescannten Kiste beim Verladen oder bei der Ankunft.
   const [messen, setMessen] = useState<KisteStand | null>(null);
+  // Aufladen: gewählter Rollwagen oder gewählte Palette, zuletzt aufgeladene Kiste, Grund beim Öffnen einer Palette.
+  const [traegerAktiv, setTraegerAktiv] = useState("");
+  const [letzteKiste, setLetzteKiste] = useState<KisteStand | null>(null);
+  const [oeffnenGrund, setOeffnenGrund] = useState<string | null>(null);
   const [stichproben, setStichproben] = useState<Stichprobe[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const letzter = useRef<{ text: string; zeit: number } | null>(null);
@@ -103,11 +124,12 @@ export default function Scannen() {
   const verarbeitenRef = useRef<(text: string, bestaetigt?: boolean) => void>(() => {});
 
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
-  const scanModus = modus && modus !== "nachschlagen" && modus !== "rueckschub" ? modus : null;
+  const scanModus = modus && modus !== "nachschlagen" && modus !== "rueckschub" && modus !== "aufladen" ? modus : null;
+  const kistenStufe: KistenStufe | null = modus === "verladen" || modus === "angekommen" || modus === "kontrolle" ? modus : null;
 
   useEffect(() => {
     Promise.all([
-      supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status)").order("datum").order("reihenfolge"),
+      supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status, sicherheitskontrolle)").order("datum").order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
       offeneLesen(),
       supabase.from("packliste_fortschritt").select("*"),
@@ -268,12 +290,43 @@ export default function Scannen() {
           void standLaden(spielId);
           return;
         }
-        // Verladen und Ankunft: nur Kisten.
-        if (c.art !== "kiste") return zeigen({ ergebnis: "kein_kistencode", farbe: "rot", meldung: "Das ist ein Beutel. Hier werden Kisten gescannt." });
+        if (modus === "aufladen") {
+          if (c.art !== "kiste") return zeigen({ ergebnis: "kein_kistencode", farbe: "rot", meldung: "Das ist ein Beutel. Beim Aufladen werden Kisten, Rollwagen und Paletten gescannt." });
+          let l = stand?.lade.find((x) => x.code === c.code);
+          if (!l) {
+            // Eben angelegt oder Palette eines anderen Services desselben Anlasses.
+            const neu = await vorratLaden(spielId).catch(() => null);
+            if (neu) setStand(neu);
+            l = neu?.lade.find((x) => x.code === c.code);
+            if (!l) {
+              const t = await supabase.from("ladeliste").select("*").eq("code", c.code).maybeSingle();
+              if (t.data?.traeger) {
+                const fremd = t.data;
+                l = fremd;
+                setStand((s) => (s ? { ...s, lade: [...s.lade, fremd] } : s));
+              }
+            }
+          }
+          if (l?.traeger) {
+            setTraegerAktiv(c.code);
+            setLetzteKiste(null);
+            return zeigen({ ergebnis: "traeger", farbe: "gruen", meldung: `${kisteTitel(l)} gewählt (${ladeInhalt(l)}, ${gewichtTraeger(l)}). Jetzt Kisten scannen.` });
+          }
+          if (!traegerAktiv) return zeigen({ ergebnis: "kein_traeger", farbe: "rot", meldung: "Zuerst das Etikett eines Rollwagens oder einer Palette scannen, oder einen neuen anlegen." });
+          const r = await supabase.rpc("kiste_aufladen", { p_kiste: c.code, p_traeger: traegerAktiv });
+          if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Aufladen geht nur mit Netz." : fehlerText(r.error) });
+          const a = r.data as unknown as Ergebnis & { aufgeladen?: boolean };
+          if (l && a.aufgeladen !== false) setLetzteKiste({ code: c.code, laufnummer: l.laufnummer ?? 0, produkt: l.produkt });
+          zeigen(a);
+          void standLaden(spielId);
+          return;
+        }
+        // Verladen, Kontrolle und Ankunft: nur Kisten, Rollwagen und Paletten.
+        if (c.art !== "kiste" || !kistenStufe) return zeigen({ ergebnis: "kein_kistencode", farbe: "rot", meldung: "Das ist ein Beutel. Hier werden Kisten gescannt." });
         const nummer = crypto.randomUUID();
-        const r = await supabase.rpc("scan_erfassen", { p_code: c.code, p_service: spielId, p_stufe: modus, p_scan_nummer: nummer, p_quelle: "web" });
+        const r = await supabase.rpc("scan_erfassen", { p_code: c.code, p_service: spielId, p_stufe: kistenStufe, p_scan_nummer: nummer, p_quelle: "web" });
         if (r.error) {
-          if (fehlerArt(r.error) === "verbindung") return await ohneNetz({ art: "kiste", code: c.code, stufe: modus });
+          if (fehlerArt(r.error) === "verbindung") return await ohneNetz({ art: "kiste", code: c.code, stufe: kistenStufe });
           return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerText(r.error) });
         }
         zeigen(r.data as unknown as Ergebnis);
@@ -282,7 +335,7 @@ export default function Scannen() {
         beschaeftigt.current = false;
       }
     },
-    [modus, stand, aktiv, spielId, router, zeigen, ohneNetz, standLaden, rueckschub],
+    [modus, kistenStufe, stand, aktiv, traegerAktiv, spielId, router, zeigen, ohneNetz, standLaden, rueckschub],
   );
   useEffect(() => {
     verarbeitenRef.current = verarbeiten;
@@ -325,6 +378,9 @@ export default function Scannen() {
   function starten(m: Modus) {
     setErgebnis(null);
     setAktiv("");
+    setTraegerAktiv("");
+    setLetzteKiste(null);
+    setOeffnenGrund(null);
     setHervor(null);
     // Packen beginnt mit der Liste, wie Einkaufen mit dem Zettel.
     setAnsicht(m === "packen" ? "fehlt" : "scan");
@@ -342,8 +398,52 @@ export default function Scannen() {
     void senden();
   }
 
+  // Rollwagen und Paletten legt «Aufladen» an; eine Palette nimmt keine Beutel.
+  const packGebinde = gebinde.filter((g) => g.art !== "palette");
+  const ifco = gebinde.filter((g) => g.art === "ifco");
+
+  /** Neuer Rollwagen oder neue Palette für dieses Spiel; das Etikett geht in die Druckwarteschlange. */
+  async function traegerAnlegen(art: "rollwagen" | "palette") {
+    const g = gebinde.find((x) => x.art === art);
+    if (!g) return zeigen({ ergebnis: "gebinde", farbe: "rot", meldung: `Kein aktives Gebinde «${art === "rollwagen" ? "Rollwagen" : "Palette"}» erfasst.` });
+    const r = await supabase.rpc("kiste_erstellen", { p_service: spielId, p_gebinde: g.id });
+    if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Anlegen geht nur mit Netz." : fehlerText(r.error) });
+    const k = r.data as unknown as { code: string; laufnummer: number };
+    await standLaden(spielId);
+    setTraegerAktiv(k.code);
+    setLetzteKiste(null);
+    zeigen({ ergebnis: "traeger", farbe: "gruen", meldung: `${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}). Etikett aufkleben, dann Kisten scannen.` });
+  }
+
+  /** Beipack: IFCO-Kiste mit Kleinteilen zur gewählten Kiste oder Kühlbox. Danach wird in den Beipack gepackt. */
+  async function beipackAnlegen() {
+    if (!aktiv) return;
+    const g = ifco.find((x) => x.id === gebindeWahl) ?? ifco[0];
+    if (!g) return zeigen({ ergebnis: "gebinde", farbe: "rot", meldung: "Kein aktives IFCO-Gebinde erfasst." });
+    const r = await supabase.rpc("beipack_erstellen", { p_kiste: aktiv, p_gebinde: g.id });
+    if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Beipack lässt sich nur mit Netz anlegen." : fehlerText(r.error) });
+    const k = r.data as unknown as { code: string; laufnummer: number; beipack_zu: string };
+    await standLaden(spielId);
+    setAktiv(k.code);
+    zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `Beipack ${kisteTitel({ laufnummer: k.laufnummer })} zu ${k.beipack_zu} angelegt (${k.code}). Etikett aufkleben, dann Kleinteile scannen oder abhaken.` });
+  }
+
+  /** Palette einrollen, öffnen (mit Grund) oder eine Kiste wieder abladen. Nur mit Netz. */
+  async function traegerAktion(art: "einrollen" | "oeffnen" | "abladen") {
+    const r =
+      art === "einrollen" ? await supabase.rpc("palette_einrollen", { p_palette: traegerAktiv })
+        : art === "oeffnen" ? await supabase.rpc("palette_oeffnen", { p_palette: traegerAktiv, p_grund: (oeffnenGrund ?? "").trim() })
+          : await supabase.rpc("kiste_abladen", { p_kiste: letzteKiste?.code ?? "" });
+    if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Das geht nur mit Netz." : fehlerText(r.error) });
+    const a = r.data as unknown as Ergebnis;
+    zeigen(a);
+    if (art === "oeffnen" && a.farbe !== "rot") setOeffnenGrund(null);
+    if (art === "abladen" && a.farbe === "gruen") setLetzteKiste(null);
+    void standLaden(spielId);
+  }
+
   async function kisteAnlegen() {
-    const wahl = gebindeWahl || (gebinde.length === 1 ? gebinde[0].id : "");
+    const wahl = gebindeWahl || (packGebinde.length === 1 ? packGebinde[0].id : "");
     if (!wahl) return zeigen({ ergebnis: "gebinde", farbe: "rot", meldung: "Bitte das Gebinde der Kiste wählen." });
     const r = await supabase.rpc("kiste_erstellen", { p_service: spielId, p_gebinde: wahl });
     if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Kisten lassen sich nur mit Netz anlegen." : fehlerText(r.error) });
@@ -377,9 +477,14 @@ export default function Scannen() {
   const aktiveKiste = stand?.vorrat.kisten.find((k) => k.code === aktiv) ?? null;
   const hervorPosition = stand?.positionen.find((p) => p.position === hervor) ?? null;
   const wartend = offen.filter((s) => s.art === "einpacken" && s.kiste === aktiv).length;
-  const fehlend = useMemo(() => (stand && (modus === "verladen" || modus === "angekommen") ? kistenOffen(stand.vorrat, offen, modus) : []), [stand, offen, modus]);
+  const fehlend = useMemo(() => (stand && kistenStufe ? kistenOffen(stand.vorrat, offen, kistenStufe) : []), [stand, offen, kistenStufe]);
   const wartet = wartetText(offen);
-  const transportStufe = modus === "verladen" || modus === "angekommen" ? modus : null;
+  // Temperatur-Stichprobe F 5.4: beim Aufladen vor dem Einrollen gilt sie als Messung beim Verladen.
+  const transportStufe = modus === "verladen" || modus === "angekommen" ? modus : modus === "aufladen" ? "verladen" : null;
+  const aktiverTraeger = stand?.lade.find((l) => l.code === traegerAktiv) ?? null;
+  // Gewicht eines Rollwagens, auf den direkt gepackt wird (Kleinanlass ganz auf dem Rollwagen).
+  const aktiveLade = stand?.lade.find((l) => l.code === aktiv) ?? null;
+  const sichtbareStufen = STUFEN.filter((s) => s.modus !== "kontrolle" || !!spiel?.anlass.sicherheitskontrolle);
   const temperaturOffen = transportStufe ? stichprobeOffen(stichproben, transportStufe) : "";
 
   // 1. Spiel und Stufe wählen.
@@ -406,7 +511,7 @@ export default function Scannen() {
           <>
             <Select id="scannen-spiel" label="Anlass und Service" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: serviceLabel({ anlass: s.anlass.name, service: s.name, datum: s.datum }, fortschritte.get(s.id)) }))} />
             <div className="pl-stack">
-              {STUFEN.map((s) => (
+              {sichtbareStufen.map((s) => (
                 <Card key={s.modus} title={s.titel} meta={s.text} actions={<Button variant={s.modus === "nachschlagen" ? "secondary" : "primary"} ariaLabel={`${s.titel} starten`} onClick={() => starten(s.modus)}>Starten</Button>} />
               ))}
             </div>
@@ -577,6 +682,8 @@ export default function Scannen() {
           <EmptyState title={listeFilter === "offen" && stand.positionen.length ? "Alles gepackt" : "Keine Positionen"} text={listeFilter === "offen" && stand.positionen.length ? "Jede Position ist gepackt oder abgehakt." : "Für diesen Service steht nichts im Bedarf."} />
         )}
 
+        {stand ? <PackStand lade={stand.lade} positionen={stand.positionen} fortschritt={stand.fortschritt} aktiv={aktiv} nurGepackt /> : null}
+
         {offen.some((s) => s.fehler) ? (
           <Card title="Scans mit Fehler" meta="Die Datenbank hat sie nicht gebucht. Beutel aus der Kiste nehmen oder mit Netz nochmals scannen, dann den Scan hier verwerfen.">
             <DataTable
@@ -608,7 +715,7 @@ export default function Scannen() {
         <header className="pl-head">
           <div>
             <div className="pl-crumb">{spiel ? `${spiel.anlass.name} · ${spiel.name}` : ""} · {stufenTitel}</div>
-            <h1 className="pl-h1">Fehlt noch</h1>
+            <h1 className="pl-h1">{modus === "aufladen" ? "Gepackt und Soll" : "Fehlt noch"}</h1>
           </div>
           <div className="pl-actions"><Button onClick={() => setAnsicht("scan")}>Zurück zum Scannen</Button></div>
         </header>
@@ -630,7 +737,7 @@ export default function Scannen() {
             Formular F 5.4: pro Transportart eine Kiste messen (Stichprobe). Kiste scannen, dann «Temperatur messen».
           </Notice>
         ) : null}
-        <Card title={modus === "packen" ? "Produkte, die noch fehlen" : `Kisten, die noch nicht ${modus === "verladen" ? "verladen" : "angekommen"} sind`} meta={stand ? undefined : "Stand nicht geladen"}>
+        {modus === "aufladen" ? null : <Card title={modus === "packen" ? "Produkte, die noch fehlen" : `Kisten, Rollwagen und Paletten, die noch nicht ${modus === "verladen" ? "verladen" : modus === "kontrolle" ? "kontrolliert" : "angekommen"} sind`} meta={stand ? undefined : "Stand nicht geladen"}>
           {nichts ? (
             <p className="pl-muted">{stand ? "Nichts offen." : "Ohne Netz und ohne geladenen Stand."}</p>
           ) : modus === "packen" ? (
@@ -647,7 +754,7 @@ export default function Scannen() {
             <DataTable
               columns={[
                 { key: "laufnummer", label: "Kiste", subKey: "code", render: (r) => kisteTitel(r as { laufnummer: number; gebinde_art?: string | null }) },
-                { key: "produkt", label: "Inhalt", render: (r) => (r.produkt as string | null) ?? "leer" },
+                { key: "produkt", label: "Inhalt", render: (r) => (r.traeger ? `${stand?.vorrat.kisten.filter((k) => k.auf_traeger === r.code).length ?? 0} Kisten darauf` : (r.produkt as string | null) ?? "leer") },
                 { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
                 { key: "zustand", label: "Zustand", render: (r) => kistenZustand(r.zustand as string).text },
               ]}
@@ -655,7 +762,8 @@ export default function Scannen() {
             />
           )}
           <p className="pl-small">«Fehlt noch» ist kein Fehler: Die Stufe lässt sich auch so beenden. Das Spiel selbst schliesst ein Admin auf der Packliste ab.</p>
-        </Card>
+        </Card>}
+        {stand ? <PackStand lade={stand.lade} positionen={stand.positionen} fortschritt={stand.fortschritt} kontrolle={modus === "kontrolle"} aktiv={traegerAktiv} /> : null}
         <div className="pl-actions">
           <Button variant="primary" disabled={offen.length > 0} onClick={() => setModus(null)}>{`${stufenTitel} beenden`}</Button>
           <Button href={`/packliste/?service=${spielId}`}>Zur Packliste</Button>
@@ -668,14 +776,25 @@ export default function Scannen() {
   const zaehler =
     modus === "packen"
       ? `${aktiveKiste ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel` : "Keine Kiste"}${stand?.fortschritt ? ` · ${fortschrittText(stand.fortschritt)}` : ""}`
-      : scanModus && stand
-        ? `${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length - fehlend.length)} von ${formatZahl(stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest").length)} Kisten${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
+      : modus === "aufladen"
+        ? `${aktiverTraeger ? `${kisteTitel(aktiverTraeger)} · ${ladeInhalt(aktiverTraeger)} · ${gewichtTraeger(aktiverTraeger)}${aktiverTraeger.eingerollt_am ? " · eingerollt" : ""}` : "Kein Rollwagen, keine Palette"}${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
+      : kistenStufe && stand
+        ? (() => {
+            const alle = stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest");
+            const kisten = alle.filter((k) => !k.traeger);
+            const traeger = alle.filter((k) => k.traeger);
+            const offenK = fehlend.filter((k) => !k.traeger).length;
+            const offenT = fehlend.filter((k) => k.traeger).length;
+            return `${formatZahl(kisten.length - offenK)} von ${formatZahl(kisten.length)} Kisten${traeger.length && kistenStufe !== "kontrolle" ? ` · ${formatZahl(traeger.length - offenT)} von ${formatZahl(traeger.length)} Rollwagen und Paletten` : ""}${temperaturOffen ? ` · ${temperaturOffen}` : ""}`;
+          })()
         : modus === "rueckschub" && rueck
           ? fortschrittText(rueckschubStand(rueck))
           : "";
   const bereit =
     modus === "packen" ? (aktiveKiste ? "Beutel scannen" : "Etikett einer Kiste scannen")
       : modus === "nachschlagen" ? "Beutel oder Kiste scannen"
+        : modus === "aufladen" ? (aktiverTraeger ? `Kiste für ${kisteTitel(aktiverTraeger)} scannen` : "Etikett eines Rollwagens oder einer Palette scannen")
+        : modus === "kontrolle" ? "Kontrollierte Kiste scannen"
         : modus === "rueckschub" ? "Zurückgekommenen Beutel scannen"
           : "Kiste scannen";
 
@@ -693,7 +812,9 @@ export default function Scannen() {
       text={
         <>
           {aktiveKiste?.produkt && modus === "packen" ? <span>In der Kiste: {aktiveKiste.produkt}. </span> : null}
+          {modus === "packen" && aktiveLade && istTraeger(aktiveLade) ? <span>{kisteTitel(aktiveLade)}: {gewichtTraeger(aktiveLade)}. </span> : null}
           {modus === "packen" && hervorPosition ? <span>{hervorPosition.name}: {positionText(hervorPosition)}. </span> : null}
+          {(modus === "packen" || modus === "aufladen") && stand ? <span>{offenKurz(stand.positionen)} </span> : null}
           {wartet ? <strong>{wartet}. </strong> : null}
           {kameraHinweis}
         </>
@@ -708,16 +829,38 @@ export default function Scannen() {
             </>
           ) : null}
           {ergebnis?.bestaetigung && ergebnis.seriennummer ? <Button variant="primary" onClick={() => void verarbeiten(ergebnis.seriennummer as string, true)}>Trotzdem einpacken</Button> : null}
-          {transportStufe && ergebnis?.kiste?.code ? (
+          {transportStufe && modus !== "aufladen" && ergebnis?.kiste?.code ? (
             <Button variant={temperaturOffen ? "primary" : "secondary"} ariaLabel={`Temperatur Kiste ${ergebnis.kiste.laufnummer} messen`} onClick={() => setMessen(ergebnis.kiste ?? null)}>
               Temperatur messen
             </Button>
           ) : null}
+          {modus === "aufladen" ? (
+            <>
+              {letzteKiste ? (
+                <>
+                  <Button variant={temperaturOffen ? "primary" : "secondary"} ariaLabel={`Temperatur Kiste ${letzteKiste.laufnummer} messen`} onClick={() => setMessen(letzteKiste)}>Temperatur messen</Button>
+                  <Button ariaLabel={`Kiste ${letzteKiste.laufnummer} abladen`} onClick={() => void traegerAktion("abladen")}>Abladen</Button>
+                </>
+              ) : null}
+              {aktiverTraeger?.gebinde_art === "palette" ? (
+                aktiverTraeger.eingerollt_am ? (
+                  <Button onClick={() => setOeffnenGrund((g) => (g === null ? "" : null))}>Palette öffnen</Button>
+                ) : (
+                  <Button variant="primary" onClick={() => void traegerAktion("einrollen")}>Eingerollt</Button>
+                )
+              ) : null}
+              <Button onClick={() => void traegerAnlegen("rollwagen")}>Neuer Rollwagen</Button>
+              <Button onClick={() => void traegerAnlegen("palette")}>Neue Palette</Button>
+            </>
+          ) : null}
           {kamera?.licht ? <Button onClick={() => kamera.licht?.(!licht).then(() => setLicht(!licht), () => {})}>{licht ? "Licht aus" : "Taschenlampe"}</Button> : null}
           <Button onClick={() => setVonHand((v) => !v)}>Code eingeben</Button>
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
-          {scanModus ? (
-            <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Fehlt noch"}</Button>
+          {modus === "packen" && aktiveKiste && !aktiveKiste.traeger && !aktiveKiste.beipack_zu_code && aktiveKiste.zustand === "offen" ? (
+            <Button ariaLabel={`Beipack zu ${kisteTitel(aktiveKiste)} anlegen`} onClick={() => void beipackAnlegen()}>Beipack</Button>
+          ) : null}
+          {scanModus || modus === "aufladen" ? (
+            <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Liste"}</Button>
           ) : modus === "rueckschub" ? (
             <Button onClick={() => { setAnsicht("fehlt"); void rueckLaden(spielId); }}>Liste</Button>
           ) : (
@@ -745,11 +888,20 @@ export default function Scannen() {
           <TextField id="scannen-auftautag" type="date" label="Aufgetaut am (20 Tage ab diesem Tag)" value={auftauTag} onChange={(e) => setAuftauTag(wert(e))} hint="Vorschlag: Tag des Services" />
         </div>
       ) : null}
+      {modus === "aufladen" && oeffnenGrund !== null ? (
+        <form className="pl-scan__eingabe pl-stack" onSubmit={(e) => { e.preventDefault(); void traegerAktion("oeffnen"); }}>
+          <TextField id="scannen-oeffnen-grund" label="Grund für das Öffnen der Palette" value={oeffnenGrund} onChange={(e) => setOeffnenGrund(wert(e))} hint="Steht im Protokoll der Palette, z.B. «Kiste nachgeladen»" />
+          <div className="pl-actions">
+            <Button variant="primary" type="submit" disabled={!oeffnenGrund.trim()}>Öffnen</Button>
+            <Button onClick={() => setOeffnenGrund(null)}>Abbrechen</Button>
+          </div>
+        </form>
+      ) : null}
       {vonHand || neueKiste ? (
         <div className="pl-scan__eingabe">
           {neueKiste ? (
             <div className="pl-stack">
-              <Select id="scannen-gebinde" label="Gebinde der neuen Kiste (IFCO oder Kühlbox)" value={gebindeWahl || (gebinde.length === 1 ? gebinde[0].id : "")} onChange={setGebindeWahl} options={[{ value: "", label: "Bitte wählen" }, ...gebinde.map((g) => ({ value: g.id, label: g.name }))]} />
+              <Select id="scannen-gebinde" label="Gebinde der neuen Kiste (IFCO, Kühlbox oder Rollwagen)" value={gebindeWahl || (packGebinde.length === 1 ? packGebinde[0].id : "")} onChange={setGebindeWahl} options={[{ value: "", label: "Bitte wählen" }, ...packGebinde.map((g) => ({ value: g.id, label: g.name }))]} />
               <div className="pl-actions">
                 <Button variant="primary" onClick={() => void kisteAnlegen()}>Kiste anlegen</Button>
                 <Button onClick={() => setNeueKiste(false)}>Abbrechen</Button>

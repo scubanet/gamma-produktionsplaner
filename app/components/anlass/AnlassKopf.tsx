@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Select, TextField } from "@/lib/planer";
+import { Button, Card, Checkbox, Select, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { istGeaendert } from "@/lib/ungespeichert";
 import { Ungespeichert } from "@/components/Ungespeichert";
@@ -17,6 +17,7 @@ export type Stamm = {
 };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
+const haken = (e: unknown) => (e as { target: HTMLInputElement }).target.checked;
 
 export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
   anlass: Anlass;
@@ -60,6 +61,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
       ["Angebotsform", stamm.angebotsformen.find((a) => a.code === anlass.angebotsform)?.name],
       ["Gäste (Richtwert)", anlass.gaeste === null ? null : formatZahl(anlass.gaeste)],
       ["Interne Bemerkung", anlass.bemerkung],
+      ["Sicherheitskontrolle", anlass.sicherheitskontrolle ? "ja: jede Kiste wird einzeln kontrolliert" : "nein"],
     ];
     return (
       <Card title="Anlass" meta={anlass.produktion === "anlass" ? "Kleinanlass: produziert für sich im Küchenpass «Kleinanlässe»" : "Saison und Datum bestimmen die Produktionswellen"}>
@@ -133,6 +135,10 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
           />
           <TextField id="gaeste" label="Gäste (Richtwert)" numeric value={k.gaeste} onChange={(e) => set({ gaeste: wert(e) })} hint="für Mengen zählen die Gäste der Services" />
           <TextField id="bemerkung" label="Interne Bemerkung" value={k.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} />
+          <div>
+            <Checkbox label="Sicherheitskontrolle (jede Kiste wird einzeln geröntgt, z.B. WEF)" checked={k.sicherheitskontrolle} onChange={(e) => set({ sicherheitskontrolle: haken(e) })} />
+            <div className="pl-field__hint">Scan-App: Stufe «Kontrolle» pro Kiste; Transport im Rollwagen statt auf einer eingerollten Palette.</div>
+          </div>
         </div>
         <div className="pl-actions">
           {geaendert ? <span className="pl-small" role="status">Ungespeicherte Änderungen</span> : null}
