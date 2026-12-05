@@ -169,6 +169,17 @@ describe("Gleiche Positionen", () => {
   });
 });
 
+describe("Personen vor Gewicht", () => {
+  it("zeigt Personen und Gewicht nebeneinander", () => {
+    const a = z({ schluessel: "produktion_anlass|a1|k1", komponente_id: "k1", detail: "9 Personen (1.35 kg) · Weihnachtsfeier Team Gut Altstad" });
+    const b = z({ schluessel: "produktion_anlass|a2|k1", komponente_id: "k1", detail: "3 Personen (0.45 kg) · Adventsapéro Gut Altstad Meggen" });
+    const [g] = buendeln([a, b]);
+    expect(mengenText(g)).toBe("9 Personen (1.35 kg) + 3 Personen (0.45 kg)");
+    expect(bezugVon(a)).toBe("Weihnachtsfeier Team Gut Altstad");
+    expect(mengeVon(z({ detail: "ganze Menge (12 Personen) · X · eingeplant" }))).toBe("ganze Menge (12 Personen)");
+  });
+});
+
 describe("Doppelt einplanen", () => {
   it("erkennt einen offenen Termin am selben Tag mit gleicher Menge", () => {
     const offen = { tag: "2026-12-07", menge: null, erledigt_am: null };
