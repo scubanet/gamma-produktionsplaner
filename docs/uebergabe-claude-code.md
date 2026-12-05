@@ -488,3 +488,8 @@ Preisspalten liegen nicht mehr in allgemein lesbaren Tabellen, sondern in `preis
 - Neuer Preis: in die Tabelle `preis_*` schreiben, nicht in die Stammtabelle. Stammdaten «Geräte» und «Geschirr» schreiben über `geraet_mit_preis` / `service_artikel_mit_preis` (INSTEAD-OF-Trigger verteilen auf beide Tabellen).
 - Neue Spalte mit Geldbetrag: nie in eine Tabelle, die die Küche liest; in eine `preis_*`-Tabelle oder eine Tabelle mit Policy `ist_planer()`.
 - `importer.artikel` schreibt Preise nach `preis_artikel` und den Verlauf nach `artikel_preis`.
+
+## Nachtrag 05.12.2026: Heute und Küchenpass (Durchsicht U3, U9)
+
+- U3 (Entscheid Dominik): Küchenpass geht nicht in «Heute» auf. «Heute» ist die Liste für die Küche, der Küchenpass die Detailansicht pro Anlass und Welle. Im Menü steht der Küchenpass als Tab unter «Heute» (`auch` in `lib/navigation.ts`); Zeilen in «Heute» verlinken mit «Im Küchenpass» direkt auf den Anlass (`zielVon` in `lib/tagesliste.ts`).
+- U9 bestätigt: Lagerentnahme ab 50 %, «Läuft ab» 2 Tage, Gruppierung nach Person. Herleitungen ohne «Annahme» (Migration 20261205192127). «Auftauen/Entnahme am Vortag» bleibt Annahme.

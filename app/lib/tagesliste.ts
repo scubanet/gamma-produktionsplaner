@@ -150,3 +150,13 @@ export function druckTage(von: string, bis: string): string[] | { fehler: string
   if (tage.length > MEHRERE_TAGE_MAX) return { fehler: `Höchstens ${MEHRERE_TAGE_MAX} Tage auf einmal.` };
   return tage;
 }
+
+/**
+ * Ziel des Links einer Zeile. Produktion pro Anlass öffnet im Küchenpass gleich diesen Anlass
+ * (/kueche/?ansicht=anlaesse&anlass=<id>), statt nur die Ansicht «Anlässe».
+ */
+export function zielVon(z: { link: string | null; anlass_id: string | null }): string | null {
+  if (!z.link) return null;
+  if (!z.anlass_id || !z.link.startsWith("/kueche/") || !z.link.includes("ansicht=anlaesse") || z.link.includes("anlass=")) return z.link;
+  return `${z.link}&anlass=${encodeURIComponent(z.anlass_id)}`;
+}

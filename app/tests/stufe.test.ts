@@ -40,7 +40,7 @@ describe("Stufen", () => {
     expect(hauptnav("/kueche/", "kueche").map((x) => [x.label, x.href, x.current])).toEqual([
       ["Leitstand", "/", false], ["Verkauf", "/anlaesse/", false], ["Produktion", "/produktion/", false], ["Küche heute", "/heute/", true], ["Grundlagen", "/rezepte/", false],
     ]);
-    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Küchenpass", "Lager", "Temperaturen", "Packliste", "Scannen"]);
+    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Lager", "Temperaturen", "Packliste", "Scannen"]);
     expect(unternav("/einkauf/", "kueche").map((x) => x.label)).toEqual(["Produktionsplan", "Einkauf"]);
     // Verkauf hat für Küche nur noch eine Seite: keine Tabs.
     expect(unternav("/anlaesse/", "kueche")).toEqual([]);
