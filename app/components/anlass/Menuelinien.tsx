@@ -9,7 +9,7 @@ import { formatZahl, zahlDeCh } from "@/lib/format";
 import { anteilAus, anteilText } from "@/lib/offerte";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
-import { dezimal, fehlerText, gerichteNachGang, type LinieGericht, type LinieKomponente, type Menuelinie } from "@/lib/anlass";
+import { dezimal, fehlerText, gerichteNachGang, komponenteAufruf, komponenteSuchen, type KomponenteForm, type KomponenteWahl, type LinieGericht, type LinieKomponente, type Menuelinie } from "@/lib/anlass";
 
 export type LinieGaeste = { menuelinie_id: string | null; gaeste: number | null; herleitung: string | null; services: number | null };
 export type KatalogGericht = { id: string; name: string; gang: string | null; kategorie: string };
@@ -17,17 +17,24 @@ export type KatalogGericht = { id: string; name: string; gang: string | null; ka
 type Bearbeitung =
   | { art: "linie"; id: string | null; text: string; fehler: string | null }
   | { art: "anteil"; gericht: LinieGericht; text: string; fehler: string | null }
-  | { art: "menge"; komponente: LinieKomponente; text: string; einheit: string; fehler: string | null };
+  | { art: "menge"; komponente: LinieKomponente; text: string; einheit: string; fehler: string | null }
+  | { art: "eigen"; text: string; gang: string; anteil: string; fehler: string | null }
+  | { art: "komponente"; gericht: LinieGericht; form: KomponenteForm; suche: string; fehler: string | null };
+
+const KOMPONENTE_LEER: KomponenteForm = { modus: "bestehend", komponenteId: "", name: "", kategorie: "", menge: "", einheit: "g" };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
-export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, katalog, rezeptVonKomponente, rezeptVonGericht, onGeaendert, onMeldung, onFehler }: {
+export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, katalog, komponentenWahl, kategorien, rezeptVonKomponente, rezeptVonGericht, onGeaendert, onMeldung, onFehler }: {
   anlassId: string;
   linien: Menuelinie[];
   gaeste: LinieGaeste[];
   gerichte: LinieGericht[];
   komponenten: LinieKomponente[];
   katalog: KatalogGericht[];
+  /** Komponenten der Kollektion und Kategorien für «Komponente hinzufügen». */
+  komponentenWahl: KomponenteWahl[];
+  kategorien: string[];
   rezeptVonKomponente: Map<string, string>;
   rezeptVonGericht: Map<string, string>;
   onGeaendert: () => Promise<void>;
@@ -49,6 +56,9 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
   const linienGerichte = linie ? gerichte.filter((x) => x.menuelinie_id === linie.id) : [];
   const vorhanden = new Set(linienGerichte.map((x) => x.gericht_id));
   const gaenge = [...new Set(katalog.map((x) => x.gang).filter((x): x is string => !!x))];
+  // Gänge für ein eigenes Gericht: die des Katalogs und die, die in Menülinien schon vorkommen (z.B. «Brunch»).
+  const alleGaenge = [...new Set([...gaenge, ...gerichte.map((x) => x.gang)])];
+  const komponenteName = new Map(komponentenWahl.map((k) => [k.id, k]));
   const s = suche.trim().toLocaleLowerCase("de-CH");
   const auswahl = katalog.filter((x) => !vorhanden.has(x.id) && (!gangFilter || x.gang === gangFilter) && (!s || x.name.toLocaleLowerCase("de-CH").includes(s)));
   const ohneMenge = komponenten.filter((k) => linienGerichte.some((x) => x.id === k.linie_gericht_id) && k.menge_pro_gast === null).length;
@@ -70,6 +80,17 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
       const a = anteilAus(b.text);
       if (a === undefined || a === null) return setB({ ...b, fehler: "Anteil: Zahl über 0 bis 100." });
       r = await supabase.from("menuelinie_gericht").update({ anteil: a }).eq("id", b.gericht.id);
+    } else if (b.art === "eigen") {
+      if (!linie) return;
+      const a = anteilAus(b.anteil);
+      if (b.text.trim() === "") return setB({ ...b, fehler: "Bezeichnung eingeben, z.B. «Boxing Day Finger Sandwiches»." });
+      if (!b.gang) return setB({ ...b, fehler: "Gang wählen." });
+      if (a === undefined || a === null) return setB({ ...b, fehler: "Anteil: Zahl über 0 bis 100." });
+      r = await supabase.rpc("menuelinie_gericht_eigen", { p_linie: linie.id, p_bezeichnung: b.text.trim(), p_gang: b.gang, p_anteil: a });
+    } else if (b.art === "komponente") {
+      const x = komponenteAufruf(b.gericht.id, b.form);
+      if ("fehler" in x) return setB({ ...b, fehler: x.fehler });
+      r = await supabase.rpc("menuelinie_komponente_hinzufuegen", x.args);
     } else {
       const m = dezimal(b.text, 100000);
       if (m === undefined) return setB({ ...b, fehler: "Menge: Zahl ab 0 mit höchstens 2 Stellen, oder leer." });
@@ -78,7 +99,13 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
     if (r.error) return setB({ ...b, fehler: fehlerText(r.error) });
     setOffen(false);
     await onGeaendert();
-    onMeldung(b.art === "linie" ? `Menülinie ${b.text.trim()} gespeichert.` : b.art === "anteil" ? `Anteil ${b.gericht.bezeichnung} gespeichert.` : `Menge ${b.komponente.bezeichnung} gespeichert.`);
+    onMeldung(
+      b.art === "linie" ? `Menülinie ${b.text.trim()} gespeichert.`
+      : b.art === "anteil" ? `Anteil ${b.gericht.bezeichnung} gespeichert.`
+      : b.art === "eigen" ? `${b.text.trim()} angelegt. Jetzt mit «Komponente» die Bestandteile und Mengen erfassen.`
+      : b.art === "komponente" ? `${b.form.modus === "neu" ? b.form.name.trim() : komponenteName.get(b.form.komponenteId)?.name ?? "Komponente"} zu ${b.gericht.bezeichnung} hinzugefügt.${b.form.modus === "neu" ? " Systemzuteilung ist noch offen." : ""}`
+      : `Menge ${b.komponente.bezeichnung} gespeichert.`,
+    );
   }
 
   async function linieLoeschen(l: Menuelinie) {
@@ -96,6 +123,13 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
     onMeldung(`${x.bezeichnung} entfernt.`);
   }
 
+  async function komponenteEntfernen(k: LinieKomponente) {
+    const r = await supabase.from("menuelinie_komponente").delete().eq("id", k.id);
+    if (r.error) return onFehler(`${k.bezeichnung} nicht entfernt`, fehlerText(r.error));
+    await onGeaendert();
+    onMeldung(`${k.bezeichnung} entfernt.`);
+  }
+
   async function gerichtHinzufuegen(id: string) {
     if (!linie || fuegtHinzu) return;
     setFuegtHinzu(id);
@@ -106,7 +140,14 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
     onMeldung(`${katalog.find((x) => x.id === id)?.name ?? "Gericht"} hinzugefügt; Mengen aus der Systemzuteilung, fehlende als [Menge].`);
   }
 
-  const titel = b?.art === "linie" ? (b.id ? "Menülinie umbenennen" : "Menülinie hinzufügen") : b?.art === "anteil" ? `Anteil ${b.gericht.bezeichnung}` : b?.art === "menge" ? `Menge ${b.komponente.bezeichnung}` : "";
+  const titel =
+    b?.art === "linie" ? (b.id ? "Menülinie umbenennen" : "Menülinie hinzufügen")
+    : b?.art === "anteil" ? `Anteil ${b.gericht.bezeichnung}`
+    : b?.art === "menge" ? `Menge ${b.komponente.bezeichnung}`
+    : b?.art === "eigen" ? "Eigenes Gericht"
+    : b?.art === "komponente" ? `Komponente zu ${b.gericht.bezeichnung}`
+    : "";
+  const treffer = b?.art === "komponente" && b.form.modus === "bestehend" ? komponenteSuchen(komponentenWahl, b.suche) : [];
 
   return (
     <Card
@@ -152,6 +193,7 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
                     </div>
                     {planen ? (
                     <div className="pl-actions">
+                      <Button icon="plus" variant="dashed" ariaLabel={`Komponente zu ${x.bezeichnung} hinzufügen`} onClick={() => oeffnen({ art: "komponente", gericht: x, form: KOMPONENTE_LEER, suche: "", fehler: null })}>Komponente</Button>
                       <Button ariaLabel={`Anteil ${x.bezeichnung} ändern`} onClick={() => oeffnen({ art: "anteil", gericht: x, text: anteilText(x.anteil), fehler: null })}>Anteil</Button>
                       <Button ariaLabel={`${x.bezeichnung} entfernen`} onClick={() => fragen({ titel: `${x.bezeichnung} entfernen?`, text: `Das Gericht wird aus der Menülinie ${linie.name} entfernt, mit seinen Komponenten und Mengen pro Gast. Im Katalog bleibt es bestehen.`, bestaetigen: "Entfernen", aktion: () => gerichtEntfernen(x) })}>Entfernen</Button>
                     </div>
@@ -175,14 +217,22 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
                       {
                         key: "aktion",
                         label: <span className="pl-sr">Aktionen</span>,
-                        render: (r) => (
-                          <Button ariaLabel={`Menge ${r.bezeichnung as string} ändern`} onClick={() => {
-                            const k = r.k as LinieKomponente;
-                            oeffnen({ art: "menge", komponente: k, text: k.menge_pro_gast?.toString() ?? "", einheit: k.einheit, fehler: null });
-                          }}>
-                            Menge
-                          </Button>
-                        ),
+                        render: (r) => {
+                          const k = r.k as LinieKomponente;
+                          return (
+                            <span className="pl-actions">
+                              <Button ariaLabel={`Menge ${k.bezeichnung} ändern`} onClick={() => oeffnen({ art: "menge", komponente: k, text: k.menge_pro_gast?.toString() ?? "", einheit: k.einheit, fehler: null })}>
+                                Menge
+                              </Button>
+                              <Button
+                                ariaLabel={`${k.bezeichnung} aus ${x.bezeichnung} entfernen`}
+                                onClick={() => fragen({ titel: `${k.bezeichnung} entfernen?`, text: `Die Komponente wird aus ${x.bezeichnung} in der Menülinie ${linie.name} entfernt. Produktionsliste und Einkauf rechnen sie danach nicht mehr. In der Systemzuteilung bleibt sie bestehen.`, bestaetigen: "Entfernen", aktion: () => komponenteEntfernen(k) })}
+                              >
+                                Entfernen
+                              </Button>
+                            </span>
+                          );
+                        },
                       },
                     ] as DataTableColumn[]).filter((c) => planen || c.key !== "aktion")}
                     rows={komponenten
@@ -203,7 +253,11 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
 
           {planen ? (
           <>
-          <div className="pl-eyebrow">Gericht hinzufügen</div>
+          <div className="pl-head">
+            <div className="pl-eyebrow">Gericht hinzufügen</div>
+            <Button icon="plus" variant="dashed" onClick={() => oeffnen({ art: "eigen", text: "", gang: alleGaenge[0] ?? "", anteil: "100", fehler: null })}>Eigenes Gericht</Button>
+          </div>
+          <p className="pl-small">Aus dem Katalog wählen oder, wenn es das Gericht dort nicht gibt, ein eigenes Gericht nur für diesen Anlass anlegen.</p>
           <div className="pl-grid-2">
             <Select id="gang" label="Gang" value={gangFilter} onChange={setGangFilter} options={[{ value: "", label: "Alle Gänge" }, ...gaenge.map((x) => ({ value: x, label: x }))]} />
             <TextField id="suche-gericht" type="search" label="Gericht im Katalog suchen" value={suche} onChange={(e) => setSuche(wert(e))} />
@@ -241,6 +295,60 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
           <>
             {b.art === "linie" ? (
               <TextField id="linie-name" label="Bezeichnung" value={b.text} onChange={(e) => setB({ ...b, text: wert(e), fehler: null })} />
+            ) : b.art === "eigen" ? (
+              <div className="pl-grid-2">
+                <TextField id="eigen-name" label="Gericht" value={b.text} onChange={(e) => setB({ ...b, text: wert(e), fehler: null })} placeholder="Boxing Day Finger Sandwiches" />
+                <Select id="eigen-gang" label="Gang" value={b.gang} onChange={(v) => setB({ ...b, gang: v, fehler: null })} options={alleGaenge.map((x) => ({ value: x, label: x }))} />
+                <TextField id="eigen-anteil" numeric label="Anteil der Gäste in %" value={b.anteil} onChange={(e) => setB({ ...b, anteil: wert(e), fehler: null })} hint="100 = alle Gäste; bei Flying z.B. Stück pro Gast geteilt durch Anzahl Sorten" />
+              </div>
+            ) : b.art === "komponente" ? (
+              <>
+                <Select
+                  id="komp-modus"
+                  label="Komponente"
+                  value={b.form.modus}
+                  onChange={(v) => setB({ ...b, form: { ...b.form, modus: v === "neu" ? "neu" : "bestehend" }, fehler: null })}
+                  options={[{ value: "bestehend", label: "bestehende aus der Systemzuteilung" }, { value: "neu", label: "neue Komponente anlegen" }]}
+                />
+                {b.form.modus === "bestehend" ? (
+                  <>
+                    <TextField id="komp-suche" type="search" label="Komponente suchen" value={b.suche} onChange={(e) => setB({ ...b, suche: wert(e), fehler: null })} hint={b.form.komponenteId ? `gewählt: ${komponenteName.get(b.form.komponenteId)?.name ?? "[Komponente]"}` : "mindestens ein Wort des Namens"} />
+                    {treffer.length ? (
+                      <ItemList
+                        label="Gefundene Komponenten"
+                        value={b.form.komponenteId}
+                        onSelect={(id) => setB({ ...b, form: { ...b.form, komponenteId: id }, fehler: null })}
+                        groups={[{ items: treffer.map((k) => ({ id: k.id, label: k.name, sub: k.kategorie })) }]}
+                      />
+                    ) : b.suche.trim() ? (
+                      <p className="pl-small">Keine Komponente gefunden. Oben «neue Komponente anlegen» wählen.</p>
+                    ) : null}
+                  </>
+                ) : (
+                  <div className="pl-grid-2">
+                    <TextField id="komp-name" label="Name" value={b.form.name} onChange={(e) => setB({ ...b, form: { ...b.form, name: wert(e) }, fehler: null })} placeholder="Cranberrysauce" />
+                    <Select
+                      id="komp-kategorie"
+                      label="Kategorie"
+                      value={b.form.kategorie}
+                      onChange={(v) => setB({ ...b, form: { ...b.form, kategorie: v }, fehler: null })}
+                      options={[{ value: "", label: "[Kategorie wählen]" }, ...kategorien.map((k) => ({ value: k, label: k }))]}
+                      hint="Produktion, Lagerung und Regeneration danach in der Systemzuteilung festlegen"
+                    />
+                  </div>
+                )}
+                <div className="pl-grid-2">
+                  <TextField id="komp-menge" numeric label="Menge pro Gast" value={b.form.menge} onChange={(e) => setB({ ...b, form: { ...b.form, menge: wert(e) }, fehler: null })} hint="leer = noch unbekannt [Menge]" />
+                  <Select
+                    id="komp-einheit"
+                    label="Einheit"
+                    value={b.form.einheit}
+                    onChange={(v) => setB({ ...b, form: { ...b.form, einheit: v }, fehler: null })}
+                    options={[{ value: "g", label: "g (Total in kg)" }, { value: "ml", label: "ml (Total in l)" }, { value: "Stk", label: "Stk" }]}
+                    hint="gleiche Einheit wie in den anderen Menülinien, sonst erscheint die Komponente doppelt"
+                  />
+                </div>
+              </>
             ) : b.art === "anteil" ? (
               <TextField id="linie-anteil" numeric label="Anteil der Gäste in %" value={b.text} onChange={(e) => setB({ ...b, text: wert(e), fehler: null })} hint="z.B. 60 für Rindsentrecôte, wenn 60 % der Gäste dieses Gericht wählen" />
             ) : (

@@ -181,3 +181,88 @@ export function rezeptSlugs(verknuepft: { id: string; rezept_id: string | null }
   }
   return out;
 }
+
+/**
+ * Dialog «Anlass erfassen»: leer beginnen (anlass_anlegen: Anlass, Menülinie «Menü», erster Service) oder einen
+ * bestehenden Anlass als Vorlage kopieren (anlass_kopieren: Menülinien, Gerichte, Mengen, Services, Geschirr).
+ * Kunde, Ort, Produktion und Saison kommen beim Kopieren aus der Vorlage und lassen sich danach im Kopf ändern.
+ */
+export type Erfassen = {
+  vorlage: string; name: string; datum: string; gaeste: string; kunde: string; ort: string;
+  produktion: string; saison_id: string; status: string;
+};
+
+export const ERFASSEN_LEER: Erfassen = {
+  vorlage: "", name: "", datum: "", gaeste: "", kunde: "", ort: "", produktion: "anlass", saison_id: "", status: "bestaetigt",
+};
+
+export type ErfassenAufruf =
+  | { fn: "anlass_anlegen"; args: { p_name: string; p_datum: string; p_gaeste: number; p_produktion: string; p_saison?: string; p_kunde?: string; p_ort?: string; p_status: string } }
+  | { fn: "anlass_kopieren"; args: { p_quelle: string; p_name: string; p_datum: string; p_gaeste?: number; p_status: string } };
+
+export function erfassenAufruf(e: Erfassen): ErfassenAufruf | { fehler: string } {
+  const name = e.name.trim();
+  if (name === "") return { fehler: "Anlass: bitte eine Bezeichnung eingeben, z.B. «Weihnachtsessen Muster AG»." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.datum) || Number.isNaN(Date.parse(e.datum))) return { fehler: "Datum im Kalender wählen." };
+  if (e.status !== "option" && e.status !== "bestaetigt") return { fehler: "Status: Option oder Bestätigt." };
+  const gaeste = ganzzahl(e.gaeste, 1, 100000);
+  if (gaeste === undefined) return { fehler: "Gäste: ganze Zahl ab 1." };
+  if (e.vorlage) {
+    return { fn: "anlass_kopieren", args: { p_quelle: e.vorlage, p_name: name, p_datum: e.datum, ...(gaeste === null ? {} : { p_gaeste: gaeste }), p_status: e.status } };
+  }
+  if (gaeste === null) return { fehler: "Gäste: ganze Zahl ab 1." };
+  if (!PRODUKTION.some((p) => p.wert === e.produktion)) return { fehler: "Produktion wählen." };
+  const wellen = e.produktion === "wellen";
+  if (wellen && !e.saison_id) return { fehler: "Saison wählen: ein Anlass in Wellen gehört zu einer Saison. Ohne Saison «pro Anlass (Kleinanlass)» wählen." };
+  const kunde = e.kunde.trim();
+  const ort = e.ort.trim();
+  return {
+    fn: "anlass_anlegen",
+    args: {
+      p_name: name, p_datum: e.datum, p_gaeste: gaeste, p_produktion: e.produktion, ...(wellen ? { p_saison: e.saison_id } : {}),
+      ...(kunde ? { p_kunde: kunde } : {}), ...(ort ? { p_ort: ort } : {}), p_status: e.status,
+    },
+  };
+}
+
+/** Vorschlag beim Kopieren: Name der Vorlage ohne Datum am Ende, Gäste der Vorlage. */
+export function kopieVorschlag(v: Pick<Anlass, "id" | "name" | "gaeste">): Pick<Erfassen, "vorlage" | "name" | "gaeste"> {
+  const name = v.name.replace(/[\s_,–-]*\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?\s*$/, "").trim();
+  return { vorlage: v.id, name: name || v.name, gaeste: v.gaeste == null ? "" : String(v.gaeste) };
+}
+
+/** Komponente aus der Kollektion, zur Auswahl beim Hinzufügen zu einem Gericht der Menülinie. */
+export type KomponenteWahl = { id: string; name: string; kategorie: string };
+
+/** Treffer für die Suche: Name enthält alle Wörter (Gross/Klein egal), kürzere Namen zuerst; höchstens max. */
+export function komponenteSuchen(liste: KomponenteWahl[], text: string, max = 20): KomponenteWahl[] {
+  const woerter = text.trim().toLocaleLowerCase("de-CH").split(/\s+/).filter(Boolean);
+  if (!woerter.length) return [];
+  return liste
+    .filter((k) => {
+      const n = k.name.toLocaleLowerCase("de-CH");
+      return woerter.every((w) => n.includes(w));
+    })
+    .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "de-CH"))
+    .slice(0, max);
+}
+
+/** Dialog «Komponente hinzufügen»: bestehende Komponente oder neue (Name, Kategorie), Menge pro Gast und Einheit. */
+export type KomponenteForm = { modus: "bestehend" | "neu"; komponenteId: string; name: string; kategorie: string; menge: string; einheit: string };
+
+export function komponenteAufruf(linieGericht: string, f: KomponenteForm):
+  | { args: { p_linie_gericht: string; p_komponente?: string; p_neu_name?: string; p_neu_kategorie?: string; p_menge?: number; p_einheit: string } }
+  | { fehler: string } {
+  if (!["g", "ml", "Stk"].includes(f.einheit)) return { fehler: "Einheit: g, ml oder Stk." };
+  const menge = dezimal(f.menge, 100000);
+  if (menge === undefined) return { fehler: "Menge pro Gast: Zahl ab 0 mit höchstens 2 Stellen, oder leer für [Menge]." };
+  const m = menge === null ? {} : { p_menge: menge };
+  if (f.modus === "bestehend") {
+    if (!f.komponenteId) return { fehler: "Komponente in der Liste wählen, oder «neue Komponente» anlegen." };
+    return { args: { p_linie_gericht: linieGericht, p_komponente: f.komponenteId, ...m, p_einheit: f.einheit } };
+  }
+  const name = f.name.trim();
+  if (!name) return { fehler: "Name der neuen Komponente eingeben." };
+  if (!f.kategorie) return { fehler: "Kategorie der neuen Komponente wählen." };
+  return { args: { p_linie_gericht: linieGericht, p_neu_name: name, p_neu_kategorie: f.kategorie, ...m, p_einheit: f.einheit } };
+}

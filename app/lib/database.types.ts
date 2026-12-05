@@ -10672,7 +10672,31 @@ export type Database = {
     }
     Functions: {
       anlaesse_abschliessen: { Args: Record<PropertyKey, never>; Returns: number }
+      anlass_anlegen: {
+        Args: {
+          p_datum: string
+          p_gaeste: number
+          p_kunde?: string
+          p_name: string
+          p_ort?: string
+          p_produktion?: string
+          p_saison?: string
+          p_service?: string
+          p_status?: string
+        }
+        Returns: string
+      }
       anlass_ende: { Args: { p_anlass: string }; Returns: string }
+      anlass_kopieren: {
+        Args: {
+          p_datum: string
+          p_gaeste?: number
+          p_name: string
+          p_quelle: string
+          p_status?: string
+        }
+        Returns: string
+      }
       anlass_geschirr_vorschlagen: {
         Args: { p_anlass: string }
         Returns: number
@@ -10928,8 +10952,28 @@ export type Database = {
         }
         Returns: string
       }
+      menuelinie_gericht_eigen: {
+        Args: {
+          p_anteil?: number
+          p_bezeichnung: string
+          p_gang: string
+          p_linie: string
+        }
+        Returns: string
+      }
       menuelinie_gericht_hinzufuegen: {
         Args: { p_anteil?: number; p_gericht: string; p_linie: string }
+        Returns: string
+      }
+      menuelinie_komponente_hinzufuegen: {
+        Args: {
+          p_einheit?: string
+          p_komponente?: string
+          p_linie_gericht: string
+          p_menge?: number
+          p_neu_kategorie?: string
+          p_neu_name?: string
+        }
         Returns: string
       }
       offerte_bestaetigen: {

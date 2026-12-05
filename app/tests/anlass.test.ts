@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dezimal, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
+import { ERFASSEN_LEER, dezimal, erfassenAufruf, komponenteAufruf, komponenteSuchen, kopieVorschlag, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
 import { formatDatum } from "../lib/format";
 
 const anlass: Anlass = {
@@ -95,5 +95,65 @@ describe("Service-Vorschlag", () => {
   it("weitere Services übernehmen die Gäste des letzten, aber kein Datum", () => {
     const s = [{ gaeste: 550, reihenfolge: 1 }, { gaeste: 480, reihenfolge: 2 }];
     expect(serviceVorschlag({ datum: "2026-12-26", gaeste: 550 }, s)).toEqual({ datum: "", gaeste: "480" });
+  });
+});
+
+describe("Anlass erfassen", () => {
+  const leer = { ...ERFASSEN_LEER, name: " Weihnachtsessen ", datum: "2026-12-18", gaeste: "40" };
+  it("leer beginnen: Kleinanlass ohne Saison, Kunde und Ort nur wenn erfasst", () => {
+    expect(erfassenAufruf(leer)).toEqual({
+      fn: "anlass_anlegen",
+      args: { p_name: "Weihnachtsessen", p_datum: "2026-12-18", p_gaeste: 40, p_produktion: "anlass", p_status: "bestaetigt" },
+    });
+    expect(erfassenAufruf({ ...leer, kunde: "Muster AG", ort: " Zug " })).toMatchObject({ args: { p_kunde: "Muster AG", p_ort: "Zug" } });
+  });
+  it("in Wellen nur mit Saison", () => {
+    expect(erfassenAufruf({ ...leer, produktion: "wellen" })).toHaveProperty("fehler");
+    expect(erfassenAufruf({ ...leer, produktion: "wellen", saison_id: "s" })).toMatchObject({ args: { p_produktion: "wellen", p_saison: "s" } });
+  });
+  it("prüft Name, Datum, Gäste und Status", () => {
+    expect(erfassenAufruf({ ...leer, name: "" })).toHaveProperty("fehler");
+    expect(erfassenAufruf({ ...leer, datum: "" })).toHaveProperty("fehler");
+    expect(erfassenAufruf({ ...leer, gaeste: "" })).toHaveProperty("fehler");
+    expect(erfassenAufruf({ ...leer, gaeste: "0" })).toHaveProperty("fehler");
+    expect(erfassenAufruf({ ...leer, status: "durchgefuehrt" })).toHaveProperty("fehler");
+  });
+  it("kopieren: Gäste leer = wie Vorlage", () => {
+    expect(erfassenAufruf({ ...leer, vorlage: "v", gaeste: "" })).toEqual({
+      fn: "anlass_kopieren",
+      args: { p_quelle: "v", p_name: "Weihnachtsessen", p_datum: "2026-12-18", p_status: "bestaetigt" },
+    });
+    expect(erfassenAufruf({ ...leer, vorlage: "v" })).toMatchObject({ fn: "anlass_kopieren", args: { p_gaeste: 40 } });
+  });
+  it("Vorschlag beim Kopieren ohne Datum im Namen", () => {
+    expect(kopieVorschlag({ id: "a", name: "Adventsapéro Gut Altstad 8.12.", gaeste: 60 })).toEqual({ vorlage: "a", name: "Adventsapéro Gut Altstad", gaeste: "60" });
+    expect(kopieVorschlag({ id: "a", name: "TAG Heuer Cocktail Zürich", gaeste: null })).toEqual({ vorlage: "a", name: "TAG Heuer Cocktail Zürich", gaeste: "" });
+  });
+});
+
+describe("Komponente hinzufügen", () => {
+  const liste = [
+    { id: "1", name: "Sauce Hollandaise", kategorie: "Sauce" },
+    { id: "2", name: "Hollandaise", kategorie: "Sauce" },
+    { id: "3", name: "Rindsfilet", kategorie: "Fleisch" },
+  ];
+  it("sucht nach allen Wörtern, kürzere Namen zuerst", () => {
+    expect(komponenteSuchen(liste, "holland").map((k) => k.id)).toEqual(["2", "1"]);
+    expect(komponenteSuchen(liste, "sauce holl").map((k) => k.id)).toEqual(["1"]);
+    expect(komponenteSuchen(liste, " ")).toEqual([]);
+  });
+  const f = { modus: "bestehend" as const, komponenteId: "3", name: "", kategorie: "", menge: "120", einheit: "g" };
+  it("bestehende Komponente mit Menge", () => {
+    expect(komponenteAufruf("lg", f)).toEqual({ args: { p_linie_gericht: "lg", p_komponente: "3", p_menge: 120, p_einheit: "g" } });
+    expect(komponenteAufruf("lg", { ...f, menge: "" })).toEqual({ args: { p_linie_gericht: "lg", p_komponente: "3", p_einheit: "g" } });
+    expect(komponenteAufruf("lg", { ...f, komponenteId: "" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...f, menge: "1.234" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...f, einheit: "kg" })).toHaveProperty("fehler");
+  });
+  it("neue Komponente braucht Name und Kategorie", () => {
+    const neu = { ...f, modus: "neu" as const, komponenteId: "", name: " Kürbissauce ", kategorie: "Sauce", einheit: "ml", menge: "40" };
+    expect(komponenteAufruf("lg", neu)).toEqual({ args: { p_linie_gericht: "lg", p_neu_name: "Kürbissauce", p_neu_kategorie: "Sauce", p_menge: 40, p_einheit: "ml" } });
+    expect(komponenteAufruf("lg", { ...neu, name: "" })).toHaveProperty("fehler");
+    expect(komponenteAufruf("lg", { ...neu, kategorie: "" })).toHaveProperty("fehler");
   });
 });

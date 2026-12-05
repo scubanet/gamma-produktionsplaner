@@ -1,12 +1,12 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Notice, StatusPill, Skeleton } from "@/lib/planer";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button, Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
-import { ANLASS_SPALTEN, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
+import { ANLASS_SPALTEN, kopieVorschlag, type KomponenteWahl, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
 import { AnlassKopf, type Stamm } from "@/components/anlass/AnlassKopf";
 import { Services } from "@/components/anlass/Services";
 import { Geschirr } from "@/components/anlass/Geschirr";
@@ -14,7 +14,9 @@ import { Menuelinien, type KatalogGericht, type LinieGaeste } from "@/components
 import { Karten, type Vorlage } from "@/components/anlass/Karten";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
-import { sichtbar } from "@/lib/stufe";
+import { darf, sichtbar } from "@/lib/stufe";
+import { AnlassErfassen } from "@/components/anlass/AnlassErfassen";
+import { useBestaetigen } from "@/components/Bestaetigen";
 
 type Daten = {
   anlass: Anlass | null;
@@ -29,24 +31,29 @@ type Daten = {
 
 const LEER = "00000000-0000-0000-0000-000000000000";
 
-type StammDaten = Stamm & { katalog: KatalogGericht[]; rezeptVonKomponente: Map<string, string>; rezeptVonGericht: Map<string, string> };
+type StammDaten = Stamm & { katalog: KatalogGericht[]; komponentenWahl: KomponenteWahl[]; kategorien: string[]; rezeptVonKomponente: Map<string, string>; rezeptVonGericht: Map<string, string> };
 
 async function stammLaden(): Promise<StammDaten> {
-  const [s, b, a, g] = await Promise.all([
+  const [s, b, a, g, kat] = await Promise.all([
     supabase.from("saison").select("id, name").order("name"),
     supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
     supabase.from("gericht_katalog").select("id, name, gang, kategorie, rezept_id").order("name"),
+    supabase.from("kategorie").select("code").order("reihenfolge"),
   ]);
-  for (const x of [s, b, a, g]) if (x.error) throw x.error;
+  for (const x of [s, b, a, g, kat]) if (x.error) throw x.error;
   // Für den Sprung zur Rezeptkarte: nur Komponenten mit verknüpftem Rezept.
-  const [komp, rez] = await Promise.all([
+  const [komp, rez, wahl] = await Promise.all([
     alleSeiten((von, bis) => supabase.from("komponente").select("id, rezept_id").not("rezept_id", "is", null).order("id").range(von, bis)),
     alleSeiten((von, bis) => supabase.from("rezept").select("id, slug").order("id").range(von, bis)),
+    // Für «Komponente hinzufügen»: alle Komponenten der Kollektion (rund 600).
+    alleSeiten((von, bis) => supabase.from("komponente").select("id, name, kategorie").order("id").range(von, bis)),
   ]);
   return {
     saisons: s.data ?? [], betriebe: (b.data ?? []).map((x) => ({ code: x.code ?? "", name: x.name ?? "", faktor_vk: x.faktor_vk })), angebotsformen: a.data ?? [],
     katalog: (g.data ?? []).map(({ id, name, gang, kategorie }) => ({ id, name, gang, kategorie })),
+    komponentenWahl: wahl,
+    kategorien: (kat.data ?? []).map((x) => x.code),
     rezeptVonKomponente: rezeptSlugs(komp, rez),
     rezeptVonGericht: rezeptSlugs(g.data ?? [], rez),
   };
@@ -86,6 +93,10 @@ async function laden(id: string): Promise<Daten> {
 function Bearbeiten() {
   const id = useSearchParams().get("id") ?? "";
   const stufe = useStufe();
+  const router = useRouter();
+  const planen = darf(stufe, "planen");
+  const [kopieren, setKopieren] = useState(false);
+  const [fragen, rueckfrage] = useBestaetigen();
   const [stamm, setStamm] = useState<StammDaten | null>(null);
   const [daten, setDaten] = useState<Daten | null>(null);
   const [hinweis, setHinweis] = useState<{ titel: string; text: string } | null>(null);
@@ -128,6 +139,21 @@ function Bearbeiten() {
   };
   const a = daten?.anlass ?? null;
 
+  // Löschen nimmt Services, Menülinien, Geschirr und Karten mit. Hat der Anlass schon Kisten, Chargen, Teilproduktion,
+  // Scans oder Transporttemperaturen, verweigert die Datenbank es (HACCP); dann bleibt er im Archiv.
+  async function loeschen(x: NonNullable<typeof a>) {
+    const r = await supabase.from("anlass").delete().eq("id", x.id);
+    if (r.error) {
+      return fehler(
+        `${x.name} nicht gelöscht`,
+        r.error.code === "23503"
+          ? "Zum Anlass gibt es schon Kisten, Chargen, Teilproduktion oder Scans. Diese bleiben für HACCP erhalten, darum lässt sich der Anlass nicht löschen. Status auf «Durchgeführt» setzen, dann steht er im Archiv."
+          : fehlerText(r.error),
+      );
+    }
+    router.push("/anlaesse/");
+  }
+
   return (
     <>
       <header className="pl-head">
@@ -137,7 +163,26 @@ function Bearbeiten() {
           </div>
           <h1 className={a ? "pl-h1 pl-h1--name" : "pl-h1"}>{a?.name ?? "Anlass"}</h1>
         </div>
-        {a ? <StatusPill status={statusPill(a.status)}>{statusLabel(a.status)}</StatusPill> : null}
+        <div className="pl-actions">
+          {a ? <StatusPill status={statusPill(a.status)}>{statusLabel(a.status)}</StatusPill> : null}
+          {a && planen && a.status !== "offerte" ? (
+            <>
+              <Button onClick={() => setKopieren(true)}>Anlass kopieren</Button>
+              <Button
+                onClick={() =>
+                  fragen({
+                    titel: `${a.name} löschen?`,
+                    text: `Der Anlass wird mit ${daten?.services.length ?? 0} Service(s), ${daten?.linien.length ?? 0} Menülinie(n), allen Gerichten, Mengen, Geschirr und Karten gelöscht. Das lässt sich nicht rückgängig machen. Für einen ähnlichen Anlass besser «Anlass kopieren».`,
+                    bestaetigen: "Anlass löschen",
+                    aktion: () => loeschen(a),
+                  })
+                }
+              >
+                Löschen
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {hinweis ? <Notice role="alert" title={hinweis.titel}>{hinweis.text}</Notice> : null}
@@ -165,6 +210,8 @@ function Bearbeiten() {
             gerichte={daten.gerichte}
             komponenten={daten.komponenten}
             katalog={stamm.katalog}
+            komponentenWahl={stamm.komponentenWahl}
+            kategorien={stamm.kategorien}
             rezeptVonKomponente={stamm.rezeptVonKomponente}
             rezeptVonGericht={stamm.rezeptVonGericht}
             onGeaendert={neuLaden}
@@ -183,6 +230,8 @@ function Bearbeiten() {
       ) : (
         (hinweis ? <p className="pl-muted" role="status">Keine Daten.</p> : <Skeleton variant="zeile" label="Anlass wird geladen" />)
       )}
+      {a && planen && kopieren ? <AnlassErfassen onClose={() => setKopieren(false)} vorlagen={[{ id: a.id, name: a.name }]} start={kopieVorschlag(a)} /> : null}
+      {rueckfrage}
     </>
   );
 }
