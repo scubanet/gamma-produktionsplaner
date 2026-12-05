@@ -1,12 +1,12 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Notice, StatusPill, Skeleton } from "@/lib/planer";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button, Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
-import { ANLASS_SPALTEN, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
+import { ANLASS_SPALTEN, kopieVorschlag, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
 import { AnlassKopf, type Stamm } from "@/components/anlass/AnlassKopf";
 import { Services } from "@/components/anlass/Services";
 import { Geschirr } from "@/components/anlass/Geschirr";
@@ -14,7 +14,9 @@ import { Menuelinien, type KatalogGericht, type LinieGaeste } from "@/components
 import { Karten, type Vorlage } from "@/components/anlass/Karten";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
-import { sichtbar } from "@/lib/stufe";
+import { darf, sichtbar } from "@/lib/stufe";
+import { AnlassErfassen } from "@/components/anlass/AnlassErfassen";
+import { useBestaetigen } from "@/components/Bestaetigen";
 
 type Daten = {
   anlass: Anlass | null;
@@ -86,6 +88,10 @@ async function laden(id: string): Promise<Daten> {
 function Bearbeiten() {
   const id = useSearchParams().get("id") ?? "";
   const stufe = useStufe();
+  const router = useRouter();
+  const planen = darf(stufe, "planen");
+  const [kopieren, setKopieren] = useState(false);
+  const [fragen, rueckfrage] = useBestaetigen();
   const [stamm, setStamm] = useState<StammDaten | null>(null);
   const [daten, setDaten] = useState<Daten | null>(null);
   const [hinweis, setHinweis] = useState<{ titel: string; text: string } | null>(null);
@@ -128,6 +134,21 @@ function Bearbeiten() {
   };
   const a = daten?.anlass ?? null;
 
+  // Löschen nimmt Services, Menülinien, Geschirr und Karten mit. Hat der Anlass schon Kisten, Chargen, Teilproduktion,
+  // Scans oder Transporttemperaturen, verweigert die Datenbank es (HACCP); dann bleibt er im Archiv.
+  async function loeschen(x: NonNullable<typeof a>) {
+    const r = await supabase.from("anlass").delete().eq("id", x.id);
+    if (r.error) {
+      return fehler(
+        `${x.name} nicht gelöscht`,
+        r.error.code === "23503"
+          ? "Zum Anlass gibt es schon Kisten, Chargen, Teilproduktion oder Scans. Diese bleiben für HACCP erhalten, darum lässt sich der Anlass nicht löschen. Status auf «Durchgeführt» setzen, dann steht er im Archiv."
+          : fehlerText(r.error),
+      );
+    }
+    router.push("/anlaesse/");
+  }
+
   return (
     <>
       <header className="pl-head">
@@ -137,7 +158,26 @@ function Bearbeiten() {
           </div>
           <h1 className={a ? "pl-h1 pl-h1--name" : "pl-h1"}>{a?.name ?? "Anlass"}</h1>
         </div>
-        {a ? <StatusPill status={statusPill(a.status)}>{statusLabel(a.status)}</StatusPill> : null}
+        <div className="pl-actions">
+          {a ? <StatusPill status={statusPill(a.status)}>{statusLabel(a.status)}</StatusPill> : null}
+          {a && planen && a.status !== "offerte" ? (
+            <>
+              <Button onClick={() => setKopieren(true)}>Anlass kopieren</Button>
+              <Button
+                onClick={() =>
+                  fragen({
+                    titel: `${a.name} löschen?`,
+                    text: `Der Anlass wird mit ${daten?.services.length ?? 0} Service(s), ${daten?.linien.length ?? 0} Menülinie(n), allen Gerichten, Mengen, Geschirr und Karten gelöscht. Das lässt sich nicht rückgängig machen. Für einen ähnlichen Anlass besser «Anlass kopieren».`,
+                    bestaetigen: "Anlass löschen",
+                    aktion: () => loeschen(a),
+                  })
+                }
+              >
+                Löschen
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {hinweis ? <Notice role="alert" title={hinweis.titel}>{hinweis.text}</Notice> : null}
@@ -183,6 +223,8 @@ function Bearbeiten() {
       ) : (
         (hinweis ? <p className="pl-muted" role="status">Keine Daten.</p> : <Skeleton variant="zeile" label="Anlass wird geladen" />)
       )}
+      {a && planen && kopieren ? <AnlassErfassen onClose={() => setKopieren(false)} vorlagen={[{ id: a.id, name: a.name }]} start={kopieVorschlag(a)} /> : null}
+      {rueckfrage}
     </>
   );
 }

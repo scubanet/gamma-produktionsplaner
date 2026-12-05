@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, Notice, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
@@ -10,6 +9,7 @@ import type { Database } from "@/lib/database.types";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
+import { AnlassErfassen } from "@/components/anlass/AnlassErfassen";
 
 type Zeile = Database["public"]["Views"]["anlass_uebersicht"]["Row"];
 
@@ -20,12 +20,11 @@ async function laden(): Promise<Zeile[]> {
 }
 
 export default function Anlaesse() {
-  const router = useRouter();
   const planen = darf(useStufe(), "planen");
   const [zeilen, setZeilen] = useState<Zeile[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [status, setStatus] = useState(FILTER_OFFEN);
-  const [legtAn, setLegtAn] = useState(false);
+  const [erfassen, setErfassen] = useState(false);
 
   useEffect(() => {
     laden().then(setZeilen, (e: Error) => setFehler(`Anlässe nicht geladen: ${fehlerText(e)}`));
@@ -33,14 +32,12 @@ export default function Anlaesse() {
 
   const sichtbar = useMemo(() => (zeilen ?? []).filter((z) => imFilter(z.status ?? "", status)), [zeilen, status]);
 
-  async function neu() {
-    setLegtAn(true);
-    setFehler(null);
-    const r = await supabase.from("anlass").insert({ name: "Neuer Anlass", status: "option" }).select("id").single();
-    setLegtAn(false);
-    if (r.error) return setFehler(`Anlass nicht angelegt: ${fehlerText(r.error)}`);
-    router.push(`/anlaesse/bearbeiten/?id=${r.data.id}`);
-  }
+  const neu = () => setErfassen(true);
+  // Vorlagen zum Kopieren: neueste zuerst, damit der letzte gleiche Anlass oben steht.
+  const vorlagen = useMemo(
+    () => [...(zeilen ?? [])].filter((z) => z.id && z.name).sort((a, b) => (b.datum ?? "").localeCompare(a.datum ?? "")).map((z) => ({ id: z.id as string, name: z.name as string })),
+    [zeilen],
+  );
 
   return (
     <>
@@ -51,9 +48,7 @@ export default function Anlaesse() {
         </div>
         {planen ? (
           <div className="pl-actions">
-            <Button variant="primary" onClick={neu} disabled={legtAn}>
-              {legtAn ? "Wird angelegt …" : "Anlass erfassen"}
-            </Button>
+            <Button variant="primary" icon="plus" onClick={neu}>Anlass erfassen</Button>
           </div>
         ) : null}
       </header>
@@ -119,6 +114,7 @@ export default function Anlaesse() {
           (fehler ? <p className="pl-muted" role="status">Keine Daten.</p> : <Skeleton variant="zeile" label="Anlässe werden geladen" />)
         )}
       </Card>
+      {planen && erfassen ? <AnlassErfassen onClose={() => setErfassen(false)} vorlagen={vorlagen} /> : null}
     </>
   );
 }

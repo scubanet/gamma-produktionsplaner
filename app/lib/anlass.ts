@@ -181,3 +181,52 @@ export function rezeptSlugs(verknuepft: { id: string; rezept_id: string | null }
   }
   return out;
 }
+
+/**
+ * Dialog «Anlass erfassen»: leer beginnen (anlass_anlegen: Anlass, Menülinie «Menü», erster Service) oder einen
+ * bestehenden Anlass als Vorlage kopieren (anlass_kopieren: Menülinien, Gerichte, Mengen, Services, Geschirr).
+ * Kunde, Ort, Produktion und Saison kommen beim Kopieren aus der Vorlage und lassen sich danach im Kopf ändern.
+ */
+export type Erfassen = {
+  vorlage: string; name: string; datum: string; gaeste: string; kunde: string; ort: string;
+  produktion: string; saison_id: string; status: string;
+};
+
+export const ERFASSEN_LEER: Erfassen = {
+  vorlage: "", name: "", datum: "", gaeste: "", kunde: "", ort: "", produktion: "anlass", saison_id: "", status: "bestaetigt",
+};
+
+export type ErfassenAufruf =
+  | { fn: "anlass_anlegen"; args: { p_name: string; p_datum: string; p_gaeste: number; p_produktion: string; p_saison?: string; p_kunde?: string; p_ort?: string; p_status: string } }
+  | { fn: "anlass_kopieren"; args: { p_quelle: string; p_name: string; p_datum: string; p_gaeste?: number; p_status: string } };
+
+export function erfassenAufruf(e: Erfassen): ErfassenAufruf | { fehler: string } {
+  const name = e.name.trim();
+  if (name === "") return { fehler: "Anlass: bitte eine Bezeichnung eingeben, z.B. «Weihnachtsessen Muster AG»." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.datum) || Number.isNaN(Date.parse(e.datum))) return { fehler: "Datum im Kalender wählen." };
+  if (e.status !== "option" && e.status !== "bestaetigt") return { fehler: "Status: Option oder Bestätigt." };
+  const gaeste = ganzzahl(e.gaeste, 1, 100000);
+  if (gaeste === undefined) return { fehler: "Gäste: ganze Zahl ab 1." };
+  if (e.vorlage) {
+    return { fn: "anlass_kopieren", args: { p_quelle: e.vorlage, p_name: name, p_datum: e.datum, ...(gaeste === null ? {} : { p_gaeste: gaeste }), p_status: e.status } };
+  }
+  if (gaeste === null) return { fehler: "Gäste: ganze Zahl ab 1." };
+  if (!PRODUKTION.some((p) => p.wert === e.produktion)) return { fehler: "Produktion wählen." };
+  const wellen = e.produktion === "wellen";
+  if (wellen && !e.saison_id) return { fehler: "Saison wählen: ein Anlass in Wellen gehört zu einer Saison. Ohne Saison «pro Anlass (Kleinanlass)» wählen." };
+  const kunde = e.kunde.trim();
+  const ort = e.ort.trim();
+  return {
+    fn: "anlass_anlegen",
+    args: {
+      p_name: name, p_datum: e.datum, p_gaeste: gaeste, p_produktion: e.produktion, ...(wellen ? { p_saison: e.saison_id } : {}),
+      ...(kunde ? { p_kunde: kunde } : {}), ...(ort ? { p_ort: ort } : {}), p_status: e.status,
+    },
+  };
+}
+
+/** Vorschlag beim Kopieren: Name der Vorlage ohne Datum am Ende, Gäste der Vorlage. */
+export function kopieVorschlag(v: Pick<Anlass, "id" | "name" | "gaeste">): Pick<Erfassen, "vorlage" | "name" | "gaeste"> {
+  const name = v.name.replace(/[\s_,–-]*\d{1,2}\.\s?\d{1,2}\.(\d{2,4})?\s*$/, "").trim();
+  return { vorlage: v.id, name: name || v.name, gaeste: v.gaeste == null ? "" : String(v.gaeste) };
+}

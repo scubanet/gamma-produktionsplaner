@@ -10672,7 +10672,31 @@ export type Database = {
     }
     Functions: {
       anlaesse_abschliessen: { Args: Record<PropertyKey, never>; Returns: number }
+      anlass_anlegen: {
+        Args: {
+          p_datum: string
+          p_gaeste: number
+          p_kunde?: string
+          p_name: string
+          p_ort?: string
+          p_produktion?: string
+          p_saison?: string
+          p_service?: string
+          p_status?: string
+        }
+        Returns: string
+      }
       anlass_ende: { Args: { p_anlass: string }; Returns: string }
+      anlass_kopieren: {
+        Args: {
+          p_datum: string
+          p_gaeste?: number
+          p_name: string
+          p_quelle: string
+          p_status?: string
+        }
+        Returns: string
+      }
       anlass_geschirr_vorschlagen: {
         Args: { p_anlass: string }
         Returns: number
