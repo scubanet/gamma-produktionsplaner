@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALLE, abhakbar, bezugVon, bisTag, buendeln, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
-import { naechsterArbeitstag, terminZeile } from "../lib/termin";
+import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
@@ -166,5 +166,16 @@ describe("Gleiche Positionen", () => {
     expect(mengenText(g[0])).toBe("1.35 kg + 0.45 kg");
     expect(bezugVon(c)).toBe("Adventsapéro Gut Altstad Meggen");
     expect(mengeVon(z({ detail: "ganze Menge · X · eingeplant" }))).toBe("ganze Menge");
+  });
+});
+
+describe("Doppelt einplanen", () => {
+  it("erkennt einen offenen Termin am selben Tag mit gleicher Menge", () => {
+    const offen = { tag: "2026-12-07", menge: null, erledigt_am: null };
+    expect(schonEingeplant([offen], { tag: "2026-12-07", menge: null })).toBe(true);
+    expect(schonEingeplant([offen], { tag: "2026-12-08", menge: null })).toBe(false);
+    expect(schonEingeplant([offen], { tag: "2026-12-07", menge: 2 })).toBe(false);
+    expect(schonEingeplant([{ ...offen, erledigt_am: "2026-12-07T10:00:00Z" }], { tag: "2026-12-07", menge: null })).toBe(false);
+    expect(schonEingeplant([{ tag: "2026-12-07", menge: 2 as unknown as number, erledigt_am: null }], { tag: "2026-12-07", menge: 2 })).toBe(true);
   });
 });

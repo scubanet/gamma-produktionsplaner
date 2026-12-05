@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, Notice, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
-import { naechsterArbeitstag, terminZeile, type Termin } from "@/lib/termin";
+import { naechsterArbeitstag, schonEingeplant, terminZeile, type Termin } from "@/lib/termin";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 
 type Props = {
@@ -37,6 +37,8 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
   const [meldung, setMeldung] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [loeschen, setLoeschen] = useState<string | null>(null);
+  // Sperre gegen Doppelklick: der State «speichert» kommt erst nach dem nächsten Rendern an.
+  const laeuft = useRef(false);
 
   const abfragen = useCallback(() => {
     const q = supabase.from("produktion_termin").select("*").eq("komponente_id", komponenteId).order("tag");
@@ -63,15 +65,22 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
   async function einplanen() {
     const zeile = terminZeile(herkunft, komponenteId, einheit, { tag, menge, bemerkung }, heute);
     if ("fehler" in zeile) return setFehler(zeile.fehler);
+    if (laeuft.current) return;
+    if (schonEingeplant(termine ?? [], zeile)) return setFehler(`Für ${formatDatum(tag)} ist das schon eingeplant${zeile.menge != null ? " (gleiche Menge)" : ""}.`);
+    laeuft.current = true;
     setSpeichert(true);
     setFehler(null);
     const r = await supabase.from("produktion_termin").insert(zeile).select("id");
     setSpeichert(false);
-    if (r.error) return setFehler(fehlerText(r.error));
+    if (r.error) {
+      laeuft.current = false;
+      return setFehler(fehlerText(r.error));
+    }
     setMeldung(`${komponente} ist auf ${formatDatum(tag)} eingeplant${zeile.menge !== null ? ` (${formatMenge(zeile.menge ?? null, einheit ?? "")})` : ""}.`);
     setMenge("");
     setBemerkung("");
     uebernehmen(await abfragen());
+    laeuft.current = false;
     onGeaendert?.();
   }
 
