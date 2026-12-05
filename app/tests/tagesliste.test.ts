@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -138,5 +138,17 @@ describe("Nächste Tage", () => {
     expect(druckTage("2026-12-05", "2026-12-07")).toEqual(["2026-12-05", "2026-12-07"]);
     expect(druckTage("2026-12-08", "2026-12-07")).toEqual({ fehler: "«Bis» liegt vor «Von»." });
     expect(druckTage("2026-12-01", "2026-12-31")).toHaveProperty("fehler");
+  });
+});
+
+describe("zielVon", () => {
+  it("öffnet im Küchenpass den Anlass der Zeile", () => {
+    expect(zielVon({ link: "/kueche/?ansicht=anlaesse", anlass_id: "a1" })).toBe("/kueche/?ansicht=anlaesse&anlass=a1");
+  });
+  it("lässt andere Links und Zeilen ohne Anlass unverändert", () => {
+    expect(zielVon({ link: "/lager/", anlass_id: null })).toBe("/lager/");
+    expect(zielVon({ link: "/packliste/?service=s1", anlass_id: "a1" })).toBe("/packliste/?service=s1");
+    expect(zielVon({ link: "/kueche/?welle=2", anlass_id: "a1" })).toBe("/kueche/?welle=2");
+    expect(zielVon({ link: null, anlass_id: "a1" })).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
@@ -302,7 +302,7 @@ export default function Heute() {
                           Einplanen
                         </button>
                       ) : null}
-                      {z.link ? <a className="pl-pass__rezept" href={z.link}>Öffnen</a> : null}
+                      {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
                     </div>
                   );
                 })}
@@ -310,7 +310,7 @@ export default function Heute() {
             ))}
             <p className="pl-small">
               Produktion: dasselbe Häkchen wie im Küchenpass; «eingeplant» erfasst beim Abhaken die Menge als Teilmenge. Temperaturen, Etiketten, Packen und Entsorgen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
-              Lager: Beutel mit dem frühesten Ablauf zuerst, aber nur, wenn mindestens die Hälfte davon gebraucht wird (Annahme); sonst wird frisch produziert.
+              Lager: Beutel mit dem frühesten Ablauf zuerst, aber nur, wenn mindestens die Hälfte davon gebraucht wird; sonst wird frisch produziert.
               Ohne zuständige Person steht die Rolle mit der meisten Zeit im Rezept.
             </p>
           </div>
