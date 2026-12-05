@@ -117,7 +117,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
               hint="ohne Saison zählt der Anlass nicht für Produktionswellen"
             />
           )}
-          <TextField id="vorlauf" label="Vorlauf (Tage)" numeric value={k.vorlauf_tage} onChange={(e) => set({ vorlauf_tage: wert(e) })} hint="Anlieferung vor dem ersten Tag" />
+          <TextField id="vorlauf" label="Vorlauf (Tage)" numeric value={k.vorlauf_tage} onChange={(e) => set({ vorlauf_tage: wert(e) })} hint={k.produktion === "anlass" ? "Produktion so viele Tage vor dem ersten Service; Samstag/Sonntag gilt Freitag. 0 = am Anlasstag selbst (z.B. Montag früh für Montagabend)" : "Anlieferung vor dem ersten Tag"} />
           <Select id="status" label="Status" value={k.status} onChange={(v) => set({ status: v })} options={STATUS.map((s) => ({ value: s.wert, label: s.label }))} hint="Geht am Morgen nach dem letzten Service von selbst auf «Durchgeführt». Zurück auf «Bestätigt» gesetzt, bleibt der Anlass offen." />
           <Select
             id="betrieb"
