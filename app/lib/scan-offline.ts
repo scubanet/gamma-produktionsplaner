@@ -3,15 +3,23 @@
 // Scan vorläufig gegen diesen Vorrat, legt ihn in die Warteschlange (IndexedDB) und sendet ihn später mit dem echten
 // Zeitpunkt. Massgebend bleibt das Ergebnis der Datenbank; was sie anders sieht, steht danach als «zu klären».
 // Was die vorläufige Prüfung rot meldet, wird nicht gebucht und nicht gesendet: der Beutel kommt wieder aus der Kiste.
-import type { ScanAntwort } from "./packliste";
+import { istGemischt, kisteTitel, type ScanAntwort } from "./packliste";
 
-export type ScanStufe = "packen" | "verladen" | "angekommen";
+export type ScanStufe = "packen" | "verladen" | "angekommen" | "kontrolle";
+export type KistenStufe = "verladen" | "angekommen" | "kontrolle";
 
-export type ScanInhalt = { art: "einpacken"; seriennummer: string; kiste: string } | { art: "kiste"; code: string; stufe: "verladen" | "angekommen" };
+export type ScanInhalt = { art: "einpacken"; seriennummer: string; kiste: string } | { art: "kiste"; code: string; stufe: KistenStufe };
 export type OffenerScan = { id: string; service: string; zeitpunkt: string; fehler?: string } & ScanInhalt;
 
-/** gebinde_art «kuehlbox»: nicht sortenrein, die Prüfung «anderes Produkt» entfällt (wie in der Datenbank). */
-export type VorratKiste = { code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number; gebinde_art?: string | null };
+/**
+ * gebinde_art «kuehlbox», «rollwagen» oder ein Beipack: nicht sortenrein, die Prüfung «anderes Produkt» entfällt (wie in
+ * der Datenbank). «palette»: nimmt keine Beutel. traeger: Rollwagen oder Palette; auf_traeger: Code des Ladungsträgers,
+ * auf dem die Kiste steht.
+ */
+export type VorratKiste = {
+  code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number; gebinde_art?: string | null;
+  traeger?: boolean; auf_traeger?: string | null; beipack_zu_code?: string | null; kontrolliert?: boolean;
+};
 export type VorratBeutel = { seriennummer: string; zustand: string; kiste: string | null; produkt_id: string; produkt: string };
 /** Stand des Spiels beim Öffnen: seine Kisten, die Produkte im Soll und alle Beutel im Lager oder in einer Kiste. */
 export type Vorrat = { kisten: VorratKiste[]; soll: string[]; beutel: VorratBeutel[] };
@@ -26,6 +34,7 @@ export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennum
   const kiste = vorrat.kisten.find((k) => k.code === kisteCode);
   if (!kiste) return antwort("rot", "unbekannt", "Unbekannte Kiste.", false);
   if (kiste.zustand !== "offen") return antwort("rot", "kiste_nicht_offen", "Kiste ist schon verladen.", false);
+  if (kiste.gebinde_art === "palette") return antwort("rot", "palette", "Auf eine Palette kommen nur Kisten: zuerst in eine Kiste packen.", false);
   const wartend = offen.filter((s) => s.art === "einpacken");
   if (wartend.some((s) => s.seriennummer === seriennummer && s.kiste === kisteCode)) return antwort("gelb", "schon_in_kiste", "Beutel ist schon in dieser Kiste, schon gezählt.", false);
   if (wartend.some((s) => s.seriennummer === seriennummer)) return antwort("rot", "andere_kiste", "Beutel ist schon in eine andere Kiste gescannt.", false);
@@ -37,28 +46,38 @@ export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennum
   // Produkt der Kiste: aus dem Vorrat oder aus dem ersten Beutel, der ohne Netz hineingescannt wurde. Eine Kühlbox hat keines.
   const erster = wartend.find((s) => s.kiste === kisteCode);
   const inKiste = kiste.produkt_id ?? (erster ? vorrat.beutel.find((b) => b.seriennummer === erster.seriennummer)?.produkt_id ?? null : null);
-  if (kiste.gebinde_art !== "kuehlbox" && inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
+  if (!istGemischt(kiste) && inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
   if (!vorrat.soll.includes(beutel.produkt_id)) return antwort("gelb", "nicht_im_bedarf", `${beutel.produkt} steht nicht im Bedarf dieses Spiels: wird beim Abgleich geklärt.${WARTET}`, true);
   return antwort("gruen", "ok", `${beutel.produkt} eingepackt.${WARTET}`, true);
 }
 
 const NACH: Record<"verladen" | "angekommen", string[]> = { verladen: ["verladen", "angekommen", "abgeschlossen"], angekommen: ["angekommen", "abgeschlossen"] };
+const STUFE_WORT: Record<KistenStufe, string> = { verladen: "verladen", angekommen: "angekommen", kontrolle: "kontrolliert" };
 
-/** Vorläufige Prüfung einer Kiste beim Verladen oder bei der Ankunft ohne Netz. */
-export function kisteVorpruefen(vorrat: Vorrat, offen: OffenerScan[], code: string, stufe: "verladen" | "angekommen"): Vorpruefung {
+/** Vorläufige Prüfung einer Kiste, eines Rollwagens oder einer Palette beim Verladen, bei der Ankunft oder der Kontrolle ohne Netz. */
+export function kisteVorpruefen(vorrat: Vorrat, offen: OffenerScan[], code: string, stufe: KistenStufe): Vorpruefung {
   if (offen.some((s) => s.art === "kiste" && s.code === code && s.stufe === stufe)) return antwort("rot", "schon_gescannt", "Kiste ist schon gescannt.", false);
   const kiste = vorrat.kisten.find((k) => k.code === code);
   // Nicht im Vorrat: anderes Spiel oder nach dem Öffnen angelegt. Speichern; die Datenbank entscheidet.
   if (!kiste) return antwort("gelb", "unbekannt_vorlaeufig", `Kiste wird beim Abgleich geprüft.${WARTET}`, true);
   if (kiste.zustand === "abgeschlossen" || kiste.zustand === "aufgeloest") return antwort("rot", "kiste_nicht_offen", "Kiste ist abgeschlossen oder aufgelöst.", false);
-  if (NACH[stufe].includes(kiste.zustand)) return antwort("rot", "schon_gescannt", "Kiste ist schon gescannt.", false);
-  return antwort("gruen", "ok", `Kiste ${kiste.laufnummer} ${stufe === "verladen" ? "verladen" : "angekommen"}.${WARTET}`, true);
+  const titel = kisteTitel(kiste);
+  if (stufe === "kontrolle") {
+    if (kiste.traeger) return antwort("rot", "traeger_kontrolle", `Bei der Kontrolle wird jede Kiste einzeln gescannt, nicht ${titel}.`, false);
+    if (kiste.kontrolliert) return antwort("rot", "schon_gescannt", `${titel} ist schon kontrolliert.`, false);
+  } else if (NACH[stufe].includes(kiste.zustand)) return antwort("rot", "schon_gescannt", `${titel} ist schon gescannt.`, false);
+  const mit = kiste.traeger && stufe !== "kontrolle" ? vorrat.kisten.filter((k) => k.auf_traeger === code && k.zustand !== "aufgeloest").length : 0;
+  return antwort("gruen", "ok", `${titel} ${STUFE_WORT[stufe]}${mit ? ` mit ${mit} ${mit === 1 ? "Kiste" : "Kisten"}` : ""}.${WARTET}`, true);
 }
 
-/** Kisten des Spiels, die in dieser Stufe noch fehlen (ohne aufgelöste), gescannte ohne Netz eingerechnet. */
-export function kistenOffen(vorrat: Vorrat, offen: OffenerScan[], stufe: "verladen" | "angekommen"): VorratKiste[] {
+/**
+ * Was in dieser Stufe noch fehlt (ohne aufgelöste), gescannte ohne Netz eingerechnet. Eine Kiste auf einem
+ * Ladungsträger gilt als gescannt, sobald der Ladungsträger gescannt ist. Bei der Kontrolle zählen nur Kisten.
+ */
+export function kistenOffen(vorrat: Vorrat, offen: OffenerScan[], stufe: KistenStufe): VorratKiste[] {
   const gescannt = new Set(offen.filter((s) => s.art === "kiste" && s.stufe === stufe).map((s) => (s as { code: string }).code));
-  return vorrat.kisten.filter((k) => k.zustand !== "aufgeloest" && !NACH[stufe].includes(k.zustand) && !gescannt.has(k.code));
+  if (stufe === "kontrolle") return vorrat.kisten.filter((k) => k.zustand !== "aufgeloest" && !k.traeger && !k.kontrolliert && !gescannt.has(k.code));
+  return vorrat.kisten.filter((k) => k.zustand !== "aufgeloest" && !NACH[stufe].includes(k.zustand) && !gescannt.has(k.code) && !(k.auf_traeger && gescannt.has(k.auf_traeger)));
 }
 
 /**

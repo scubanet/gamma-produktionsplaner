@@ -7,7 +7,7 @@ type T = Database["public"]["Tables"];
 export type Anlass = Pick<
   T["anlass"]["Row"],
   | "id" | "nummer" | "name" | "kunde" | "datum" | "datum_bis" | "ort" | "gaeste" | "vorlauf_tage"
-  | "saison_id" | "status" | "betrieb" | "angebotsform" | "bemerkung" | "produktion"
+  | "saison_id" | "status" | "betrieb" | "angebotsform" | "bemerkung" | "produktion" | "sicherheitskontrolle"
 >;
 export type Service = T["service"]["Row"];
 export type Menuelinie = T["menuelinie"]["Row"];
@@ -16,7 +16,7 @@ export type LinieKomponente = T["menuelinie_komponente"]["Row"];
 export type Karte = T["karte"]["Row"];
 export type KartenPosition = T["karte_position"]["Row"];
 
-export const ANLASS_SPALTEN = "id, nummer, name, kunde, datum, datum_bis, ort, gaeste, vorlauf_tage, saison_id, status, betrieb, angebotsform, bemerkung, produktion";
+export const ANLASS_SPALTEN = "id, nummer, name, kunde, datum, datum_bis, ort, gaeste, vorlauf_tage, saison_id, status, betrieb, angebotsform, bemerkung, produktion, sicherheitskontrolle";
 
 /** Status ausser «offerte»: Offerten werden unter Offerten geführt und über «Offerte bestätigen» zum Anlass. */
 export const STATUS: { wert: string; label: string; pill: "ok" | "info" | "warn" | "neutral" }[] = [
@@ -38,6 +38,8 @@ export const produktionLabel = (p: string) => PRODUKTION.find((x) => x.wert === 
 export type Kopf = {
   nummer: string; name: string; kunde: string; datum: string; datum_bis: string; ort: string; gaeste: string;
   vorlauf_tage: string; saison_id: string; status: string; betrieb: string; angebotsform: string; bemerkung: string; produktion: string;
+  /** Jede Kiste wird am Zugang einzeln geröntgt (z.B. WEF Davos): Scan «Kontrolle», Hinweis bei Paletten. */
+  sicherheitskontrolle: boolean;
 };
 
 const text = (v: string | null | undefined) => v ?? "";
@@ -48,7 +50,7 @@ export function kopfAus(a: Anlass): Kopf {
     nummer: text(a.nummer), name: a.name, kunde: text(a.kunde), datum: text(a.datum), datum_bis: text(a.datum_bis),
     ort: text(a.ort), gaeste: a.gaeste === null ? "" : String(a.gaeste), vorlauf_tage: String(a.vorlauf_tage),
     saison_id: text(a.saison_id), status: a.status, betrieb: text(a.betrieb), angebotsform: text(a.angebotsform), bemerkung: text(a.bemerkung),
-    produktion: a.produktion,
+    produktion: a.produktion, sicherheitskontrolle: !!a.sicherheitskontrolle,
   };
 }
 
@@ -85,6 +87,7 @@ export function kopfUpdate(k: Kopf): { update: T["anlass"]["Update"] } | { fehle
       nummer: leer(k.nummer), name: k.name.trim(), kunde: leer(k.kunde), datum: k.datum || null, datum_bis: k.datum_bis || null,
       ort: leer(k.ort), gaeste, vorlauf_tage: vorlauf, saison_id: klein ? null : k.saison_id || null, status: k.status, produktion: k.produktion,
       betrieb: k.betrieb || null, angebotsform: k.angebotsform || null, bemerkung: leer(k.bemerkung),
+      sicherheitskontrolle: k.sicherheitskontrolle,
     },
   };
 }

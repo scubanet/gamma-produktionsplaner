@@ -468,3 +468,15 @@ Auftrag Dominik (01.12.2026), Spezifikation `docs/spezifikation-kleinanlaesse.md
 - Kürzel beim Abhaken (Heute, Küchenpass) in den Spalten `kuerzel`; `termin_erledigen(termin, kuerzel)`.
 - Sicherung: `.github/workflows/sicherung.yml`, Secrets `SICHERUNG_DB_URL` und `SICHERUNG_PASSPHRASE` nötig.
 - Offen: Preise für die Stufe Küche auch in der Datenbank sperren (Preis-Spalten in `artikel`, `anlass`, `geraet`, `karte_position`, `kategorie`, `betrieb`, `service_artikel` und die Views darauf).
+
+## Nachtrag 05.12.2026: Rollwagen, Beipack, Palette, Sicherheitskontrolle (Migration 20261205120000)
+
+Wunsch Dominik 05.12.2026, Vorschlag im Claude Doc «Vorschlag: Verpacken mit Rollwagen, Beipack und Palette», Freigabe «super bau das alles so».
+
+- Ladungsträger sind Zeilen in `kiste` mit Gebinde-Art `rollwagen` oder `palette` (`kiste.traeger`). Kisten stehen über `auf_traeger_id` darauf, ein Beipack (IFCO, gemischt) hängt über `beipack_zu_id` an einer Kiste oder Kühlbox. Ein Scan des Ladungsträgers beim Verladen oder bei der Ankunft bucht alle Kisten darauf mit (ein Scan-Eintrag pro Kiste).
+- Palette: `kiste_aufladen`, `kiste_abladen`, `palette_einrollen`, `palette_oeffnen` (mit Grund). Paletten gehen über alle Services desselben Anlasses (Annahme), Rollwagen nur im eigenen Service. TK und gekühlt gemischt ist ein gelber Hinweis.
+- Sicherheitskontrolle (WEF, Annahme zur Lesart «Wiff»): `anlass.sicherheitskontrolle`, Scan-Stufe `kontrolle` pro Kiste (ändert den Zustand nicht), Hinweis bei Paletten.
+- Gewicht: View `ladeliste` mit `brutto_kg` (Kisten mit Tara + Ware direkt darauf + Tara des Ladungsträgers), `ladung_kg` (ohne Tara des Ladungsträgers). Tara von Rollwagen und Palette noch nicht erfasst: die App zeigt «… kg Ladung + Tara [Gewicht]».
+- Freitags-Etiketten: pg_cron `rollwagen-freitag` ruft `rollwagen_freitag()` auf, das um 14:00 Zürcher Zeit pro Service bestätigter Anlässe bis Ende nächster Woche einen Rollwagen anlegt (Etikett in die Druckwarteschlange). Neu bestätigte Anlässe und neue Services in diesem Zeitraum bekommen ihren Wagen per Trigger; `rollwagen_jetzt()` für den Knopf. «Heute» zeigt bei der Routine «Wagen bereitstellen» den Stand der Etiketten.
+- App: Scannen mit Stufen «Aufladen» (Rollwagen, Palette, Einrollen, Gesamtgewicht) und «Kontrolle» (nur bei Sicherheitskontrolle), Knopf «Beipack» beim Packen, Liste «Gepackt» und «Soll laut Packliste» (`components/packen/PackStand.tsx`). Planer: `/packliste/rollwagen/`, `/packliste/ladeliste/` (Palettenschein und Kistenliste zum Drucken), Häkchen «Sicherheitskontrolle» am Anlass.
+- Offen bei Dominik: Lesart WEF, Rollwagen fest nummeriert, Palette pro Transport, TK und gekühlt trennen, Tara der Gebinde, Leergut im Rückschub.

@@ -27,7 +27,7 @@ const sr = (text: string) => <span className="pl-sr">{text}</span>;
 async function laden(slug: string): Promise<{ rezept: Rezept | null; offen: Punkt[]; geraete: Geraet[]; gebinde: Gebinde[]; admin: boolean; formular: RezeptFormular }> {
   const [ge, gb] = await Promise.all([
     supabase.from("geraet").select("id, name").order("name"),
-    supabase.from("gebinde").select("id, name").eq("aktiv", true).order("name"),
+    supabase.from("gebinde").select("id, name").eq("aktiv", true).not("art", "in", "(rollwagen,palette)").order("name"),
   ]);
   if (ge.error) throw ge.error;
   if (gb.error) throw gb.error;
