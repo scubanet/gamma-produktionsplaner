@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, Notice, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
-import { STATUS, statusLabel, statusPill, zeitraum } from "@/lib/anlass";
+import { FILTER, FILTER_OFFEN, imFilter, statusLabel, statusPill, zeitraum } from "@/lib/anlass";
 import type { Database } from "@/lib/database.types";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
@@ -24,14 +24,14 @@ export default function Anlaesse() {
   const planen = darf(useStufe(), "planen");
   const [zeilen, setZeilen] = useState<Zeile[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(FILTER_OFFEN);
   const [legtAn, setLegtAn] = useState(false);
 
   useEffect(() => {
     laden().then(setZeilen, (e: Error) => setFehler(`Anlässe nicht geladen: ${fehlerText(e)}`));
   }, []);
 
-  const sichtbar = useMemo(() => (zeilen ?? []).filter((z) => !status || z.status === status), [zeilen, status]);
+  const sichtbar = useMemo(() => (zeilen ?? []).filter((z) => imFilter(z.status ?? "", status)), [zeilen, status]);
 
   async function neu() {
     setLegtAn(true);
@@ -63,11 +63,11 @@ export default function Anlaesse() {
       <div className="pl-grid-3">
         <Select
           id="status"
-          label="Status"
+          label="Anzeigen"
           value={status}
           onChange={setStatus}
-          options={[{ value: "", label: "Alle Status" }, ...STATUS.map((s) => ({ value: s.wert, label: s.label }))]}
-          hint={planen ? "Offerten stehen unter Offerten und werden dort bestätigt." : undefined}
+          options={FILTER.map((f) => ({ value: f.value, label: f.label }))}
+          hint="Am Morgen nach dem letzten Service geht ein Anlass von selbst auf «Durchgeführt» und steht dann im Archiv."
         />
       </div>
 
@@ -108,7 +108,7 @@ export default function Anlaesse() {
             />
           ) : (
             zeilen.length ? (
-              <EmptyState title="Keine Anlässe mit diesem Status" actionLabel="Filter zurücksetzen" onAction={() => setStatus("")} />
+              <EmptyState title="Keine Anlässe in dieser Ansicht" actionLabel="Alle anzeigen" onAction={() => setStatus("alle")} />
             ) : planen ? (
               <EmptyState title="Noch keine Anlässe" actionLabel="Ersten Anlass erfassen" icon="plus" onAction={neu} />
             ) : (
