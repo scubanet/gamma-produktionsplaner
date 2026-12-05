@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FILTER, imFilter } from "../lib/anlass";
-import { auswahlAus, auswahlZusatz, startService, type AuswahlZeile } from "../lib/packliste";
+import { abschlussTitel, auswahlAus, auswahlZusatz, begriff, startService, type AuswahlZeile } from "../lib/packliste";
 
 const zeile = (id: string, datum: string | null, vorbei: boolean, grund = "offen", status = "bestaetigt"): AuswahlZeile => ({
   id, name: "Apéro", datum, reihenfolge: 1, anlass_id: "a", anlass: "Leidessen Roffi", anlass_status: status,
-  sicherheitskontrolle: null, anlass_ende: datum, kisten_offen: 0, vorbei, grund,
+  sicherheitskontrolle: null, anlass_ende: datum, kisten_offen: 0, vorbei, grund, produktion: "anlass",
 });
 
 describe("Auswahl der Services (service_auswahl)", () => {
@@ -43,5 +43,24 @@ describe("Filter der Anlassliste", () => {
     expect(imFilter("abgerechnet", "alle")).toBe(true);
     expect(imFilter("option", "bestaetigt")).toBe(false);
     expect(imFilter("bestaetigt", "unbekannt")).toBe(true);
+  });
+});
+
+describe("Begriff: «Spiel» nur beim Spengler Cup", () => {
+  it("nennt den Service eines Kleinanlasses «Anlass»", () => {
+    const [s] = auswahlAus([zeile("roffi", "2026-12-05", false)]);
+    expect(begriff(s).wort).toBe("Anlass");
+    expect(`${begriff(s).wort} abschliessen`).toBe("Anlass abschliessen");
+    expect(begriff(s).zuDiesem).toBe("zu diesem Anlass");
+    expect(abschlussTitel(s)).toBe("Leidessen Roffi");
+  });
+  it("nennt den Service einer Saison mit Wellen «Spiel»", () => {
+    const [s] = auswahlAus([{ ...zeile("sc", "2026-12-26", false), anlass: "Spengler Cup", name: "Spiel 1", produktion: "wellen" }]);
+    expect(begriff(s).wort).toBe("Spiel");
+    expect(begriff(s).dieses).toBe("dieses Spiels");
+    expect(abschlussTitel(s)).toBe("Spiel 1");
+  });
+  it("sagt ohne gewählten Service «Anlass»", () => {
+    expect(begriff(null).wort).toBe("Anlass");
   });
 });

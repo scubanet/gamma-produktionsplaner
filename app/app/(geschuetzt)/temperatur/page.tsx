@@ -288,7 +288,7 @@ export default function Temperaturkontrolle() {
       >
         <p className="pl-small">
           Gemessen wird beim Verladen und bei der Ankunft auf der Seite «Scannen»: Kiste scannen, dann «Temperatur messen». Stichprobe intern im Produkt,
-          eine Kiste pro Spiel und Transportart. Grenzen:{" "}
+          eine Kiste pro Service und Transportart. Grenzen:{" "}
           {grenzen.map((g, i) => (
             <span key={g.transportart}>
               {i ? ", " : ""}
@@ -298,7 +298,7 @@ export default function Temperaturkontrolle() {
           .
         </p>
         <div className="pl-grid-2 pl-print-hide">
-          <Select id="transport-spiel" label="Spiel" value={spielFilter} onChange={setSpielFilter} options={[{ value: "", label: "Alle Spiele" }, ...spiele]} />
+          <Select id="transport-spiel" label="Anlass und Service" value={spielFilter} onChange={setSpielFilter} options={[{ value: "", label: "Alle" }, ...spiele]} />
         </div>
         {transport ? (
           transportZeilen.length ? (

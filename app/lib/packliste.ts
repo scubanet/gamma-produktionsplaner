@@ -337,6 +337,8 @@ export type AuswahlService = {
   vorbei: boolean;
   /** Warum der Service in der Auswahl steht: «offen», «1 Kiste nicht abgeschlossen», «Rückschub bis 12.12.». */
   grund: string;
+  /** «wellen»: Saison mit Wellen (Spengler Cup), «anlass»: Kleinanlass. Bestimmt die Beschriftung, siehe begriff(). */
+  produktion: string;
   anlass: { name: string; status: string; sicherheitskontrolle: boolean };
 };
 
@@ -350,10 +352,37 @@ export function auswahlAus(zeilen: AuswahlZeile[]): AuswahlService[] {
           reihenfolge: z.reihenfolge ?? 0,
           vorbei: !!z.vorbei,
           grund: z.grund ?? "offen",
+          produktion: z.produktion ?? "anlass",
           anlass: { name: z.anlass ?? "[Anlass]", status: z.anlass_status ?? "", sicherheitskontrolle: !!z.sicherheitskontrolle },
         }]
       : [],
   );
+}
+
+/**
+ * Wie ein Service heisst: beim Spengler Cup (Saison mit Wellen) «Spiel», sonst ist er einfach der Anlass
+ * (Dominik, 05.12.2026). Ohne gewählten Service gilt «Anlass».
+ */
+export type Begriff = {
+  wort: "Spiel" | "Anlass";
+  /** Genitiv: «des Spiels» / «des Anlasses». */
+  des: string;
+  /** Genitiv: «dieses Spiels» / «dieses Anlasses». */
+  dieses: string;
+  /** Dativ: «zu diesem Spiel» / «zu diesem Anlass». */
+  zuDiesem: string;
+  /** Akkusativ: «dieses Spiel» / «diesen Anlass». */
+  diesen: string;
+};
+export function begriff(s: { produktion?: string | null } | null | undefined): Begriff {
+  return s?.produktion === "wellen"
+    ? { wort: "Spiel", des: "des Spiels", dieses: "dieses Spiels", zuDiesem: "zu diesem Spiel", diesen: "dieses Spiel" }
+    : { wort: "Anlass", des: "des Anlasses", dieses: "dieses Anlasses", zuDiesem: "zu diesem Anlass", diesen: "diesen Anlass" };
+}
+
+/** Titel im Abschluss: beim Spengler Cup der Service («Spiel 3»), sonst der Anlass («Leidessen Roffi»). */
+export function abschlussTitel(s: { name: string; produktion?: string | null; anlass: { name: string } }): string {
+  return begriff(s).wort === "Spiel" ? s.name : s.anlass.name;
 }
 
 /** Start der Auswahl: der nächste Service, der nicht vorbei ist; sind alle vorbei, der letzte. */
