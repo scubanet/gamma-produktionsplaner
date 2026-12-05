@@ -2053,6 +2053,7 @@ export type Database = {
       }
       komponente: {
         Row: {
+          ab_lager: boolean
           bemerkung: string | null
           cf_stufe: number | null
           hauptartikel_id: string | null
@@ -2073,6 +2074,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ab_lager?: boolean
           bemerkung?: string | null
           cf_stufe?: number | null
           hauptartikel_id?: string | null
@@ -2092,6 +2094,7 @@ export type Database = {
           rezept_id?: string | null
         }
         Update: {
+          ab_lager?: boolean
           bemerkung?: string | null
           cf_stufe?: number | null
           hauptartikel_id?: string | null
@@ -7210,6 +7213,7 @@ export type Database = {
       }
       komponente_zuteilung: {
         Row: {
+          ab_lager: boolean | null
           bemerkung: string | null
           cf_stufe: number | null
           haltbarkeit_tage: number | null
@@ -7232,6 +7236,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ab_lager?: boolean | null
           bemerkung?: string | null
           cf_stufe?: number | null
           haltbarkeit_tage?: never
@@ -7253,6 +7258,7 @@ export type Database = {
           status?: never
         }
         Update: {
+          ab_lager?: boolean | null
           bemerkung?: string | null
           cf_stufe?: number | null
           haltbarkeit_tage?: never

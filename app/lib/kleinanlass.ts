@@ -91,9 +91,10 @@ export function anlassNachKategorie(zeilen: AnlassZeile[]): { kategorie: string;
   return [...m.entries()].map(([kategorie, zeilen]) => ({ kategorie, zeilen }));
 }
 
-/** Kennzeichen der Zeile wie «ohne Welle» im Wellenplan: Zukauf, à la minute vor Ort, Systemzuteilung offen. */
+/** Kennzeichen der Zeile wie «ohne Welle» im Wellenplan: Zukauf, aus dem Lager, à la minute vor Ort, Systemzuteilung offen. */
 export function artText(art: string | null): string | null {
   if (art === "zukauf") return "Zukauf";
+  if (art === "lager") return "aus dem Lager";
   if (art === "vor_ort") return "à la minute vor Ort";
   if (art === "offen") return "Systemzuteilung offen";
   return null;
