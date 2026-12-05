@@ -76,7 +76,8 @@ export default function Einkauf() {
       .from("anlass")
       .select("id, name, datum")
       .eq("produktion", "anlass")
-      .in("status", ["bestaetigt", "durchgefuehrt"])
+      // Nur offene: durchgeführte Anlässe (automatisch am Morgen nach dem letzten Service) brauchen keinen Einkauf mehr.
+      .eq("status", "bestaetigt")
       .order("datum")
       .then(({ data }) => setKleinanlaesse((data ?? []) as Kleinanlass[]), () => {});
   }, []);

@@ -118,7 +118,7 @@ export function AnlassKopf({ anlass, stamm, onGespeichert, onFehler }: {
             />
           )}
           <TextField id="vorlauf" label="Vorlauf (Tage)" numeric value={k.vorlauf_tage} onChange={(e) => set({ vorlauf_tage: wert(e) })} hint="Anlieferung vor dem ersten Tag" />
-          <Select id="status" label="Status" value={k.status} onChange={(v) => set({ status: v })} options={STATUS.map((s) => ({ value: s.wert, label: s.label }))} />
+          <Select id="status" label="Status" value={k.status} onChange={(v) => set({ status: v })} options={STATUS.map((s) => ({ value: s.wert, label: s.label }))} hint="Geht am Morgen nach dem letzten Service von selbst auf «Durchgeführt». Zurück auf «Bestätigt» gesetzt, bleibt der Anlass offen." />
           <Select
             id="betrieb"
             label="Betrieb"

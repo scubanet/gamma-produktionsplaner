@@ -13,7 +13,7 @@ import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
   abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
-  rueckschubStand, rueckschubText, serviceLabel, standText,
+  auswahlAus, auswahlZusatz, rueckschubStand, rueckschubText, serviceLabel, standText, startService, type AuswahlService,
   type Fortschritt, type Lade, type Position, type RueckPosition, type ScanAntwort, type Zeile,
 } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
@@ -23,7 +23,7 @@ import {
   type KistenStufe, type OffenerScan, type ScanInhalt, type ScanStufe, type Vorrat,
 } from "@/lib/scan-offline";
 
-type Spiel = { id: string; name: string; datum: string | null; anlass: { name: string; status: string; sicherheitskontrolle?: boolean | null } };
+type Spiel = AuswahlService;
 type Gebinde = { id: string; name: string; art: string };
 type Modus = ScanStufe | "aufladen" | "rueckschub" | "nachschlagen";
 type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
@@ -129,7 +129,7 @@ export default function Scannen() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status, sicherheitskontrolle)").order("datum").order("reihenfolge"),
+      supabase.from("service_auswahl").select("*").order("datum", { nullsFirst: false }).order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
       offeneLesen(),
       supabase.from("packliste_fortschritt").select("*"),
@@ -138,9 +138,10 @@ export default function Scannen() {
         // Fehlt der Fortschritt (Migration noch nicht eingespielt), steht er einfach nicht in der Auswahl.
         if (!f.error) setFortschritte(new Map((f.data ?? []).map((x) => [x.service_id ?? "", x])));
         if (s.error || g.error) return setFehler(fehlerText(s.error ?? g.error));
-        const liste = (s.data as unknown as Spiel[]).filter((x) => x.anlass.status !== "offerte");
+        // Ohne Offerten und ohne abgeschlossene Anlässe (View service_auswahl); Start beim nächsten Service.
+        const liste = auswahlAus(s.data ?? []);
         setSpiele(liste);
-        setSpielId((alt) => alt || liste[0]?.id || "");
+        setSpielId((alt) => alt || startService(liste));
         setGebinde(g.data ?? []);
         setOffen(o);
       },
@@ -509,7 +510,7 @@ export default function Scannen() {
           fehler ? null : <Skeleton variant="karte" label="Spiele werden geladen" />
         ) : spiele.length ? (
           <>
-            <Select id="scannen-spiel" label="Anlass und Service" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: serviceLabel({ anlass: s.anlass.name, service: s.name, datum: s.datum }, fortschritte.get(s.id)) }))} />
+            <Select id="scannen-spiel" label="Anlass und Service" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: [serviceLabel({ anlass: s.anlass.name, service: s.name, datum: s.datum }, fortschritte.get(s.id)), auswahlZusatz(s)].filter(Boolean).join(" · ") }))} />
             <div className="pl-stack">
               {sichtbareStufen.map((s) => (
                 <Card key={s.modus} title={s.titel} meta={s.text} actions={<Button variant={s.modus === "nachschlagen" ? "secondary" : "primary"} ariaLabel={`${s.titel} starten`} onClick={() => starten(s.modus)}>Starten</Button>} />

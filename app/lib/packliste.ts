@@ -324,3 +324,44 @@ export function etikettStand(r: { code: string | null; druck_status: string | nu
   if (!r.druck_status) return { text: "kein Druckauftrag", pill: "warn" };
   return { text: "wartet auf den Drucker", pill: "info" };
 }
+
+// --- Auswahl der Services (Migration 20261205191544 anlass_abschluss) -----------------------------------------------
+// Welche Services Packliste und Scannen anbieten, entscheidet die View service_auswahl: offene Anlässe immer,
+// durchgeführte noch 7 Tage (Rückschub) und solange eine Kiste nicht abgeschlossen ist.
+export type AuswahlZeile = V["service_auswahl"]["Row"];
+export type AuswahlService = {
+  id: string;
+  name: string;
+  datum: string | null;
+  reihenfolge: number;
+  vorbei: boolean;
+  /** Warum der Service in der Auswahl steht: «offen», «1 Kiste nicht abgeschlossen», «Rückschub bis 12.12.». */
+  grund: string;
+  anlass: { name: string; status: string; sicherheitskontrolle: boolean };
+};
+
+export function auswahlAus(zeilen: AuswahlZeile[]): AuswahlService[] {
+  return zeilen.flatMap((z) =>
+    z.id
+      ? [{
+          id: z.id,
+          name: z.name ?? "[Service]",
+          datum: z.datum,
+          reihenfolge: z.reihenfolge ?? 0,
+          vorbei: !!z.vorbei,
+          grund: z.grund ?? "offen",
+          anlass: { name: z.anlass ?? "[Anlass]", status: z.anlass_status ?? "", sicherheitskontrolle: !!z.sicherheitskontrolle },
+        }]
+      : [],
+  );
+}
+
+/** Start der Auswahl: der nächste Service, der nicht vorbei ist; sind alle vorbei, der letzte. */
+export function startService(liste: AuswahlService[]): string {
+  return (liste.find((s) => !s.vorbei) ?? liste[liste.length - 1])?.id ?? "";
+}
+
+/** Zusatz in der Auswahl für Services, die vorbei sind (Rückschub, Kisten offen). */
+export function auswahlZusatz(s: AuswahlService): string | null {
+  return s.vorbei && s.grund !== "offen" ? s.grund : null;
+}

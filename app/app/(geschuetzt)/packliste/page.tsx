@@ -12,11 +12,11 @@ import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
-  entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, transportartText,
-  type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
+  auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, startService, transportartText,
+  type AuswahlService, type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
 } from "@/lib/packliste";
 
-type Spiel = { id: string; name: string; datum: string | null; reihenfolge: number; anlass: { name: string; status: string } };
+type Spiel = AuswahlService;
 type Gebinde = { id: string; name: string; art: string };
 type Beutel = { id: string; seriennummer: string; menge: number; einheit: string; klaeren: string | null; kiste_id: string | null; charge: { verbrauchen_bis: string } | null };
 type Daten = { zeilen: Zeile[]; ohne: OhneEtikett[]; kisten: Kiste[]; gewicht: KisteGewicht[]; logistik: Logistik[]; beutel: Beutel[] };
@@ -63,20 +63,20 @@ function Seite() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from("service").select("id, name, datum, reihenfolge, anlass!inner(name, status)").order("datum").order("reihenfolge"),
+      supabase.from("service_auswahl").select("*").order("datum", { nullsFirst: false }).order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
     ]).then(
       ([s, g]) => {
         if (s.error || g.error) return setFehler(fehlerText(s.error ?? g.error));
-        // Offerten sind noch keine Anlässe: gepackt wird erst für bestätigte.
-        setSpiele((s.data as unknown as Spiel[]).filter((x) => x.anlass.status !== "offerte"));
+        // Ohne Offerten und ohne abgeschlossene Anlässe (View service_auswahl).
+        setSpiele(auswahlAus(s.data ?? []));
         setGebinde(g.data ?? []);
       },
       (e: Error) => setFehler(fehlerText(e)),
     );
   }, []);
 
-  const spielId = gewaehlt || spiele?.[0]?.id || "";
+  const spielId = gewaehlt && (!spiele || spiele.some((s) => s.id === gewaehlt)) ? gewaehlt : startService(spiele ?? []);
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
 
   const neuLaden = useCallback(
@@ -282,7 +282,8 @@ function Seite() {
                   setErgebnis(null);
                   router.replace(`/packliste/?service=${v}`);
                 }}
-                options={spiele.map((s) => ({ value: s.id, label: `${s.anlass.name} · ${s.name}${s.datum ? ` · ${formatDatum(s.datum)}` : ""}` }))}
+                options={spiele.map((s) => ({ value: s.id, label: [s.anlass.name, s.name, s.datum ? formatDatum(s.datum) : null, auswahlZusatz(s)].filter(Boolean).join(" · ") }))}
+                hint="Vergangene Anlässe bleiben bis zum Rückschub und bis alle Kisten abgeschlossen sind."
               />
             ) : fehler ? null : (
               <Skeleton variant="zeile" label="Spiele werden geladen" />

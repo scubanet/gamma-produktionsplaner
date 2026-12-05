@@ -155,6 +155,7 @@ export type Database = {
           betrieb: string | null
           datum: string | null
           datum_bis: string | null
+          durchgefuehrt_am: string | null
           gaeste: number | null
           id: string
           kunde: string | null
@@ -175,6 +176,7 @@ export type Database = {
           betrieb?: string | null
           datum?: string | null
           datum_bis?: string | null
+          durchgefuehrt_am?: string | null
           gaeste?: number | null
           id?: string
           kunde?: string | null
@@ -194,6 +196,7 @@ export type Database = {
           betrieb?: string | null
           datum?: string | null
           datum_bis?: string | null
+          durchgefuehrt_am?: string | null
           gaeste?: number | null
           id?: string
           kunde?: string | null
@@ -9374,6 +9377,23 @@ export type Database = {
           },
         ]
       }
+      service_auswahl: {
+        Row: {
+          anlass: string | null
+          anlass_ende: string | null
+          anlass_id: string | null
+          anlass_status: string | null
+          datum: string | null
+          grund: string | null
+          id: string | null
+          kisten_offen: number | null
+          name: string | null
+          reihenfolge: number | null
+          sicherheitskontrolle: boolean | null
+          vorbei: boolean | null
+        }
+        Relationships: []
+      }
       service_komponente_bedarf: {
         Row: {
           anlass_id: string | null
@@ -10650,6 +10670,8 @@ export type Database = {
       }
     }
     Functions: {
+      anlaesse_abschliessen: { Args: Record<PropertyKey, never>; Returns: number }
+      anlass_ende: { Args: { p_anlass: string }; Returns: string }
       anlass_geschirr_vorschlagen: {
         Args: { p_anlass: string }
         Returns: number

@@ -25,6 +25,19 @@ export const STATUS: { wert: string; label: string; pill: "ok" | "info" | "warn"
   { wert: "durchgefuehrt", label: "Durchgeführt", pill: "info" },
   { wert: "abgerechnet", label: "Abgerechnet", pill: "neutral" },
 ];
+/** Filter der Anlassliste: «Offen» (Standard), «Archiv» und «Alle», danach die einzelnen Status. */
+export const FILTER_OFFEN = "";
+export const FILTER: { value: string; label: string; status: string[] | null }[] = [
+  { value: FILTER_OFFEN, label: "Offen (Option, Bestätigt)", status: ["option", "bestaetigt"] },
+  { value: "archiv", label: "Archiv (Durchgeführt, Abgerechnet)", status: ["durchgefuehrt", "abgerechnet"] },
+  { value: "alle", label: "Alle Status", status: null },
+  ...STATUS.map((s) => ({ value: s.wert, label: `Nur ${s.label}`, status: [s.wert] })),
+];
+export function imFilter(status: string, filter: string): boolean {
+  const f = FILTER.find((x) => x.value === filter) ?? FILTER[0];
+  return f.status === null || f.status.includes(status);
+}
+
 export const statusLabel = (s: string) => STATUS.find((x) => x.wert === s)?.label ?? s;
 export const statusPill = (s: string) => STATUS.find((x) => x.wert === s)?.pill ?? "neutral";
 
