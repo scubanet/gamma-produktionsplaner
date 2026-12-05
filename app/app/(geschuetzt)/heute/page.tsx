@@ -16,7 +16,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, bezugVon, bisTag, buendeln, mengenText, mengeVon, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
@@ -193,6 +193,47 @@ export default function Heute() {
   const tagOptionen = [{ value: heute, label: "Heute" }, ...naechste.map((t) => ({ value: t, label: tagKurz(t) }))];
   if (!tagOptionen.some((o) => o.value === tag)) tagOptionen.push({ value: tag, label: tagKurz(tag) });
 
+  /** Eine Aufgabe zum Abhaken; im Bündel steht vorne die Menge statt des Namens (der steht im Kopf des Bündels). */
+  function zeile(z: TagesZeile, imBuendel: boolean) {
+    const fertig = istErledigt(z);
+    const hinweis = statusText(z.status);
+    const text = (
+      <span className="pl-pass__text">
+        <span className="pl-pass__name">{imBuendel ? mengeVon(z) : z.titel}</span>
+        <span className="pl-pass__lager">
+          {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
+          <span>{imBuendel ? bezugVon(z) : z.detail}</span>
+          {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
+          {hinweis ? <span>{hinweis}</span> : null}
+        </span>
+        {z.herleitung?.startsWith("Annahme") ? (
+          <span className="pl-small pl-assumed" title={z.herleitung}>{z.herleitung}</span>
+        ) : null}
+      </span>
+    );
+    return (
+      <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={z.herleitung ?? undefined}>
+        {abhakbar(z) ? (
+          <label className="pl-pass__haken">
+            <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+            {text}
+          </label>
+        ) : (
+          <div className="pl-pass__haken">
+            <input type="checkbox" checked={fertig} disabled aria-label={`${z.titel}: erledigt sich über die Seite`} />
+            {text}
+          </div>
+        )}
+        {planen && herkunftVon(z) ? (
+          <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
+            Einplanen
+          </button>
+        ) : null}
+        {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
+      </div>
+    );
+  }
+
   return (
     <>
       <header className={druckListen ? "pl-head pl-print-hide" : "pl-head"}>
@@ -267,45 +308,24 @@ export default function Heute() {
             {gruppen.map((g) => (
               <section key={g.titel}>
                 <h2 className="pl-section-title">{g.titel} · {stand(g.zeilen).erledigt} / {g.zeilen.length}</h2>
-                {g.zeilen.map((z) => {
-                  const fertig = istErledigt(z);
-                  const hinweis = statusText(z.status);
-                  const text = (
-                    <span className="pl-pass__text">
-                      <span className="pl-pass__name">{z.titel}</span>
-                      <span className="pl-pass__lager">
-                        {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
-                        <span>{z.detail}</span>
-                        {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
-                        {hinweis ? <span>{hinweis}</span> : null}
-                      </span>
-                      {z.herleitung?.startsWith("Annahme") ? (
-                        <span className="pl-small pl-assumed" title={z.herleitung}>{z.herleitung}</span>
-                      ) : null}
-                    </span>
-                  );
-                  return (
-                    <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={z.herleitung ?? undefined}>
-                      {abhakbar(z) ? (
-                        <label className="pl-pass__haken">
-                          <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
-                          {text}
-                        </label>
-                      ) : (
-                        <div className="pl-pass__haken">
-                          <input type="checkbox" checked={fertig} disabled aria-label={`${z.titel}: erledigt sich über die Seite`} />
-                          {text}
-                        </div>
-                      )}
-                      {planen && herkunftVon(z) ? (
-                        <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
-                          Einplanen
-                        </button>
-                      ) : null}
-                      {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
+                {buendeln(g.zeilen).map((b) =>
+                  b.zeilen.length === 1 ? (
+                    zeile(b.zeilen[0], false)
+                  ) : (
+                    <div key={b.schluessel} role="group" aria-label={`${b.titel}: ${b.zeilen.length} Positionen`}>
+                      <div className="pl-list-row">
+                        <span className="pl-pass__text">
+                          <span className="pl-pass__name">{b.titel}</span>
+                          <span className="pl-pass__lager">
+                            <span>{mengenText(b)}</span>
+                            <span>{b.zeilen.length} Positionen, je einzeln abhaken</span>
+                          </span>
+                        </span>
+                      </div>
+                      {b.zeilen.map((z) => zeile(z, true))}
                     </div>
-                  );
-                })}
+                  ),
+                )}
               </section>
             ))}
             <p className="pl-small">
@@ -390,7 +410,7 @@ function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false 
               { key: "kuerzel", label: "Kürzel" },
               { key: "um", label: "Uhrzeit" },
             ]}
-            rows={g.zeilen.map((z) => ({
+            rows={buendeln(g.zeilen).flatMap((b) => b.zeilen).map((z) => ({
               id: z.schluessel,
               haken: istErledigt(z) ? "☑" : "☐",
               titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,

@@ -160,3 +160,36 @@ export function zielVon(z: { link: string | null; anlass_id: string | null }): s
   if (!z.anlass_id || !z.link.startsWith("/kueche/") || !z.link.includes("ansicht=anlaesse") || z.link.includes("anlass=")) return z.link;
   return `${z.link}&anlass=${encodeURIComponent(z.anlass_id)}`;
 }
+
+/** Gleiche Produktion (dieselbe Komponente) aus mehreren Anlässen oder Terminen, oder eine einzelne Aufgabe. */
+export type Buendel = { schluessel: string; titel: string; zeilen: TagesZeile[] };
+
+/**
+ * Produktionszeilen derselben Komponente zusammenfassen (Wunsch Dominik, 05.12.2026: zweimal «Sandwich Personalessen»).
+ * Jede Zeile behält ihr eigenes Häkchen (pro Anlass bzw. Termin); das Bündel steht dort, wo seine erste Zeile stand.
+ */
+export function buendeln(zeilen: TagesZeile[]): Buendel[] {
+  const liste: Buendel[] = [];
+  const nachKomponente = new Map<string, Buendel>();
+  for (const z of zeilen) {
+    const k = z.bereich === "produktion" && z.komponente_id ? z.komponente_id : null;
+    const da = k ? nachKomponente.get(k) : undefined;
+    if (da) {
+      da.zeilen.push(z);
+      continue;
+    }
+    const b: Buendel = { schluessel: z.schluessel, titel: z.titel, zeilen: [z] };
+    liste.push(b);
+    if (k) nachKomponente.set(k, b);
+  }
+  return liste;
+}
+
+/** Menge einer Produktionszeile (erster Teil von «detail», z. B. «1.35 kg»). */
+export const mengeVon = (z: Pick<TagesZeile, "detail">) => (z.detail ?? "").split(" · ")[0] || "[Menge]";
+
+/** Die Mengen eines Bündels nebeneinander, z. B. «1.35 kg + 0.45 kg» (die App rechnet nicht zusammen). */
+export const mengenText = (b: Buendel) => b.zeilen.map(mengeVon).join(" + ");
+
+/** Detail einer Zeile im Bündel ohne die Menge vorne (die steht schon in der Zeile), z. B. «Adventsapéro Gut Altstad Meggen». */
+export const bezugVon = (z: Pick<TagesZeile, "detail">) => (z.detail ?? "").split(" · ").slice(1).join(" · ");

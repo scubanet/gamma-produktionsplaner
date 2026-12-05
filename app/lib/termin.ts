@@ -41,3 +41,11 @@ export function terminZeile(
     bemerkung,
   };
 }
+
+/**
+ * Derselbe Termin ist schon offen eingeplant (gleicher Tag, gleiche Menge)? Verhindert Doppeleinträge durch zweimal
+ * «Einplanen» (Ciderdressing am 04.12.2026 zweimal im Abstand von 2 Sekunden erfasst).
+ */
+export function schonEingeplant(termine: Pick<Termin, "tag" | "menge" | "erledigt_am">[], zeile: { tag: string; menge?: number | null }): boolean {
+  return termine.some((t) => !t.erledigt_am && t.tag === zeile.tag && (t.menge === null ? null : Number(t.menge)) === (zeile.menge ?? null));
+}
