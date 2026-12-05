@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, bisTag, druckTage, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
-import { naechsterArbeitstag, terminZeile } from "../lib/termin";
+import { ALLE, abhakbar, bezugVon, bisTag, buendeln, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
+import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
@@ -150,5 +150,32 @@ describe("zielVon", () => {
     expect(zielVon({ link: "/packliste/?service=s1", anlass_id: "a1" })).toBe("/packliste/?service=s1");
     expect(zielVon({ link: "/kueche/?welle=2", anlass_id: "a1" })).toBe("/kueche/?welle=2");
     expect(zielVon({ link: null, anlass_id: "a1" })).toBeNull();
+  });
+});
+
+describe("Gleiche Positionen", () => {
+  it("fasst dieselbe Komponente zusammen und lässt den Rest einzeln", () => {
+    const a = z({ schluessel: "produktion_anlass|a1|k1", titel: "Sandwich Personalessen", komponente_id: "k1", detail: "1.35 kg · Weihnachtsfeier Team Gut Altstad", status: "ueberfaellig" });
+    const b = z({ schluessel: "x", titel: "Ciderdressing", komponente_id: "k2", detail: "2 l · Weihnachtsfeier" });
+    const c = z({ schluessel: "produktion_anlass|a2|k1", titel: "Sandwich Personalessen", komponente_id: "k1", detail: "0.45 kg · Adventsapéro Gut Altstad Meggen" });
+    const r = z({ schluessel: "routine|1", bereich: "routine", titel: "Küchenreinigung", komponente_id: null as unknown as string });
+    const r2 = z({ schluessel: "routine|2", bereich: "routine", titel: "Grossreinigung", komponente_id: null as unknown as string });
+    const g = buendeln([a, b, c, r, r2]);
+    expect(g.map((x) => x.zeilen.length)).toEqual([2, 1, 1, 1]);
+    expect(g[0].titel).toBe("Sandwich Personalessen");
+    expect(mengenText(g[0])).toBe("1.35 kg + 0.45 kg");
+    expect(bezugVon(c)).toBe("Adventsapéro Gut Altstad Meggen");
+    expect(mengeVon(z({ detail: "ganze Menge · X · eingeplant" }))).toBe("ganze Menge");
+  });
+});
+
+describe("Doppelt einplanen", () => {
+  it("erkennt einen offenen Termin am selben Tag mit gleicher Menge", () => {
+    const offen = { tag: "2026-12-07", menge: null, erledigt_am: null };
+    expect(schonEingeplant([offen], { tag: "2026-12-07", menge: null })).toBe(true);
+    expect(schonEingeplant([offen], { tag: "2026-12-08", menge: null })).toBe(false);
+    expect(schonEingeplant([offen], { tag: "2026-12-07", menge: 2 })).toBe(false);
+    expect(schonEingeplant([{ ...offen, erledigt_am: "2026-12-07T10:00:00Z" }], { tag: "2026-12-07", menge: null })).toBe(false);
+    expect(schonEingeplant([{ tag: "2026-12-07", menge: 2 as unknown as number, erledigt_am: null }], { tag: "2026-12-07", menge: 2 })).toBe(true);
   });
 });
