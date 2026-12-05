@@ -10918,6 +10918,16 @@ export type Database = {
           liefertermin: string
         }[]
       }
+      menge_text: {
+        Args: {
+          p_einheit: string
+          p_gewicht_zuerst?: boolean
+          p_menge: number
+          p_personen: number
+          p_ungefaehr?: boolean
+        }
+        Returns: string
+      }
       menuelinie_gericht_hinzufuegen: {
         Args: { p_anteil?: number; p_gericht: string; p_linie: string }
         Returns: string
