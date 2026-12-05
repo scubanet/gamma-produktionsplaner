@@ -14,6 +14,7 @@ import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
   auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, startService, transportartText,
   type AuswahlService, type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
+  abschlussTitel, begriff,
 } from "@/lib/packliste";
 
 type Spiel = AuswahlService;
@@ -78,6 +79,8 @@ function Seite() {
 
   const spielId = gewaehlt && (!spiele || spiele.some((s) => s.id === gewaehlt)) ? gewaehlt : startService(spiele ?? []);
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
+  /** «Spiel» beim Spengler Cup, sonst «Anlass». */
+  const b = begriff(spiel);
 
   const neuLaden = useCallback(
     () =>
@@ -128,7 +131,7 @@ function Seite() {
     if (c.art === "unbekannt") return setErgebnis({ ergebnis: "unbekannt", farbe: "rot", meldung: "Unbekannter Code. Erwartet wird die Seriennummer eines Beutels oder der Code einer Kiste." });
     if (c.art === "kiste") {
       const k = d?.kisten.find((x) => x.code === c.code);
-      if (!k) return setErgebnis({ ergebnis: "anderes_spiel", farbe: "rot", meldung: `Kiste ${c.code} gehört nicht zu diesem Spiel.` });
+      if (!k) return setErgebnis({ ergebnis: "anderes_spiel", farbe: "rot", meldung: `Kiste ${c.code} gehört nicht ${b.zuDiesem}.` });
       if (k.zustand !== "offen") return setErgebnis({ ergebnis: "kiste_nicht_offen", farbe: "rot", meldung: `${kisteTitel(k)} ist ${kistenZustand(k.zustand).text}: einpacken geht nur in offene Kisten.` });
       setAktiv(c.code);
       return setErgebnis({ ergebnis: "kiste", farbe: "gruen", meldung: `${kisteTitel(k)} gewählt. Jetzt Beutel scannen.` });
@@ -252,14 +255,14 @@ function Seite() {
         <div>
           <div className="pl-crumb">Produktion Hünenberg</div>
           <h1 className="pl-h1">Packliste</h1>
-          <div className="pl-sub">{spiel ? `${spiel.anlass.name} · ${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}` : "Beutel in sortenreine IFCO-Kisten scannen, pro Spiel."}</div>
+          <div className="pl-sub">{spiel ? `${spiel.anlass.name} · ${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}` : "Beutel in sortenreine IFCO-Kisten scannen, pro Anlass und Service."}</div>
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()}>Drucken</Button>
           {spielId ? <Button href={`/packliste/codes/?service=${spielId}`}>Codes zum Scannen</Button> : null}
           {spielId ? <Button href={`/packliste/ladeliste/?service=${spielId}`}>Ladeliste</Button> : null}
           <Button href="/packliste/rollwagen/">Rollwagen</Button>
-          {packen && d ? <Button onClick={() => setAbschluss(true)}>Spiel abschliessen</Button> : null}
+          {packen && d ? <Button onClick={() => setAbschluss(true)}>{b.wort} abschliessen</Button> : null}
         </div>
       </header>
 
@@ -268,14 +271,14 @@ function Seite() {
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
 
       {spiele && !spiele.length ? (
-        <EmptyState title="Noch kein Spiel" text="Gepackt wird für die Services bestätigter Anlässe." {...(darf(stufe, "planen") ? { href: "/anlaesse/", actionLabel: "Anlässe" } : {})} />
+        <EmptyState title="Noch nichts zu packen" text="Gepackt wird für die Services bestätigter Anlässe." {...(darf(stufe, "planen") ? { href: "/anlaesse/", actionLabel: "Anlässe" } : {})} />
       ) : (
         <>
           <div className="pl-print-hide">
             {spiele ? (
               <Select
                 id="packliste-spiel"
-                label="Spiel"
+                label="Anlass und Service"
                 value={spielId}
                 onChange={(v) => {
                   setAktiv("");
@@ -286,7 +289,7 @@ function Seite() {
                 hint="Vergangene Anlässe bleiben bis zum Rückschub und bis alle Kisten abgeschlossen sind."
               />
             ) : fehler ? null : (
-              <Skeleton variant="zeile" label="Spiele werden geladen" />
+              <Skeleton variant="zeile" label="Anlässe werden geladen" />
             )}
           </div>
 
@@ -381,7 +384,7 @@ function Seite() {
                 d.zeilen.length ? (
                   <DataTable columns={zeilenSpalten} rows={d.zeilen.map((x) => ({ ...x, id: `${x.produkt_id}-${x.einheit}` }))} />
                 ) : (
-                  <EmptyState title="Nichts zu packen" text="Für dieses Spiel steht kein Produkt mit Etikett im Bedarf. Was ohne Etikett mitgeht, steht unten." />
+                  <EmptyState title="Nichts zu packen" text={`Für ${b.diesen} steht kein Produkt mit Etikett im Bedarf. Was ohne Etikett mitgeht, steht unten.`} />
                 )
               ) : fehler ? (
                 <p className="pl-muted">Keine Daten, siehe Hinweis oben.</p>
@@ -390,7 +393,7 @@ function Seite() {
               )}
             </Card>
 
-            <Card title="Kisten" meta="Jede Kiste gehört zu diesem Spiel und enthält ein Produkt.">
+            <Card title="Kisten" meta={`Jede Kiste gehört ${b.zuDiesem} und enthält ein Produkt.`}>
               {d ? (
                 d.kisten.length ? (
                   <DataTable columns={kistenSpalten} rows={d.kisten.map((x) => ({ ...x, id: x.kiste_id }))} isSelected={(r) => !!aktiveKiste && r.code === aktiveKiste.code} />
@@ -455,7 +458,7 @@ function Seite() {
           </Card>
 
           <div className={rest}>
-            <Card title="Ohne Etikett" meta="Im Bedarf des Spiels, aber nicht gescannt: Zukauf, offene Zuteilung oder nur vor Ort.">
+            <Card title="Ohne Etikett" meta={`Im Bedarf ${b.des}, aber nicht gescannt: Zukauf, offene Zuteilung oder nur vor Ort.`}>
               {d ? (
                 d.ohne.length ? (
                   <DataTable
@@ -467,7 +470,7 @@ function Seite() {
                     rows={d.ohne.map((x) => ({ ...x, id: `${x.komponente_id}-${x.einheit}` }))}
                   />
                 ) : (
-                  <p className="pl-muted">Alle Komponenten des Spiels bekommen ein Etikett.</p>
+                  <p className="pl-muted">Alle Komponenten {b.des} bekommen ein Etikett.</p>
                 )
               ) : fehler ? null : (
                 <Skeleton variant="zeile" />
@@ -508,7 +511,7 @@ function Seite() {
   );
 }
 
-/** Kiste für das Spiel anlegen; das Gebinde (IFCO in einer Höhe oder Kühlbox) wird hier gewählt und liefert die Tara. */
+/** Kiste für den Service (Spiel oder Anlass) anlegen; das Gebinde (IFCO in einer Höhe oder Kühlbox) wird hier gewählt und liefert die Tara. */
 function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; gebinde: Gebinde[]; onClose: () => void; onAngelegt: (code: string, text: string) => void }) {
   const [offen, setOffen] = useState(true);
   const [wahl, setWahl] = useState(gebinde.length === 1 ? gebinde[0].id : "");
@@ -555,7 +558,7 @@ function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; g
   );
 }
 
-/** Spiel abschliessen: Beutel angekommener Kisten sind verbraucht; Kisten ohne Ankunfts-Scan brauchen einen Entscheid. */
+/** Service abschliessen («Spiel abschliessen» bzw. «Anlass abschliessen»): Beutel angekommener Kisten sind verbraucht; Kisten ohne Ankunfts-Scan brauchen einen Entscheid. */
 function Abschluss({ spiel, kisten, zuKlaeren, onClose, onFertig }: { spiel: Spiel; kisten: Kiste[]; zuKlaeren: number; onClose: () => void; onFertig: (text: string) => void }) {
   const [offen, setOffen] = useState(true);
   const ohne = kistenOhneAnkunft(kisten);
@@ -571,7 +574,7 @@ function Abschluss({ spiel, kisten, zuKlaeren, onClose, onFertig }: { spiel: Spi
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     const e = r.data as unknown as { kisten: number; verbraucht: number; zurueck_im_lager: number; entsorgt: number };
-    onFertig(`${spiel.name} abgeschlossen: ${formatZahl(e.kisten)} Kisten, ${formatZahl(e.verbraucht)} Beutel verbraucht, ${formatZahl(e.zurueck_im_lager)} zurück im Lager, ${formatZahl(e.entsorgt)} entsorgt.`);
+    onFertig(`${abschlussTitel(spiel)} abgeschlossen: ${formatZahl(e.kisten)} Kisten, ${formatZahl(e.verbraucht)} Beutel verbraucht, ${formatZahl(e.zurueck_im_lager)} zurück im Lager, ${formatZahl(e.entsorgt)} entsorgt.`);
     setOffen(false);
   }
 
@@ -579,8 +582,8 @@ function Abschluss({ spiel, kisten, zuKlaeren, onClose, onFertig }: { spiel: Spi
     <Dialog
       open={offen}
       id="spiel-abschliessen"
-      title={`${spiel.name} abschliessen?`}
-      meta={spiel.anlass.name}
+      title={`${abschlussTitel(spiel)} abschliessen?`}
+      meta={begriff(spiel).wort === "Spiel" ? spiel.anlass.name : `${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}`}
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={

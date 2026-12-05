@@ -152,7 +152,7 @@ function Seite() {
                 "–"
               )}
             </Feld>
-            <Feld label="Spiel">{f.in?.kiste ? `${f.in.kiste.service.anlass.name} · ${f.in.kiste.service.name}${f.in.kiste.service.datum ? ` · ${formatDatum(f.in.kiste.service.datum)}` : ""}` : "noch keinem Spiel zugeteilt"}</Feld>
+            <Feld label="Anlass und Service">{f.in?.kiste ? `${f.in.kiste.service.anlass.name} · ${f.in.kiste.service.name}${f.in.kiste.service.datum ? ` · ${formatDatum(f.in.kiste.service.datum)}` : ""}` : "noch in keiner Kiste"}</Feld>
           </div>
           <p className="pl-small"><span className="pl-assumed">Produziert am</span> gestrichelt: Datum von Hand gesetzt (Annahme). Allergene: siehe Rezept.</p>
         </Card>
@@ -166,7 +166,7 @@ function Seite() {
                 <StatusPill status={kistenZustand(f.kiste.zustand).pill}>{kistenZustand(f.kiste.zustand).text}</StatusPill>
                 {(f.kiste.zu_klaeren ?? 0) > 0 ? <> <StatusPill status="warn">{`${formatZahl(f.kiste.zu_klaeren ?? 0)} zu klären`}</StatusPill></> : null}
               </Feld>
-              <Feld label="Spiel">{`${f.kiste.service}${f.kiste.datum ? ` · ${formatDatum(f.kiste.datum)}` : ""}`}</Feld>
+              <Feld label="Anlass und Service">{`${f.kiste.anlass ? `${f.kiste.anlass} · ` : ""}${f.kiste.service}${f.kiste.datum ? ` · ${formatDatum(f.kiste.datum)}` : ""}`}</Feld>
               <Feld label="Code"><span className="pl-mono">{f.kiste.code}</span></Feld>
               <Feld label="Inhalt">{kisteInhalt(f.kiste)}</Feld>
               <Feld label="Beutel und Menge">{`${formatZahl(f.kiste.beutel ?? 0)} Beutel${f.kiste.menge_text ? ` · ${f.kiste.menge_text}` : ""}`}</Feld>

@@ -214,13 +214,13 @@ export default function Lager() {
         </Card>
       ) : null}
 
-      <Card title="Bedarf der Spiele gegen das Lager" meta="Es zählen Beutel, die am Service-Datum noch haltbar sind. Der Bestand ist nicht auf die Spiele verteilt.">
+      <Card title="Bedarf der Anlässe gegen das Lager" meta="Es zählen Beutel, die am Service-Datum noch haltbar sind. Der Bestand ist nicht auf die Services verteilt.">
         {daten ? (
           spiele.length ? (
             <>
               <Select
                 id="lager-spiel"
-                label="Spiel"
+                label="Anlass und Service"
                 value={spielId}
                 onChange={setSpiel}
                 options={spiele.map((s) => ({ value: s.serviceId, label: `${s.titel}${s.datum ? ` · ${formatDatum(s.datum)}` : ""} · ${s.gedeckt} von ${s.produkte} gedeckt` }))}

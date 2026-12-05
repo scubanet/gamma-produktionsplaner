@@ -9388,6 +9388,7 @@ export type Database = {
           id: string | null
           kisten_offen: number | null
           name: string | null
+          produktion: string | null
           reihenfolge: number | null
           sicherheitskontrolle: boolean | null
           vorbei: boolean | null

@@ -47,7 +47,7 @@ export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennum
   const erster = wartend.find((s) => s.kiste === kisteCode);
   const inKiste = kiste.produkt_id ?? (erster ? vorrat.beutel.find((b) => b.seriennummer === erster.seriennummer)?.produkt_id ?? null : null);
   if (!istGemischt(kiste) && inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
-  if (!vorrat.soll.includes(beutel.produkt_id)) return antwort("gelb", "nicht_im_bedarf", `${beutel.produkt} steht nicht im Bedarf dieses Spiels: wird beim Abgleich geklärt.${WARTET}`, true);
+  if (!vorrat.soll.includes(beutel.produkt_id)) return antwort("gelb", "nicht_im_bedarf", `${beutel.produkt} steht nicht im Bedarf: wird beim Abgleich geklärt.${WARTET}`, true);
   return antwort("gruen", "ok", `${beutel.produkt} eingepackt.${WARTET}`, true);
 }
 

@@ -15,6 +15,7 @@ import {
   abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
   auswahlAus, auswahlZusatz, rueckschubStand, rueckschubText, serviceLabel, standText, startService, type AuswahlService,
   type Fortschritt, type Lade, type Position, type RueckPosition, type ScanAntwort, type Zeile,
+  begriff,
 } from "@/lib/packliste";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import { kameraFehler, kameraStarten, signal, type Kamera } from "@/lib/scan-kamera";
@@ -274,7 +275,7 @@ export default function Scannen() {
               if (neu) setStand(neu);
               k = neu?.vorrat.kisten.find((x) => x.code === c.code);
             }
-            if (!k) return zeigen({ ergebnis: "anderes_spiel", farbe: "rot", meldung: `Kiste ${c.code} gehört nicht zu diesem Spiel.` });
+            if (!k) return zeigen({ ergebnis: "anderes_spiel", farbe: "rot", meldung: `Kiste ${c.code} gehört nicht ${begriff(spiel).zuDiesem}.` });
             if (k.zustand !== "offen") return zeigen({ ergebnis: "kiste_nicht_offen", farbe: "rot", meldung: `${kisteTitel(k)} ist ${kistenZustand(k.zustand).text}: einpacken geht nur in offene Kisten.` });
             setAktiv(k.code);
             return zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `${kisteTitel(k)} gewählt. Jetzt Beutel scannen.` });
@@ -336,7 +337,7 @@ export default function Scannen() {
         beschaeftigt.current = false;
       }
     },
-    [modus, kistenStufe, stand, aktiv, traegerAktiv, spielId, router, zeigen, ohneNetz, standLaden, rueckschub],
+    [modus, kistenStufe, stand, aktiv, traegerAktiv, spielId, spiel, router, zeigen, ohneNetz, standLaden, rueckschub],
   );
   useEffect(() => {
     verarbeitenRef.current = verarbeiten;
@@ -507,7 +508,7 @@ export default function Scannen() {
           </Notice>
         ) : null}
         {spiele === null ? (
-          fehler ? null : <Skeleton variant="karte" label="Spiele werden geladen" />
+          fehler ? null : <Skeleton variant="karte" label="Anlässe werden geladen" />
         ) : spiele.length ? (
           <>
             <Select id="scannen-spiel" label="Anlass und Service" value={spielId} onChange={setSpielId} options={spiele.map((s) => ({ value: s.id, label: [serviceLabel({ anlass: s.anlass.name, service: s.name, datum: s.datum }, fortschritte.get(s.id)), auswahlZusatz(s)].filter(Boolean).join(" · ") }))} />
@@ -518,7 +519,7 @@ export default function Scannen() {
             </div>
           </>
         ) : (
-          <EmptyState title="Noch kein Spiel" text="Gescannt wird für die Services bestätigter Anlässe." />
+          <EmptyState title="Noch nichts zu scannen" text="Gescannt wird für die Services bestätigter Anlässe." />
         )}
       </main>
     );
@@ -762,7 +763,7 @@ export default function Scannen() {
               rows={fehlend.map((k) => ({ ...k, id: k.code }))}
             />
           )}
-          <p className="pl-small">«Fehlt noch» ist kein Fehler: Die Stufe lässt sich auch so beenden. Das Spiel selbst schliesst ein Admin auf der Packliste ab.</p>
+          <p className="pl-small">«Fehlt noch» ist kein Fehler: Die Stufe lässt sich auch so beenden. {begriff(spiel).wort === "Spiel" ? "Das Spiel" : "Den Anlass"} selbst schliesst ein Admin auf der Packliste ab.</p>
         </Card>}
         {stand ? <PackStand lade={stand.lade} positionen={stand.positionen} fortschritt={stand.fortschritt} kontrolle={modus === "kontrolle"} aktiv={traegerAktiv} /> : null}
         <div className="pl-actions">

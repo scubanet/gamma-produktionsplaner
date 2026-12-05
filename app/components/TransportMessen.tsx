@@ -102,7 +102,7 @@ export default function TransportMessen({ kiste, service, stufe, onClose, onErfa
       ) : null}
       {abw || massnahmeNoetig ? <TextField id="transport-massnahme" label="Massnahme" required multiline rows={3} value={f.massnahme} onChange={(e) => set({ massnahme: wert(e) })} /> : null}
       {stufe === "verladen" ? (
-        <TextField id="transport-fahrzeug" label="Auto und Nummernschild" value={f.fahrzeug} onChange={(e) => set({ fahrzeug: wert(e) })} placeholder="z.B. Iveco Kühl, ZG 123 456" hint="Wird für dieses Spiel auf diesem Gerät vorgeschlagen." />
+        <TextField id="transport-fahrzeug" label="Auto und Nummernschild" value={f.fahrzeug} onChange={(e) => set({ fahrzeug: wert(e) })} placeholder="z.B. Iveco Kühl, ZG 123 456" hint="Wird für diesen Service auf diesem Gerät vorgeschlagen." />
       ) : (
         <TextField id="transport-ort" label="Ort der Ankunft" value={f.ort} onChange={(e) => set({ ort: wert(e) })} hint="Leer: Ort des Anlasses. Die Zeit hält die App fest." />
       )}

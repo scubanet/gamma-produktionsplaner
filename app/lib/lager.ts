@@ -104,7 +104,7 @@ export function bedarfProSpiel(zeilen: LagerBedarf[]): { serviceId: string; tite
   const m = new Map<string, { serviceId: string; titel: string; datum: string | null; reihenfolge: number; produkte: number; gedeckt: number }>();
   for (const z of zeilen) {
     if (!z.service_id) continue;
-    const s = m.get(z.service_id) ?? { serviceId: z.service_id, titel: `${z.anlass ?? "[Anlass]"} · ${z.service ?? "[Spiel]"}`, datum: z.datum, reihenfolge: z.reihenfolge ?? 0, produkte: 0, gedeckt: 0 };
+    const s = m.get(z.service_id) ?? { serviceId: z.service_id, titel: `${z.anlass ?? "[Anlass]"} · ${z.service ?? "[Service]"}`, datum: z.datum, reihenfolge: z.reihenfolge ?? 0, produkte: 0, gedeckt: 0 };
     s.produkte += 1;
     if (z.gedeckt) s.gedeckt += 1;
     m.set(z.service_id, s);
