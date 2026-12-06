@@ -66,8 +66,11 @@ async function speichern(z: TagesZeile, tag: string, an: boolean, zeit = new Dat
 /** Tagesliste: alle Aufgaben eines Tages zum Abhaken (iPad) und als A4-Blatt zum Aushängen. */
 /** Herkunft einer Produktionszeile für «Einplanen»; null bei Aufgaben, die keine Zeile der Checkliste sind. */
 function herkunftVon(z: TagesZeile): TeilHerkunft | null {
-  if (z.abhaken === "produktion" && z.saison_id && z.welle_nr) return { art: "welle", saisonId: z.saison_id, welle: z.welle_nr };
-  if (z.abhaken === "produktion_anlass" && z.anlass_id) return { art: "anlass", anlassId: z.anlass_id, anlass: z.detail?.split(" · ")[1] ?? "" };
+  // Eingeplante Zeilen (Termin) gehören zur selben Herkunft: so lassen sie sich verschieben oder löschen (Meldung Dominik 06.12.2026).
+  const produktion = z.abhaken === "produktion" || z.abhaken === "produktion_anlass" || z.abhaken === "termin";
+  if (!produktion) return null;
+  if (z.anlass_id) return { art: "anlass", anlassId: z.anlass_id, anlass: z.detail?.split(" · ")[1] ?? "" };
+  if (z.saison_id && z.welle_nr) return { art: "welle", saisonId: z.saison_id, welle: z.welle_nr };
   return null;
 }
 
