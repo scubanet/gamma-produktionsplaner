@@ -264,11 +264,13 @@ export default function Heute() {
     return (
       <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={z.herleitung ?? undefined}>
         {abhakbar(z) ? (
-          <label className="pl-pass__haken">
-            <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+          <div className="pl-pass__haken">
+            <label className="pl-pass__kaestchen">
+                <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} aria-label={fertig ? `${z.titel}: zurücknehmen` : `${z.titel}: abhaken`} />
+            </label>
             {text}
             {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
-          </label>
+          </div>
         ) : (
           <div className="pl-pass__haken">
             <input type="checkbox" checked={fertig} disabled aria-label={`${z.titel}: erledigt sich über die Seite`} />
@@ -308,18 +310,20 @@ export default function Heute() {
     return (
       <div key={b.schluessel} role="group" aria-label={`${b.titel}: ${kopf.anzahl}, total ${kopf.total}`} className={s.erledigt === s.total ? "pl-pass-gruppe pl-pass-gruppe--erledigt" : "pl-pass-gruppe"}>
         {s.zeilen.length ? (
-          <label className="pl-pass-gruppe__kopf">
-            <input
-              type="checkbox"
-              checked={!s.an}
-              ref={(el) => {
-                if (el) el.indeterminate = s.teilweise;
-              }}
-              onChange={() => sammelAbhaken(b, s.an)}
-              aria-label={s.an ? `${b.titel} für alle Anlässe abhaken` : `${b.titel} für alle Anlässe zurücknehmen`}
-            />
+          <div className="pl-pass-gruppe__kopf">
+            <label className="pl-pass__kaestchen">
+              <input
+                type="checkbox"
+                checked={!s.an}
+                ref={(el) => {
+                  if (el) el.indeterminate = s.teilweise;
+                }}
+                onChange={() => sammelAbhaken(b, s.an)}
+                aria-label={s.an ? `${b.titel} für alle Anlässe abhaken` : `${b.titel} für alle Anlässe zurücknehmen`}
+              />
+            </label>
             {inhalt}
-          </label>
+          </div>
         ) : (
           <div className="pl-pass-gruppe__kopf">{inhalt}</div>
         )}

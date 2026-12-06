@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.37 | 06.12.2026 | Küchenpass-Zeile `pl-pass__kaestchen`: nur das Kästchen hakt ab (Trefferfläche 56 px, Layout bleibt 32 px), Titel und Text lösen nichts aus; für die Tagesliste «Heute» am iPad. `pl-pass__haken` zeigt den Handcursor nur noch als `label`. |
 | 0.36 | 06.12.2026 | Küchenpass-Gruppe `pl-pass-gruppe`: dasselbe Produkt für mehrere Anlässe als Karte mit Kopf (Name, Total, Sammel-Häkchen) und eingerückten Zeilen je Anlass, Menge rechts in einer Spalte (Tagesliste «Heute»). |
 | 0.35 | 05.12.2026 | Schriften selbst ausgeliefert (`assets/fonts/`, OFL) statt von Google Fonts. Neue Komponente Druckkopf (nur im Druck: Bildmarke, gedruckt am, von; Seitenzahl über `@page`). Küchenmodus `pl-main--kueche`: Grundschrift 16 px, Labels und Nebentexte 14 px in `ink-secondary` für die Seiten des Tagesgeschäfts am iPad. KpiTile: ein reiner Platzhalter («[Preis]») steht ruhig als «fehlt noch» statt in 30 px Mono. |
 | 0.34 | 04.12.2026 | Druck: Hilfsklasse `pl-print-umbruch` (Blatt beginnt im Druck auf einer neuen Seite), für den Druck mehrerer Tageslisten. |

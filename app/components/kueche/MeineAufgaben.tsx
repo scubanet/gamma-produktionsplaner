@@ -103,13 +103,15 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
     const hinweis = [zuweisungText(a, ich, personen), fertig ? (a.kuerzel ? `erledigt · ${a.kuerzel}` : "erledigt") : faelligHinweis(a, tag)].filter(Boolean).join(" · ");
     return (
       <div key={a.id} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
-        <label className="pl-pass__haken">
-          <input type="checkbox" checked={fertig} onChange={(ev) => abhaken(a, ev.target.checked)} />
+        <div className="pl-pass__haken">
+          <label className="pl-pass__kaestchen">
+            <input type="checkbox" checked={fertig} onChange={(ev) => abhaken(a, ev.target.checked)} aria-label={fertig ? `${a.text}: zurücknehmen` : `${a.text}: abhaken`} />
+          </label>
           <span className="pl-pass__text">
             <span className="pl-pass__name">{a.text}</span>
             {hinweis ? <span className="pl-pass__lager"><span>{hinweis}</span></span> : null}
           </span>
-        </label>
+        </div>
         <button type="button" className="pl-pass__rezept" onClick={() => setBearbeiten(a)} aria-label={`${a.text} ändern`}>
           Ändern
         </button>

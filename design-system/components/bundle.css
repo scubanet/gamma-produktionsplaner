@@ -262,11 +262,17 @@
 @media print { .pl-split { display: block; } .pl-split__detail { display: none; } }
 
 /* Küchenpass: grosse Zeilen zum Abhaken am Posten (Handy und Tablet). */
-/* Die Zeile hat zwei Flächen: links zum Abhaken (pl-pass__haken, ein label), rechts ein eigener Sprung zum Rezept (pl-pass__rezept). */
+/* Die Zeile hat zwei Flächen: links zum Abhaken (pl-pass__haken, ein label), rechts ein eigener Sprung zum Rezept (pl-pass__rezept). Mit pl-pass__kaestchen ist pl-pass__haken ein div und nur das Kästchen hakt ab. */
 .pl-pass { display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--border); }
-.pl-pass__haken { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3) var(--space-2) var(--space-3) 0; cursor: pointer; }
+.pl-pass__haken { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3) var(--space-2) var(--space-3) 0; }
+label.pl-pass__haken { cursor: pointer; }
+/* Nur das Kästchen hakt ab (Tagesliste «Heute»): label um das Häkchen allein, Trefferfläche 56 px, belegt im Layout aber nur die 32 px des Häkchens. Titel und Text daneben lösen nichts aus. */
+.pl-pass__kaestchen { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(32px + 2 * var(--space-3)); height: calc(32px + 2 * var(--space-3)); margin: calc(-1 * var(--space-3)); border-radius: var(--radius-md); cursor: pointer; }
+.pl-pass__kaestchen:hover { background: var(--surface-hover); }
+.pl-pass__kaestchen:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pl-pass__kaestchen:has(input:disabled) { cursor: default; background: none; }
 .pl-pass input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
-.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pl-pass__lager { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
 .pl-pass__lager > span { white-space: nowrap; }
