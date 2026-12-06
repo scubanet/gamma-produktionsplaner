@@ -28,7 +28,7 @@ const GESPERRT: Record<Exclude<Stufe, "scannen">, string[]> = {
   benutzer: [],
   kueche: [
     "/offerten", "/ressourcen", "/rentabilitaet", "/stammdaten", "/benutzer",
-    "/einkauf/lieferanten", "/einkauf/zuordnen", "/einkauf/zutaten", "/rezepte/bearbeiten", "/anlaesse/karte",
+    "/einkauf/lieferanten", "/einkauf/preisliste", "/einkauf/zuordnen", "/einkauf/zutaten", "/rezepte/bearbeiten", "/anlaesse/karte",
   ],
 };
 

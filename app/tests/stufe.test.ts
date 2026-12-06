@@ -9,7 +9,7 @@ describe("Stufen", () => {
     expect([darf("admin", "planen"), darf("admin", "preise")]).toEqual([true, true]);
   });
   it("Küche sieht keine Offerten, Rentabilität, Ressourcen, Stammdaten, Benutzer und keine Seiten zum Zuordnen oder Bearbeiten", () => {
-    for (const p of ["/offerten/", "/offerten/bearbeiten/", "/rentabilitaet/", "/ressourcen/", "/stammdaten/", "/benutzer/", "/einkauf/zuordnen/", "/einkauf/zutaten/", "/einkauf/lieferanten/", "/rezepte/bearbeiten/", "/anlaesse/karte/"]) {
+    for (const p of ["/offerten/", "/offerten/bearbeiten/", "/rentabilitaet/", "/ressourcen/", "/stammdaten/", "/benutzer/", "/einkauf/zuordnen/", "/einkauf/zutaten/", "/einkauf/lieferanten/", "/einkauf/preisliste/", "/rezepte/bearbeiten/", "/anlaesse/karte/"]) {
       expect(sichtbar("kueche", p), p).toBe(false);
       expect(sichtbar("benutzer", p), p).toBe(true);
     }

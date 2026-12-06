@@ -9024,6 +9024,35 @@ export type Database = {
           },
         ]
       }
+      preisliste: {
+        Row: {
+          aktiv: boolean | null
+          anzahl_preise: number | null
+          artikelnummer: string | null
+          einheit: string | null
+          gebinde_g: number | null
+          gueltig_ab: string | null
+          id: string | null
+          lieferant: string | null
+          lieferant_id: string | null
+          name: string | null
+          preis_pro_einheit: number | null
+          preisquelle: string | null
+          quelle: string | null
+          vorher_gueltig_ab: string | null
+          vorher_preis: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "artikel_lieferant_id_fkey"
+            columns: ["lieferant_id"]
+            isOneToOne: false
+            referencedRelation: "lieferant"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       produktion_checkliste: {
         Row: {
           erledigt_am: string | null

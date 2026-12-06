@@ -157,7 +157,7 @@ export default function Lieferanten() {
                 { key: "liefertage", label: "Liefertage" },
                 { key: "bestellschluss", label: "Bestellschluss", numeric: true },
                 { key: "vorlauf", label: "Vorlauf", numeric: true },
-                { key: "artikel", label: "Artikel", numeric: true },
+                { key: "artikel", label: "Artikel", numeric: true, render: (r) => <a href={`/einkauf/preisliste/?lieferant=${r.id as string}`}>{r.artikel as string}</a> },
                 { key: "aktiv", label: "Status", render: (r) => <StatusPill status={r.aktiv ? "ok" : "neutral"}>{r.aktiv ? "aktiv" : "inaktiv"}</StatusPill> },
                 {
                   key: "aktion",
