@@ -327,8 +327,10 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                   const teil = daten ? teilStand.get(teilSchluessel({ art: "welle", saisonId: daten.saisonId, welle: z.nr }, z.komponenteId)) : undefined;
                   return (
                     <div key={z.komponenteId} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
-                      <label className="pl-pass__haken">
-                        <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+                      <div className="pl-pass__haken">
+                        <label className="pl-pass__kaestchen">
+                          <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} aria-label={fertig ? `${z.komponente}: zurücknehmen` : `${z.komponente}: abhaken`} />
+                        </label>
                         <span className="pl-pass__text">
                           <span className="pl-pass__name">{z.komponente}</span>
                           <span className="pl-pass__lager">
@@ -352,7 +354,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                           ) : null}
                         </span>
                         <span className="pl-pass__menge">{formatMenge(z.menge, z.einheit)}</span>
-                      </label>
+                      </div>
                       {(!fertig || teil) && z.einheit ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setTeilZeile(z)} aria-label={`Teilmenge für ${z.komponente} erfassen`}>
                           {teil ? "Teilmengen" : "Teilmenge"}
