@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Checkbox, DataTable, Dialog, EmptyState, Notice, Skeleton, TextField } from "@/lib/planer";
+import { Button, Checkbox, DataTable, Dialog, EmptyState, Notice, Select, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatMinuten } from "@/lib/format";
@@ -58,7 +58,7 @@ export default function Routinen() {
           columns={[
             { key: "name", label: "Routine", subKey: "unter" },
             { key: "tage", label: "Wochentage" },
-            { key: "wer", label: "Zuständig" },
+            { key: "wer", label: "Verantwortlich" },
             { key: "dauer", label: "Dauer", numeric: true },
             { key: "status", label: "Status" },
             ...(planen
@@ -104,6 +104,14 @@ function RoutineDialog({ routine, onClose, onGespeichert }: { routine: Routine |
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const set = (teil: Partial<RoutineFormular>) => setF((alt) => ({ ...alt, ...teil }));
+  // Verantwortliche Person aus den Zugängen wählen (Wunsch Dominik 06.12.2026); ein freier Name bleibt möglich.
+  const [personen, setPersonen] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.rpc("aufgabe_personen").then((r) => {
+      if (!r.error) setPersonen([...new Set(r.data.map((p) => p.name))]);
+    });
+  }, []);
+  const gewaehlt = f.zustaendig.trim();
 
   async function speichern() {
     const d = routineEingabe(f);
@@ -145,9 +153,17 @@ function RoutineDialog({ routine, onClose, onGespeichert }: { routine: Routine |
       </fieldset>
       <TextField id="rt-zeit" label="Zeitpunkt (freiwillig)" value={f.zeitpunkt} onChange={(e) => set({ zeitpunkt: wert(e) })} placeholder="z. B. nach der Schicht" />
       <div className="pl-grid-2">
-        <TextField id="rt-person" label="Person (freiwillig)" value={f.zustaendig} onChange={(e) => set({ zustaendig: wert(e) })} hint="Leer: Rolle oder alle" />
-        <TextField id="rt-rolle" label="Rolle (freiwillig)" value={f.rolle} onChange={(e) => set({ rolle: wert(e) })} placeholder="z. B. Abwasch-Crew" />
+        <Select
+          id="rt-verantwortlich"
+          label="Verantwortlich (freiwillig)"
+          value={personen.includes(gewaehlt) ? gewaehlt : ""}
+          onChange={(v) => set({ zustaendig: v })}
+          options={[{ value: "", label: "– niemand bestimmt –" }, ...personen.map((p) => ({ value: p, label: p }))]}
+          hint="Bleibt für alle auf «Heute» sichtbar, mit diesem Namen."
+        />
+        <TextField id="rt-person" label="Oder Name eintragen" value={f.zustaendig} onChange={(e) => set({ zustaendig: wert(e) })} hint="Leer: Rolle oder alle" />
       </div>
+      <TextField id="rt-rolle" label="Rolle (freiwillig)" value={f.rolle} onChange={(e) => set({ rolle: wert(e) })} placeholder="z. B. Abwasch-Crew" />
       <div className="pl-grid-2">
         <TextField id="rt-dauer" label="Dauer in Minuten (freiwillig)" numeric value={f.dauer} onChange={(e) => set({ dauer: wert(e) })} />
         <TextField id="rt-reihe" label="Reihenfolge" numeric value={f.reihenfolge} onChange={(e) => set({ reihenfolge: wert(e) })} hint="Kleinere Zahl steht weiter vorne" />

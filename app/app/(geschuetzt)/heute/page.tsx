@@ -15,13 +15,15 @@ import { qrMatrix } from "@/lib/qr";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, bezugVon, bisTag, buendeln, mengenText, mengeVon, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
 
-type Melde = { art: "ok" | "fehler"; text: string; z: TagesZeile; an: boolean };
+/** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig). */
+type Melde = { art: "ok" | "fehler"; text: string; z?: TagesZeile; an: boolean };
 
 function gruppierungStart(): Gruppierung {
   try {
@@ -203,6 +205,7 @@ export default function Heute() {
         <span className="pl-pass__lager">
           {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
           <span>{imBuendel ? bezugVon(z) : z.detail}</span>
+          {nach === "bereich" && z.zustaendig ? <span>Verantwortlich: {z.zustaendig}</span> : null}
           {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
           {hinweis ? <span>{hinweis}</span> : null}
         </span>
@@ -283,6 +286,8 @@ export default function Heute() {
           options={[{ value: "person", label: "Nach Person" }, { value: "bereich", label: "Nach Bereich" }]}
         />
       </div>
+
+      <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
 
       <DruckZustand />
       {wartet > 0 ? (
@@ -369,8 +374,8 @@ export default function Heute() {
 
       <Meldezeile
         tone={melde?.art === "fehler" ? "fehler" : "status"}
-        actionLabel={melde ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
-        onAction={() => melde && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
+        actionLabel={melde?.z ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
+        onAction={() => melde?.z && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
         onClose={() => melden(null)}
       >
         {melde?.text}
@@ -414,7 +419,7 @@ function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false 
               id: z.schluessel,
               haken: istErledigt(z) ? "☑" : "☐",
               titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
-              detail: faelligText(z, tag) ? `${faelligText(z, tag)} · ${z.detail}` : z.detail,
+              detail: [faelligText(z, tag), z.detail, nach === "bereich" && z.zustaendig ? `Verantwortlich: ${z.zustaendig}` : null].filter(Boolean).join(" · "),
               zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
               kuerzel: "",
               um: "",
