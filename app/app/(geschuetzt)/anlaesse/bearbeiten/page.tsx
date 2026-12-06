@@ -6,7 +6,8 @@ import { Button, Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
-import { ANLASS_SPALTEN, kopieVorschlag, type KomponenteWahl, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Service } from "@/lib/anlass";
+import { ANLASS_SPALTEN, kopieVorschlag, type KomponenteWahl, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Pruefhinweis, type Service } from "@/lib/anlass";
+import { Vollstaendigkeit } from "@/components/anlass/Vollstaendigkeit";
 import { AnlassKopf, type Stamm } from "@/components/anlass/AnlassKopf";
 import { Services } from "@/components/anlass/Services";
 import { Geschirr } from "@/components/anlass/Geschirr";
@@ -27,6 +28,7 @@ type Daten = {
   komponenten: LinieKomponente[];
   karten: Vorlage[];
   vorlagen: Vorlage[];
+  pruef: Pruefhinweis[];
 };
 
 const LEER = "00000000-0000-0000-0000-000000000000";
@@ -60,14 +62,15 @@ async function stammLaden(): Promise<StammDaten> {
 }
 
 async function laden(id: string): Promise<Daten> {
-  const [a, sv, l, lg, v] = await Promise.all([
+  const [a, sv, l, lg, v, p] = await Promise.all([
     supabase.from("anlass").select(ANLASS_SPALTEN).eq("id", id).maybeSingle(),
     supabase.from("service").select("*").eq("anlass_id", id),
     supabase.from("menuelinie").select("*").eq("anlass_id", id),
     supabase.from("menuelinie_gaeste").select("menuelinie_id, gaeste, herleitung, services").eq("anlass_id", id),
     supabase.from("karte_uebersicht").select("id, name, anlass_id, anlass, positionen").order("name"),
+    supabase.from("anlass_pruefhinweis").select("code, farbe, text, bezug, rang").eq("anlass_id", id),
   ]);
-  for (const x of [a, sv, l, lg, v]) if (x.error) throw x.error;
+  for (const x of [a, sv, l, lg, v, p]) if (x.error) throw x.error;
   const linienIds = (l.data ?? []).map((x) => x.id);
   const gerichte = await alleSeiten((von, bis) =>
     supabase.from("menuelinie_gericht").select("*").in("menuelinie_id", linienIds.length ? linienIds : [LEER]).order("id").range(von, bis),
@@ -87,6 +90,7 @@ async function laden(id: string): Promise<Daten> {
     komponenten,
     karten: vorlagen.filter((x) => x.anlassId === id),
     vorlagen,
+    pruef: (p.data ?? []).map((x) => ({ code: x.code ?? "", farbe: x.farbe ?? "gelb", text: x.text ?? "", bezug: x.bezug, rang: x.rang ?? 0 })),
   };
 }
 
@@ -191,6 +195,7 @@ function Bearbeiten() {
 
       {daten && a && stamm ? (
         <>
+          <Vollstaendigkeit hinweise={daten.pruef} anlassId={a.id} kleinanlass={a.produktion === "anlass"} />
           <AnlassKopf
             key={a.id}
             anlass={a}
