@@ -10751,6 +10751,10 @@ export type Database = {
         }
         Returns: string
       }
+      anlass_importieren: {
+        Args: { p_gerichte?: Json; p_kopf: Json }
+        Returns: string
+      }
       anlass_geschirr_vorschlagen: {
         Args: { p_anlass: string }
         Returns: number
