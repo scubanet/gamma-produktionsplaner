@@ -882,6 +882,139 @@ export type Database = {
           },
         ]
       }
+      app_besteller: {
+        Row: {
+          erstellt_am: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          erstellt_am?: string
+          user_id: string
+        }
+        Update: {
+          erstellt_am?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      bestell_position: {
+        Row: {
+          artikel_id: string | null
+          artikelnummer: string | null
+          bemerkung: string | null
+          bestellung_id: string | null
+          bezeichnung: string
+          einheit: string | null
+          erfasst_am: string
+          erfasst_von: string | null
+          id: string
+          kuerzel: string | null
+          lieferant_id: string | null
+          menge: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          artikel_id?: string | null
+          artikelnummer?: string | null
+          bemerkung?: string | null
+          bestellung_id?: string | null
+          bezeichnung: string
+          einheit?: string | null
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          lieferant_id?: string | null
+          menge?: number | null
+        }
+        Update: {
+          artikel_id?: string | null
+          artikelnummer?: string | null
+          bemerkung?: string | null
+          bestellung_id?: string | null
+          bezeichnung?: string
+          einheit?: string | null
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          lieferant_id?: string | null
+          menge?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bestell_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bestell_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel_mit_preis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bestell_position_bestellung_id_fkey"
+            columns: ["bestellung_id"]
+            isOneToOne: false
+            referencedRelation: "bestellung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bestell_position_lieferant_id_fkey"
+            columns: ["lieferant_id"]
+            isOneToOne: false
+            referencedRelation: "lieferant"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bestellung: {
+        Row: {
+          bemerkung: string | null
+          bestellt_am: string
+          bestellt_von: string | null
+          bestellweg: string | null
+          id: string
+          lieferant: string
+          lieferant_id: string | null
+          zurueckgenommen_am: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bemerkung?: string | null
+          bestellt_am?: string
+          bestellt_von?: string | null
+          bestellweg?: string | null
+          id?: string
+          lieferant: string
+          lieferant_id?: string | null
+          zurueckgenommen_am?: string | null
+        }
+        Update: {
+          bemerkung?: string | null
+          bestellt_am?: string
+          bestellt_von?: string | null
+          bestellweg?: string | null
+          id?: string
+          lieferant?: string
+          lieferant_id?: string | null
+          zurueckgenommen_am?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bestellung_lieferant_id_fkey"
+            columns: ["lieferant_id"]
+            isOneToOne: false
+            referencedRelation: "lieferant"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       artikel_allergen: {
         Row: {
           allergen: string
@@ -2489,10 +2622,12 @@ export type Database = {
           aktiv: boolean
           bemerkung: string | null
           bestellschluss_stunde: number
+          bestellweg: string | null
           email: string | null
           id: string
           liefertage: number[]
           name: string
+          shop_url: string | null
           telefon: string | null
           vorlauf_tage: number
         }
@@ -2501,10 +2636,12 @@ export type Database = {
           aktiv?: boolean
           bemerkung?: string | null
           bestellschluss_stunde?: number
+          bestellweg?: string | null
           email?: string | null
           id?: string
           liefertage?: number[]
           name: string
+          shop_url?: string | null
           telefon?: string | null
           vorlauf_tage?: number
         }
@@ -2512,10 +2649,12 @@ export type Database = {
           aktiv?: boolean
           bemerkung?: string | null
           bestellschluss_stunde?: number
+          bestellweg?: string | null
           email?: string | null
           id?: string
           liefertage?: number[]
           name?: string
+          shop_url?: string | null
           telefon?: string | null
           vorlauf_tage?: number
         }
@@ -10725,6 +10864,27 @@ export type Database = {
           name: string
         }[]
       }
+      bestell_personen: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          darf_bestellen: boolean
+          id: string
+          name: string
+        }[]
+      }
+      bestellen: {
+        Args: {
+          p_bemerkung?: string
+          p_lieferant: string
+          p_positionen: string[]
+        }
+        Returns: string
+      }
+      bestellung_zuruecknehmen: {
+        Args: { p_bestellung: string }
+        Returns: undefined
+      }
+      darf_bestellen: { Args: Record<PropertyKey, never>; Returns: boolean }
       anlaesse_abschliessen: { Args: Record<PropertyKey, never>; Returns: number }
       anlass_anlegen: {
         Args: {
