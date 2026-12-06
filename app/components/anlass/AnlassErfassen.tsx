@@ -5,13 +5,19 @@ import { useRouter } from "next/navigation";
 import { Button, Dialog, Notice, Select, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { ERFASSEN_LEER, PRODUKTION, STATUS, erfassenAufruf, fehlerText, type Erfassen } from "@/lib/anlass";
+import { importGerichte, importZeilen, type BpEntwurf, type ImportZeile } from "@/lib/bp-import";
+import { ImportListe, PdfWahl, type KatalogEintrag } from "@/components/anlass/PdfImport";
 
 export type Vorlage = { id: string; name: string };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
+const PDF = "__pdf";
+/** Gänge, die es im Katalog immer gibt; dazu die Gänge der Katalog-Gerichte. */
+const GAENGE = ["Vorspeise", "Suppe", "Hauptgang", "Dessert", "Brot", "Spezialität"];
 
 /**
- * Dialog «Anlass erfassen»: leer beginnen oder einen bestehenden Anlass kopieren. Nach dem Speichern öffnet sich der neue
+ * Dialog «Anlass erfassen»: leer beginnen, einen bestehenden Anlass kopieren oder aus einem PDF von Bp Event
+ * (MEP-Sheet, Auftragsbestätigung) übernehmen. Nach dem Speichern öffnet sich der neue
  * Anlass; dort kommen Gerichte, weitere Services und die übrigen Angaben dazu.
  * start: Werte beim Öffnen (z.B. Vorlage und Name beim Knopf «Anlass kopieren»).
  * Nur einhängen, solange der Dialog offen ist: so beginnt jedes Öffnen mit frischen Eingaben.
@@ -26,6 +32,13 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
   const [saisons, setSaisons] = useState<{ id: string; name: string }[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  // PDF-Import: gelesene Datei, Hinweise für die Bemerkung und Prüfliste der Gerichte.
+  const [pdf, setPdf] = useState(false);
+  const [datei, setDatei] = useState("");
+  const [bemerkung, setBemerkung] = useState("");
+  const [zeilen, setZeilen] = useState<ImportZeile[]>([]);
+  const [katalog, setKatalog] = useState<KatalogEintrag[] | null>(null);
+  const gaenge = [...new Set([...GAENGE, ...(katalog ?? []).map((k) => k.gang).filter((g): g is string => !!g)])];
   const set = (teil: Partial<Erfassen>) => {
     setE((x) => ({ ...x, ...teil }));
     setFehler(null);
@@ -36,11 +49,53 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
     supabase.from("saison").select("id, name").order("name").then((r) => setSaisons(r.data ?? []));
   }, []);
 
+  function quelle(v: string) {
+    setPdf(v === PDF);
+    set({ vorlage: v === PDF ? "" : v });
+    if (v === PDF && !katalog) katalogLaden();
+  }
+
+  async function katalogLaden(): Promise<KatalogEintrag[]> {
+    const r = await supabase.from("gericht_katalog").select("id, name, gang").order("name");
+    setKatalog(r.data ?? []);
+    return r.data ?? [];
+  }
+
+  async function gelesen(x: BpEntwurf, name: string) {
+    const kat = katalog ?? (await katalogLaden());
+    setDatei(name);
+    setBemerkung(x.bemerkung);
+    setZeilen(importZeilen(x, kat, [...new Set([...GAENGE, ...kat.map((k) => k.gang).filter((g): g is string => !!g)])]));
+    set({
+      name: x.name || e.name,
+      datum: x.datum || e.datum,
+      gaeste: x.gaeste ? String(x.gaeste) : e.gaeste,
+      kunde: x.kunde || e.kunde,
+      ort: x.ort || e.ort,
+    });
+  }
+
   async function speichern() {
     const a = erfassenAufruf(e);
     if ("fehler" in a) return setFehler(a.fehler);
-    setSpeichert(true);
-    const r = a.fn === "anlass_anlegen" ? await supabase.rpc("anlass_anlegen", a.args) : await supabase.rpc("anlass_kopieren", a.args);
+    let r;
+    if (pdf && a.fn === "anlass_anlegen") {
+      if (!datei) return setFehler("Zuerst das PDF wählen, oder oben «leerem Anlass» wählen.");
+      const g = importGerichte(zeilen);
+      if ("fehler" in g) return setFehler(g.fehler);
+      const k = a.args;
+      setSpeichert(true);
+      r = await supabase.rpc("anlass_importieren", {
+        p_kopf: {
+          name: k.p_name, datum: k.p_datum, gaeste: k.p_gaeste, produktion: k.p_produktion, saison_id: k.p_saison ?? null,
+          kunde: k.p_kunde ?? null, ort: k.p_ort ?? null, status: k.p_status, bemerkung: `${bemerkung}; Datei: ${datei}`,
+        },
+        p_gerichte: g.gerichte,
+      });
+    } else {
+      setSpeichert(true);
+      r = a.fn === "anlass_anlegen" ? await supabase.rpc("anlass_anlegen", a.args) : await supabase.rpc("anlass_kopieren", a.args);
+    }
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     onClose();
@@ -54,7 +109,7 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
     <Dialog
       open
       id="anlass-erfassen"
-      title={kopie ? "Anlass kopieren" : "Anlass erfassen"}
+      title={kopie ? "Anlass kopieren" : pdf ? "Anlass aus PDF" : "Anlass erfassen"}
       meta={kopie ? `Vorlage: ${vorlageName ?? "[Anlass]"}` : "Legt den Anlass mit Menülinie «Menü» und einem Service an"}
       onClose={onClose}
       onCancel={(ev) => speichert && ev.preventDefault()}
@@ -62,7 +117,7 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
         <>
           <Button onClick={onClose} disabled={speichert}>Abbrechen</Button>
           <Button variant="primary" onClick={speichern} disabled={speichert}>
-            {speichert ? "Wird angelegt …" : kopie ? "Kopie anlegen" : "Anlass anlegen"}
+            {speichert ? "Wird angelegt …" : kopie ? "Kopie anlegen" : pdf ? "Anlass mit Gerichten anlegen" : "Anlass anlegen"}
           </Button>
         </>
       }
@@ -71,10 +126,14 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
         <Select
           id="erfassen-vorlage"
           label="Beginnen mit"
-          value={e.vorlage}
-          onChange={(v) => set({ vorlage: v })}
-          options={[{ value: "", label: "leerem Anlass" }, ...vorlagen.map((v) => ({ value: v.id, label: `Kopie von ${v.name}` }))]}
-          hint={kopie ? "übernimmt Menü, Mengen pro Gast, Services und Geschirr" : "Gerichte danach im Anlass hinzufügen"}
+          value={pdf ? PDF : e.vorlage}
+          onChange={quelle}
+          options={[
+            { value: "", label: "leerem Anlass" },
+            { value: PDF, label: "PDF aus Bp Event" },
+            ...vorlagen.map((v) => ({ value: v.id, label: `Kopie von ${v.name}` })),
+          ]}
+          hint={kopie ? "übernimmt Menü, Mengen pro Gast, Services und Geschirr" : pdf ? "MEP-Sheet oder Auftragsbestätigung" : "Gerichte danach im Anlass hinzufügen"}
         />
         <TextField id="erfassen-name" label="Anlass" value={e.name} onChange={(ev) => set({ name: wert(ev) })} placeholder="Weihnachtsessen Muster AG" required />
         <TextField id="erfassen-datum" type="date" label="Datum" value={e.datum} onChange={(ev) => set({ datum: wert(ev) })} hint={kopie ? "Services wandern um denselben Abstand" : "Datum des Services"} required />
@@ -118,6 +177,8 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
           options={STATUS.filter((s) => s.wert === "option" || s.wert === "bestaetigt").map((s) => ({ value: s.wert, label: s.label }))}
         />
       </div>
+      {pdf ? <PdfWahl datei={datei} onGelesen={gelesen} /> : null}
+      {pdf && datei ? <ImportListe zeilen={zeilen} onChange={setZeilen} katalog={katalog ?? []} gaenge={gaenge} /> : null}
       {kopie ? <p className="pl-small">Kunde, Ort, Produktion und Saison kommen aus der Vorlage und lassen sich danach im Anlass ändern. Nicht kopiert werden Nummer, Karten, Personal, Geräte, Kosten und alles aus Produktion und Scannen.</p> : null}
       {fehler ? <Notice role="alert" title="Nicht angelegt">{fehler}</Notice> : null}
     </Dialog>
