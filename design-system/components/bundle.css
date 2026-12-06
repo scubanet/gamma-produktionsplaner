@@ -280,6 +280,24 @@
 /* Zuletzt gescannte oder abgehakte Zeile (Packliste in der Scan-App): Hintergrund accent-tint, Strich links accent. */
 .pl-pass--aktiv { background: var(--accent-tint); box-shadow: inset 4px 0 0 var(--accent); }
 .pl-pass--aktiv .pl-pass__haken { padding-left: var(--space-3); }
+/* Gruppe: dasselbe Produkt für mehrere Anlässe. Kopf mit Name und Total, darunter eingerückt je Anlass eine pl-pass-Zeile mit der Menge rechts. */
+.pl-pass-gruppe { margin: var(--space-3) 0; border: 1px solid var(--border-control); border-radius: var(--radius-md); overflow: hidden; }
+.pl-pass-gruppe__kopf { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3); background: var(--surface-sunken); border-bottom: 1px solid var(--border); }
+.pl-pass-gruppe__kopf input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
+label.pl-pass-gruppe__kopf { cursor: pointer; }
+label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pl-pass-gruppe__total { flex: none; margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.pl-pass-gruppe__total .pl-pass__menge { font-weight: 600; }
+.pl-pass-gruppe .pl-pass { padding-left: calc(var(--space-3) + 32px + var(--space-4)); padding-right: var(--space-3); }
+.pl-pass-gruppe .pl-pass:last-child { border-bottom: 0; }
+.pl-pass-gruppe .pl-pass .pl-pass__name { font-size: 16px; font-weight: 500; }
+.pl-pass-gruppe .pl-pass__menge { margin-left: auto; }
+.pl-pass-gruppe--erledigt .pl-pass-gruppe__kopf .pl-pass__name { text-decoration: line-through; color: var(--ink-muted); }
+@media (max-width: 760px) {
+  .pl-pass-gruppe__kopf { flex-wrap: wrap; }
+  .pl-pass-gruppe .pl-pass { padding-left: var(--space-3); }
+  .pl-pass-gruppe .pl-pass__haken { flex-wrap: wrap; }
+}
 
 /* Etikett: Vorschau 100 × 50 mm, schwarz auf weiss in jedem Thema. Alle Masse hängen an der Breite (1em = 1 % der Breite). */
 .pl-etikett { margin: 0; container-type: inline-size; width: 100%; max-width: 560px; aspect-ratio: var(--label-aspect); background: var(--label-paper); color: var(--label-ink); border: 1px solid var(--border-control); border-radius: var(--radius-sm); overflow: hidden; }

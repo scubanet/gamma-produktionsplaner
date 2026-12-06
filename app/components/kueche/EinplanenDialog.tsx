@@ -129,7 +129,8 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
                     {t.bemerkung ? ` · ${t.bemerkung}` : ""}
                     {t.erledigt_am ? " · erledigt" : ""}
                   </span>
-                  {!t.erledigt_am ? (
+                  {/* Erledigt mit Teilmenge bleibt (die Menge ist produziert); erledigt ohne Menge darf weg, das Häkchen der Zeile bleibt (z. B. doppelt eingeplant). */}
+                  {!t.erledigt_am || t.menge === null ? (
                     <span className="pl-actions">
                       {loeschen === t.id ? (
                         <Button variant="primary" onClick={() => terminLoeschen(t.id)}>Wirklich löschen</Button>
@@ -140,6 +141,9 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
                   ) : null}
                 </div>
               ))}
+              {termine.some((t) => t.erledigt_am && t.menge === null) ? (
+                <p className="pl-small">Erledigte Termine ohne Menge lassen sich löschen, das Häkchen im Küchenpass bleibt.</p>
+              ) : null}
             </section>
           ) : null}
 
