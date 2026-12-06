@@ -9043,7 +9043,15 @@ export type Database = {
           vorher_preis: number | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "artikel_lieferant_id_fkey"
+            columns: ["lieferant_id"]
+            isOneToOne: false
+            referencedRelation: "lieferant"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       produktion_checkliste: {
         Row: {

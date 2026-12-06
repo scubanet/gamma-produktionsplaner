@@ -1,4 +1,4 @@
--- Preisliste in der App pflegen (Wunsch Dominik 06.12.2026).
+-- Preisliste in der App pflegen (Wunsch Dominik 06.12.2026). Live eingespielt am 06.12.2026 als Version 20261206201050.
 --
 -- Der Preisverlauf steht in artikel_preis (eine Zeile pro Artikel und «gültig ab»), der aktuelle Preis, mit dem
 -- alle Kalkulationen rechnen, in preis_artikel. Bisher schrieb nur importer.artikel beide Tabellen. Der Bianchi-Import
