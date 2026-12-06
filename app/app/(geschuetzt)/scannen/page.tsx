@@ -569,13 +569,15 @@ export default function Scannen() {
                 <h2 className="pl-section-title">Beutel mit Etikett</h2>
                 {beutel.map((p) => (
                   <div key={p.position} className={p.erledigt ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={p.herleitung ?? undefined}>
-                    <label className="pl-pass__haken">
-                      <input type="checkbox" checked={!!p.erledigt} disabled aria-label={`${p.name}: wird mit dem Scan erledigt`} />
+                    <div className="pl-pass__haken">
+                      <label className="pl-pass__kaestchen">
+                        <input type="checkbox" checked={!!p.erledigt} disabled aria-label={`${p.name}: wird mit dem Scan erledigt`} />
+                      </label>
                       <span className="pl-pass__text">
                         <span className="pl-pass__name">{p.name}</span>
                         <span className="pl-pass__lager"><span>{rueckschubText(p)}</span></span>
                       </span>
-                    </label>
+                    </div>
                   </div>
                 ))}
               </section>
@@ -655,15 +657,17 @@ export default function Scannen() {
                 const menge = p.art === "beutel" ? null : formatMenge(p.soll, p.einheit);
                 return (
                   <div key={p.position} className={klassen} title={p.herleitung ?? undefined}>
-                    <label className="pl-pass__haken">
-                      <input
-                        type="checkbox"
-                        checked={!!p.erledigt}
-                        // Beutel hakt der Scan ab (Soll erreicht); von Hand nur Positionen ohne Etikett.
-                        disabled={p.art === "beutel" || hakt === p.position}
-                        aria-label={p.art === "beutel" ? `${p.name}: wird mit dem Scan abgehakt` : `${p.name} abhaken`}
-                        onChange={(e) => void positionUmschalten(p, e.target.checked)}
-                      />
+                    <div className="pl-pass__haken">
+                      <label className="pl-pass__kaestchen">
+                        <input
+                          type="checkbox"
+                          checked={!!p.erledigt}
+                          // Beutel hakt der Scan ab (Soll erreicht); von Hand nur Positionen ohne Etikett.
+                          disabled={p.art === "beutel" || hakt === p.position}
+                          aria-label={p.art === "beutel" ? `${p.name}: wird mit dem Scan abgehakt` : `${p.name} abhaken`}
+                          onChange={(e) => void positionUmschalten(p, e.target.checked)}
+                        />
+                      </label>
                       <span className="pl-pass__text">
                         <span className="pl-pass__name">{p.name}</span>
                         <span className="pl-pass__lager"><span>{positionText(p)}</span></span>
@@ -674,7 +678,7 @@ export default function Scannen() {
                         ) : null}
                       </span>
                       {menge ? <span className="pl-pass__menge">{menge}</span> : <span className="pl-pass__menge">{p.art === "beutel" ? <StatusPill status={standText(p.status).pill}>{standText(p.status).text}</StatusPill> : null}</span>}
-                    </label>
+                    </div>
                   </div>
                 );
               })}

@@ -216,8 +216,10 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                   const teil = z.anlass_id && z.komponente_id ? daten?.teile.get(teilSchluessel({ art: "anlass", anlassId: z.anlass_id, anlass: "" }, z.komponente_id)) : undefined;
                   return (
                     <div key={`${z.komponente_id}|${z.einheit_total}`} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
-                      <label className="pl-pass__haken">
-                        <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
+                      <div className="pl-pass__haken">
+                        <label className="pl-pass__kaestchen">
+                          <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} aria-label={fertig ? `${z.komponente}: zurücknehmen` : `${z.komponente}: abhaken`} />
+                        </label>
                         <span className="pl-pass__text">
                           <span className="pl-pass__name">{z.komponente}</span>
                           <span className="pl-pass__lager">
@@ -242,7 +244,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                         <span className="pl-pass__menge">
                           {z.menge === null ? `[Menge]${z.zeilen_ohne_menge ? ` (${z.zeilen_ohne_menge} ohne Menge)` : ""}` : formatMenge(z.menge, z.einheit_total)}
                         </span>
-                      </label>
+                      </div>
                       {(!fertig || teil) && z.einheit_total && (z.art === "ok" || z.art === "offen") ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setTeilZeile(z)} aria-label={`Teilmenge für ${z.komponente} erfassen`}>
                           {teil ? "Teilmengen" : "Teilmenge"}
