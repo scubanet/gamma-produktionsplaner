@@ -205,6 +205,7 @@ export default function Heute() {
         <span className="pl-pass__lager">
           {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
           <span>{imBuendel ? bezugVon(z) : z.detail}</span>
+          {nach === "bereich" && z.zustaendig ? <span>Verantwortlich: {z.zustaendig}</span> : null}
           {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
           {hinweis ? <span>{hinweis}</span> : null}
         </span>
@@ -418,7 +419,7 @@ function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false 
               id: z.schluessel,
               haken: istErledigt(z) ? "☑" : "☐",
               titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
-              detail: faelligText(z, tag) ? `${faelligText(z, tag)} · ${z.detail}` : z.detail,
+              detail: [faelligText(z, tag), z.detail, nach === "bereich" && z.zustaendig ? `Verantwortlich: ${z.zustaendig}` : null].filter(Boolean).join(" · "),
               zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
               kuerzel: "",
               um: "",

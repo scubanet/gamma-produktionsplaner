@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog, Notice, TextField } from "@/lib/planer";
+import { Button, Dialog, Notice, Select, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
-import { aufgabePruefen, einteilen, faelligHinweis, type Aufgabe } from "@/lib/aufgaben";
+import { aufgabePruefen, aufteilen, einteilen, faelligHinweis, zuweisungText, type Aufgabe, type Person } from "@/lib/aufgaben";
 import { useBestaetigen } from "@/components/Bestaetigen";
 
 const wertAus = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
@@ -30,6 +30,9 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
   const [speichert, setSpeichert] = useState(false);
   const [bearbeiten, setBearbeiten] = useState<Aufgabe | null>(null);
   const [spaeterOffen, setSpaeterOffen] = useState(false);
+  const [personen, setPersonen] = useState<Person[]>([]);
+  const [fuer, setFuer] = useState("");
+  const ich = personen.find((p) => p.ich)?.id ?? null;
 
   const laden = useCallback(async () => {
     // Offene und die der letzten zwei Tage erledigten; angezeigt werden nur die heute erledigten.
@@ -38,6 +41,12 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
     if (r.error) return setFehler(fehlerText(r.error));
     setFehler(null);
     setListe(r.data);
+  }, []);
+
+  useEffect(() => {
+    supabase.rpc("aufgabe_personen").then((r) => {
+      if (!r.error) setPersonen(r.data);
+    });
   }, []);
 
   useEffect(() => {
@@ -53,14 +62,15 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
     const p = aufgabePruefen(text, faellig);
     if ("fehler" in p) return setFehler(p.fehler);
     setSpeichert(true);
-    const r = await supabase.from("persoenliche_aufgabe").insert(p).select("*").single();
+    const r = await supabase.from("persoenliche_aufgabe").insert({ ...p, ...(fuer ? { user_id: fuer } : {}) }).select("*").single();
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     setFehler(null);
     setText("");
     setFaellig("");
     setListe((l) => [...(l ?? []), r.data]);
-    onMeldung(`Aufgabe «${r.data.text}» notiert.`, "ok");
+    onMeldung(fuer ? `Aufgabe an ${personen.find((x) => x.id === fuer)?.name ?? "[Person]"} vergeben.` : `Aufgabe «${r.data.text}» notiert.`, "ok");
+    setFuer("");
   }
 
   async function abhaken(a: Aufgabe, an: boolean) {
@@ -74,11 +84,16 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
     onMeldung(an ? `${a.text}: erledigt.` : `${a.text}: wieder offen.`, "ok");
   }
 
-  const e = einteilen(liste ?? [], tag, heute);
+  const { eigene, vergeben } = aufteilen(liste ?? [], ich);
+  const e = einteilen(eigene, tag, heute);
+  const v = einteilen(vergeben, tag, heute);
+  const andere = personen.filter((p) => !p.ich);
+  /** Nur wer die Aufgabe notiert hat, kann sie einer anderen Person geben. */
+  const erstellt = (a: Aufgabe) => !ich || !a.erstellt_von || a.erstellt_von === ich;
 
   function zeile(a: Aufgabe) {
     const fertig = !!a.erledigt_am;
-    const hinweis = fertig ? (a.kuerzel ? `erledigt · ${a.kuerzel}` : "erledigt") : faelligHinweis(a, tag);
+    const hinweis = [zuweisungText(a, ich, personen), fertig ? (a.kuerzel ? `erledigt · ${a.kuerzel}` : "erledigt") : faelligHinweis(a, tag)].filter(Boolean).join(" · ");
     return (
       <div key={a.id} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
         <label className="pl-pass__haken">
@@ -108,6 +123,9 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
       >
         <TextField id="aufgabe-text" label="Neue Aufgabe" value={text} onChange={(ev) => setText(wertAus(ev))} placeholder="z.B. Mit David das Karottentatar besprechen" />
         <TextField id="aufgabe-faellig" type="date" label="Fällig am (freiwillig)" value={faellig} onChange={(ev) => setFaellig(wertAus(ev))} />
+        {andere.length ? (
+          <Select id="aufgabe-fuer" label="Für" value={fuer} onChange={setFuer} options={[{ value: "", label: "Mich" }, ...andere.map((p) => ({ value: p.id, label: p.name }))]} />
+        ) : null}
         <div className="pl-actions">
           <Button type="submit" icon="plus" disabled={speichert || !text.trim()}>{speichert ? "Wird gespeichert …" : "Hinzufügen"}</Button>
         </div>
@@ -123,11 +141,18 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
           {spaeterOffen ? e.spaeter.map(zeile) : null}
         </>
       ) : null}
-      <p className="pl-small">Nur du siehst diese Aufgaben (auf einem gemeinsamen Zugang alle, die ihn benutzen). Sie erscheinen nicht im Druck.</p>
+      {v.faellig.length + v.spaeter.length + v.erledigt.length ? (
+        <>
+          <h3 className="pl-section-title">Von mir vergeben · {v.faellig.length + v.spaeter.length} offen</h3>
+          {[...v.faellig, ...v.spaeter, ...v.erledigt].map(zeile)}
+        </>
+      ) : null}
+      <p className="pl-small">Nur du siehst diese Aufgaben (auf einem gemeinsamen Zugang alle, die ihn benutzen); vergebene sehen du und die Person, bei der sie stehen. Sie erscheinen nicht im Druck.</p>
       {bearbeiten ? (
         <AufgabeDialog
           key={bearbeiten.id}
           aufgabe={bearbeiten}
+          personen={erstellt(bearbeiten) ? personen : []}
           onClose={() => setBearbeiten(null)}
           onGeaendert={(neu) => setListe((l) => (neu ? l?.map((x) => (x.id === neu.id ? neu : x)) : l?.filter((x) => x.id !== bearbeiten.id)))}
           onMeldung={onMeldung}
@@ -138,10 +163,11 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
 }
 
 /** Aufgabe ändern oder löschen. onGeaendert(null) nach dem Löschen. */
-function AufgabeDialog({ aufgabe, onClose, onGeaendert, onMeldung }: { aufgabe: Aufgabe; onClose: () => void; onGeaendert: (neu: Aufgabe | null) => void; onMeldung: Props["onMeldung"] }) {
+function AufgabeDialog({ aufgabe, personen, onClose, onGeaendert, onMeldung }: { aufgabe: Aufgabe; personen: Person[]; onClose: () => void; onGeaendert: (neu: Aufgabe | null) => void; onMeldung: Props["onMeldung"] }) {
   const [offen, setOffen] = useState(true);
   const [text, setText] = useState(aufgabe.text);
   const [faellig, setFaellig] = useState(aufgabe.faellig_am ?? "");
+  const [fuer, setFuer] = useState(aufgabe.user_id);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [fragen, rueckfrage] = useBestaetigen();
@@ -150,7 +176,7 @@ function AufgabeDialog({ aufgabe, onClose, onGeaendert, onMeldung }: { aufgabe: 
     const p = aufgabePruefen(text, faellig);
     if ("fehler" in p) return setFehler(p.fehler);
     setSpeichert(true);
-    const r = await supabase.from("persoenliche_aufgabe").update(p).eq("id", aufgabe.id).select("*").single();
+    const r = await supabase.from("persoenliche_aufgabe").update(personen.length ? { ...p, user_id: fuer } : p).eq("id", aufgabe.id).select("*").single();
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     onGeaendert(r.data);
@@ -184,6 +210,9 @@ function AufgabeDialog({ aufgabe, onClose, onGeaendert, onMeldung }: { aufgabe: 
         {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
         <TextField id="aufgabe-aendern-text" label="Aufgabe" multiline rows={3} value={text} onChange={(ev) => setText(wertAus(ev))} />
         <TextField id="aufgabe-aendern-faellig" type="date" label="Fällig am (freiwillig)" value={faellig} onChange={(ev) => setFaellig(wertAus(ev))} hint="Leer lassen: steht, bis sie erledigt ist." />
+        {personen.length > 1 ? (
+          <Select id="aufgabe-aendern-fuer" label="Für" value={fuer} onChange={setFuer} options={personen.map((p) => ({ value: p.id, label: p.ich ? `Mich (${p.name})` : p.name }))} />
+        ) : null}
       </Dialog>
       {rueckfrage}
     </>

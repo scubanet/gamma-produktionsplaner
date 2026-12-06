@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { aufgabePruefen, einteilen, faelligHinweis, type Aufgabe } from "../lib/aufgaben";
+import { aufgabePruefen, aufteilen, einteilen, faelligHinweis, zuweisungText, type Aufgabe } from "../lib/aufgaben";
 
 const a = (id: string, faellig_am: string | null, erledigt_am: string | null = null, erstellt_am = "2026-12-01T08:00:00Z"): Aufgabe => ({
-  id, text: id, faellig_am, erledigt_am, erstellt_am, geaendert_am: erstellt_am, kuerzel: null, user_id: "u",
+  id, text: id, faellig_am, erledigt_am, erstellt_am, geaendert_am: erstellt_am, kuerzel: null, user_id: "u", erstellt_von: "u",
 });
 
 describe("Persönliche Aufgaben", () => {
@@ -40,5 +40,19 @@ describe("Persönliche Aufgaben", () => {
     expect(faelligHinweis(a("x", "2026-12-07"), "2026-12-07")).toBe("heute");
     expect(faelligHinweis(a("x", "2026-12-03"), "2026-12-07")).toBe("seit Do 03.12.");
     expect(faelligHinweis(a("x", "2026-12-10"), "2026-12-07")).toBe("bis Do 10.12.");
+  });
+
+  it("trennt eigene und an andere vergebene Aufgaben", () => {
+    const eigen = a("eigen", null);
+    const vonDominik = { ...a("von", null), user_id: "u", erstellt_von: "d" };
+    const anYannick = { ...a("an", null), user_id: "y", erstellt_von: "u" };
+    const t = aufteilen([eigen, vonDominik, anYannick], "u");
+    expect(t.eigene.map((x) => x.id)).toEqual(["eigen", "von"]);
+    expect(t.vergeben.map((x) => x.id)).toEqual(["an"]);
+    const personen = [{ id: "d", name: "Dominik", ich: false }, { id: "y", name: "Yannick", ich: false }, { id: "u", name: "Ich", ich: true }];
+    expect(zuweisungText(eigen, "u", personen)).toBe("");
+    expect(zuweisungText(vonDominik, "u", personen)).toBe("von Dominik");
+    expect(zuweisungText(anYannick, "u", personen)).toBe("an Yannick");
+    expect(zuweisungText({ user_id: "u", erstellt_von: "weg" }, "u", personen)).toBe("von [Person]");
   });
 });

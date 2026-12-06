@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           erledigt_am: string | null
           erstellt_am: string
+          erstellt_von: string | null
           faellig_am: string | null
           geaendert_am: string
           id: string
@@ -29,6 +30,7 @@ export type Database = {
         Insert: {
           erledigt_am?: string | null
           erstellt_am?: string
+          erstellt_von?: string | null
           faellig_am?: string | null
           geaendert_am?: string
           id?: string
@@ -39,6 +41,7 @@ export type Database = {
         Update: {
           erledigt_am?: string | null
           erstellt_am?: string
+          erstellt_von?: string | null
           faellig_am?: string | null
           geaendert_am?: string
           id?: string
@@ -10711,6 +10714,14 @@ export type Database = {
       }
     }
     Functions: {
+      aufgabe_personen: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ich: boolean
+          id: string
+          name: string
+        }[]
+      }
       anlaesse_abschliessen: { Args: Record<PropertyKey, never>; Returns: number }
       anlass_anlegen: {
         Args: {

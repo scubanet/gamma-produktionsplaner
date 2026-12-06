@@ -5,6 +5,7 @@ import { heuteZuerich } from "./kleinanlass";
 import { tagKurz } from "./tagesliste";
 
 export type Aufgabe = Database["public"]["Tables"]["persoenliche_aufgabe"]["Row"];
+export type Person = Database["public"]["Functions"]["aufgabe_personen"]["Returns"][number];
 
 export const TEXT_MAX = 300;
 
@@ -44,4 +45,26 @@ export function faelligHinweis(a: Pick<Aufgabe, "faellig_am">, tag: string): str
   if (!a.faellig_am) return "";
   if (a.faellig_am === tag) return "heute";
   return a.faellig_am < tag ? `seit ${tagKurz(a.faellig_am)}` : `bis ${tagKurz(a.faellig_am)}`;
+}
+
+/**
+ * Eigene Aufgaben (stehen bei mir, auch von anderen zugewiesene) und an andere vergebene (von mir notiert, stehen bei
+ * jemand anderem). Ohne bekannte eigene id gilt alles als eigen.
+ */
+export function aufteilen(liste: Aufgabe[], ich: string | null): { eigene: Aufgabe[]; vergeben: Aufgabe[] } {
+  if (!ich) return { eigene: liste, vergeben: [] };
+  return {
+    eigene: liste.filter((a) => a.user_id === ich),
+    vergeben: liste.filter((a) => a.user_id !== ich && a.erstellt_von === ich),
+  };
+}
+
+/** Name einer Person aus der Liste; unbekannt (z. B. gesperrt) als Platzhalter. */
+export const personName = (personen: Person[], id: string | null) => personen.find((p) => p.id === id)?.name ?? "[Person]";
+
+/** Herkunft bzw. Ziel einer Aufgabe: «von Dominik» bei zugewiesenen, «an Yannick» bei vergebenen, sonst leer. */
+export function zuweisungText(a: Pick<Aufgabe, "user_id" | "erstellt_von">, ich: string | null, personen: Person[]): string {
+  if (!ich || !a.erstellt_von || a.user_id === a.erstellt_von) return "";
+  if (a.user_id === ich) return `von ${personName(personen, a.erstellt_von)}`;
+  return `an ${personName(personen, a.user_id)}`;
 }
