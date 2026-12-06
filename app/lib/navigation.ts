@@ -15,7 +15,7 @@ export const GRUPPEN: Gruppe[] = [
   { label: "Leitstand", bereiche: [{ label: "Leitstand", href: "/" }] },
   { label: "Verkauf", bereiche: [{ label: "Offerten", href: "/offerten/" }, { label: "Anlässe", href: "/anlaesse/" }] },
   { label: "Produktion", bereiche: [{ label: "Produktionsplan", href: "/produktion/" }, { label: "Ressourcen", href: "/ressourcen/" }, { label: "Einkauf", href: "/einkauf/" }] },
-  { label: "Küche heute", bereiche: [{ label: "Heute", href: "/heute/", auch: ["/kueche/"] }, { label: "Lager", href: "/lager/" }, { label: "Temperaturen", href: "/temperatur/" }, { label: "Packliste", href: "/packliste/" }, { label: "Scannen", href: "/scannen/" }] },
+  { label: "Küche heute", bereiche: [{ label: "Heute", href: "/heute/", auch: ["/kueche/"] }, { label: "Lager", href: "/lager/" }, { label: "Temperaturen", href: "/temperatur/" }, { label: "Packliste", href: "/packliste/" }, { label: "Bestellen", href: "/bestellen/" }, { label: "Scannen", href: "/scannen/" }] },
   { label: "Grundlagen", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Katalog", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
   { label: "Auswertung", bereiche: [{ label: "Rentabilität", href: "/rentabilitaet/" }] },
   { label: "Verwaltung", bereiche: [{ label: "Stammdaten", href: "/stammdaten/" }, { label: "Benutzer", href: "/benutzer/" }] },

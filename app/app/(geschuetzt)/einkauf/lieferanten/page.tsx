@@ -5,6 +5,7 @@ import { Button, Card, Checkbox, DataTable, Dialog, Fieldset, Notice, Select, St
 import { supabase } from "@/lib/supabase";
 import { formatZahl } from "@/lib/format";
 import { WOCHENTAGE, fehlerText, formAus, lieferantDaten, liefertageText, type Lieferant, type LieferantForm } from "@/lib/einkauf";
+import { BESTELLWEGE, bestellwegLabel } from "@/lib/bestellen";
 
 type Daten = { lieferanten: Lieferant[]; artikelProLieferant: Map<string, number>; preisquellen: string[] };
 type Auswahl = { preisquelle: string; suche: string; nurOhne: boolean; lieferant: string };
@@ -152,6 +153,7 @@ export default function Lieferanten() {
             <DataTable
               columns={[
                 { key: "name", label: "Lieferant", subKey: "kontakt" },
+                { key: "bestellweg", label: "Bestellweg" },
                 { key: "liefertage", label: "Liefertage" },
                 { key: "bestellschluss", label: "Bestellschluss", numeric: true },
                 { key: "vorlauf", label: "Vorlauf", numeric: true },
@@ -172,6 +174,7 @@ export default function Lieferanten() {
                 l,
                 name: l.name,
                 kontakt: [l.telefon, l.email, l.bemerkung].filter(Boolean).join(" · ") || undefined,
+                bestellweg: bestellwegLabel(l.bestellweg),
                 liefertage: liefertageText(l.liefertage),
                 bestellschluss: `${l.bestellschluss_stunde} Uhr`,
                 vorlauf: `${l.vorlauf_tage} Tag(e)`,
@@ -234,6 +237,8 @@ export default function Lieferanten() {
               <TextField id="l-telefon" type="tel" label="Telefon" value={form.telefon} onChange={(e) => set({ telefon: wert(e) })} />
               <TextField id="l-email" type="email" label="E-Mail" value={form.email} onChange={(e) => set({ email: wert(e) })} />
               <TextField id="l-bemerkung" label="Bemerkung" value={form.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} />
+              <Select id="l-bestellweg" label="Bestellweg" value={form.bestellweg} onChange={(v) => set({ bestellweg: v })} options={[{ value: "", label: "[Bestellweg]" }, ...BESTELLWEGE]} />
+              <TextField id="l-shop" label="Shop-Link" value={form.shopUrl} onChange={(e) => set({ shopUrl: wert(e) })} placeholder="https://…" hint="Auf der Seite Bestellen als «Shop öffnen»." />
             </div>
             <Fieldset legend="Liefertage" hint="Ohne Liefertage lässt sich kein Bestelltermin rechnen: [Bestelltermin].">
               {WOCHENTAGE.map((tag, i) => (

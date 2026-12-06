@@ -28,13 +28,14 @@ export function bestellschlussText(ts: string | null): string {
 
 export type LieferantForm = {
   id: string | null; name: string; liefertage: number[]; bestellschluss: string; vorlauf: string;
-  telefon: string; email: string; bemerkung: string; aktiv: boolean;
+  telefon: string; email: string; bemerkung: string; aktiv: boolean; bestellweg: string; shopUrl: string;
 };
 
 export function formAus(l: Lieferant | null): LieferantForm {
   return {
     id: l?.id ?? null, name: l?.name ?? "", liefertage: l?.liefertage ?? [], bestellschluss: String(l?.bestellschluss_stunde ?? 12),
     vorlauf: String(l?.vorlauf_tage ?? 1), telefon: l?.telefon ?? "", email: l?.email ?? "", bemerkung: l?.bemerkung ?? "", aktiv: l?.aktiv ?? true,
+    bestellweg: l?.bestellweg ?? "", shopUrl: l?.shop_url ?? "",
   };
 }
 
@@ -47,10 +48,13 @@ export function lieferantDaten(f: LieferantForm): { daten: T["lieferant"]["Inser
   if (stunde === null) return { fehler: "Bestellschluss: volle Stunde von 0 bis 23." };
   const vorlauf = ganz(f.vorlauf, 0, 30);
   if (vorlauf === null) return { fehler: "Vorlauf: ganze Zahl Tage von 0 bis 30." };
+  const shop = f.shopUrl.trim();
+  if (shop && !/^https:\/\/\S+$/.test(shop)) return { fehler: "Shop-Link: vollständige Adresse mit https://, z.B. https://shop.bianchi.ch" };
   return {
     daten: {
       name: f.name.trim(), liefertage: [...f.liefertage].sort((a, b) => a - b), bestellschluss_stunde: stunde, vorlauf_tage: vorlauf,
       telefon: leer(f.telefon), email: leer(f.email), bemerkung: leer(f.bemerkung), aktiv: f.aktiv,
+      bestellweg: f.bestellweg || null, shop_url: shop || null,
     },
   };
 }

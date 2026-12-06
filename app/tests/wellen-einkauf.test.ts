@@ -34,7 +34,7 @@ describe("Wellen", () => {
 });
 
 describe("Lieferant", () => {
-  const l: Lieferant = { id: "l1", name: "Marinello", liefertage: [1, 2, 3, 4, 5, 6], bestellschluss_stunde: 14, vorlauf_tage: 1, telefon: null, email: null, bemerkung: null, aktiv: true };
+  const l: Lieferant = { id: "l1", name: "Marinello", liefertage: [1, 2, 3, 4, 5, 6], bestellschluss_stunde: 14, vorlauf_tage: 1, telefon: null, email: null, bemerkung: null, aktiv: true, bestellweg: null, shop_url: null };
 
   it("Liefertage und Bestellschluss als Text", () => {
     expect(liefertageText([5, 1, 3])).toBe("Mo, Mi, Fr");
@@ -45,7 +45,9 @@ describe("Lieferant", () => {
   });
 
   it("Formular hin und zurück, Prüfung der Eingaben", () => {
-    expect(lieferantDaten(formAus(l))).toEqual({ daten: { name: "Marinello", liefertage: [1, 2, 3, 4, 5, 6], bestellschluss_stunde: 14, vorlauf_tage: 1, telefon: null, email: null, bemerkung: null, aktiv: true } });
+    expect(lieferantDaten(formAus(l))).toEqual({ daten: { name: "Marinello", liefertage: [1, 2, 3, 4, 5, 6], bestellschluss_stunde: 14, vorlauf_tage: 1, telefon: null, email: null, bemerkung: null, aktiv: true, bestellweg: null, shop_url: null } });
+    expect(lieferantDaten({ ...formAus(l), shopUrl: "shop.bianchi.ch" })).toHaveProperty("fehler");
+    expect(lieferantDaten({ ...formAus(l), bestellweg: "webshop", shopUrl: " https://shop.bianchi.ch " })).toMatchObject({ daten: { bestellweg: "webshop", shop_url: "https://shop.bianchi.ch" } });
     expect(formAus(null)).toMatchObject({ id: null, bestellschluss: "12", vorlauf: "1", liefertage: [], aktiv: true });
     const f = formAus(l);
     expect(lieferantDaten({ ...f, name: " " })).toHaveProperty("fehler");

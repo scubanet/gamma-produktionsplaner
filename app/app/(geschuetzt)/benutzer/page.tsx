@@ -26,6 +26,8 @@ export default function BenutzerSeite() {
   const [form, setForm] = useState<{ name: string; email: string; fehler: string | null } | null>(null);
   const [offen, setOffen] = useState(false);
   const [stufeWahl, setStufeWahl] = useState<{ b: Benutzer; stufe: Stufe } | null>(null);
+  // Wer bestellen darf (Seite Bestellen): Admins immer, sonst Eintrag in app_besteller. null = Tabelle fehlt oder nicht geladen.
+  const [besteller, setBesteller] = useState<Set<string> | null>(null);
   const meldungRef = useRef<HTMLParagraphElement>(null);
 
   const neuLaden = useCallback(
@@ -44,9 +46,26 @@ export default function BenutzerSeite() {
     [],
   );
 
+  const bestellerLaden = useCallback(async () => {
+    const r = await supabase.from("app_besteller").select("user_id");
+    setBesteller(r.error ? null : new Set(r.data.map((x) => x.user_id)));
+  }, []);
+
   useEffect(() => {
     neuLaden();
-  }, [neuLaden]);
+    const t = window.setTimeout(() => void bestellerLaden(), 0);
+    return () => window.clearTimeout(t);
+  }, [neuLaden, bestellerLaden]);
+
+  async function bestellenSetzen(b: Benutzer, an: boolean) {
+    if (arbeitet) return;
+    setArbeitet(b.id);
+    const r = an ? await supabase.from("app_besteller").insert({ user_id: b.id }) : await supabase.from("app_besteller").delete().eq("user_id", b.id);
+    setArbeitet(null);
+    if (r.error) return setFehler({ titel: "Nicht gespeichert", text: `${b.name || b.email}: ${fehlerText(r.error)}` });
+    await bestellerLaden();
+    melden(an ? `${b.name || b.email} darf jetzt bestellen (Seite Bestellen, Knopf «Bestellt»).` : `${b.name || b.email} darf nicht mehr bestellen; auflisten geht weiter.`);
+  }
 
   const melden = (text: string) => {
     setFehler(null);
@@ -116,6 +135,7 @@ export default function BenutzerSeite() {
                 { key: "name", label: "Benutzer", subKey: "email" },
                 { key: "status", label: "Status", render: (r) => <StatusPill status={(r.st as { pill: "ok" | "warn" | "neutral" }).pill}>{(r.st as { text: string }).text}</StatusPill> },
                 { key: "stufe", label: "Stufe", render: (r) => (r.stufe === "admin" ? <StatusPill status="info">Admin</StatusPill> : stufeLabel(r.stufe as Stufe)) },
+                { key: "bestellen", label: "Bestellen" },
                 { key: "letzte", label: "Letzte Anmeldung", numeric: true },
                 { key: "erstellt", label: "Angelegt", numeric: true },
                 {
@@ -137,6 +157,11 @@ export default function BenutzerSeite() {
                         <Button ariaLabel={`Stufe von ${wer} ändern, heute ${stufeLabel(b.stufe)}`} disabled={arbeitet !== null} onClick={() => setStufeWahl({ b, stufe: b.stufe })}>
                           Stufe ändern
                         </Button>
+                        {besteller && b.stufe !== "admin" && b.stufe !== "scannen" ? (
+                          <Button ariaLabel={`${wer}: Bestellen ${besteller.has(b.id) ? "nicht mehr erlauben" : "erlauben"}`} disabled={arbeitet !== null} onClick={() => bestellenSetzen(b, !besteller.has(b.id))}>
+                            {besteller.has(b.id) ? "Bestellen entziehen" : "Bestellen erlauben"}
+                          </Button>
+                        ) : null}
                       </span>
                     );
                   },
@@ -149,6 +174,7 @@ export default function BenutzerSeite() {
                 email: b.email,
                 st: status(b),
                 stufe: b.stufe,
+                bestellen: b.stufe === "admin" ? "ja (Admin)" : besteller?.has(b.id) ? "ja" : besteller ? "–" : "[Bestellen]",
                 letzte: datumText(b.letzte_anmeldung),
                 erstellt: datumText(b.erstellt_am),
               }))}
