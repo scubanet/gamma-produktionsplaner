@@ -34,6 +34,12 @@ describe("Küchenpass Kleinanlässe", () => {
     expect(passAnlaesse([z({ anlass_datum: null, produktion_am: null })], "2027-06-01")).toHaveLength(1);
   });
 
+  it("stellt vergangene Anlässe hinter die kommenden, damit der Pass mit dem nächsten öffnet", () => {
+    const r = passAnlaesse([z({}), z({ anlass_id: "a2", anlass: "Apéro Gemeinde", anlass_datum: "2026-12-11", produktion_am: "2026-12-10" })], "2026-12-06");
+    expect(r.map((x) => x.name)).toEqual(["Apéro Gemeinde", "Leidessen Roffi"]);
+    expect(passAnlaesse([z({})], "2026-12-05").map((x) => x.name)).toEqual(["Leidessen Roffi"]);
+  });
+
   it("zählt Häkchen aus der Datenbank und vom Gerät", () => {
     const [a] = passAnlaesse([z({ erledigt_am: "2026-12-04T07:00:00Z" }), z({ komponente_id: "k2" })], "2026-12-01");
     expect(anlassStand(a, new Map())).toEqual({ erledigt: 1, total: 2 });

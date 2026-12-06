@@ -39,6 +39,7 @@ export function heuteZuerich(jetzt = new Date()): string {
 /**
  * Kleinanlässe für den Pass: nach Produktionstag (ohne Datum zuletzt), Zeilen nach Kategorie und Name.
  * Vergangene Anlässe fallen NACHLAUF_TAGE nach dem Anlass weg; Anlässe ohne Datum bleiben stehen.
+ * Bis dahin stehen sie hinter den kommenden, damit der Pass mit dem nächsten Anlass öffnet, nicht mit dem von gestern.
  */
 export function passAnlaesse(zeilen: AnlassZeile[], heute: string): PassAnlass[] {
   const m = new Map<string, PassAnlass>();
@@ -59,7 +60,12 @@ export function passAnlaesse(zeilen: AnlassZeile[], heute: string): PassAnlass[]
   const grenze = plusTage(heute, -NACHLAUF_TAGE);
   return [...m.values()]
     .filter((a) => a.datum === null || a.datum >= grenze)
-    .sort((a, b) => (a.produktionAm ?? "9999").localeCompare(b.produktionAm ?? "9999") || a.name.localeCompare(b.name, "de-CH"))
+    .sort(
+      (a, b) =>
+        Number(a.datum !== null && a.datum < heute) - Number(b.datum !== null && b.datum < heute) ||
+        (a.produktionAm ?? "9999").localeCompare(b.produktionAm ?? "9999") ||
+        a.name.localeCompare(b.name, "de-CH"),
+    )
     .map((a) => ({
       ...a,
       zeilen: a.zeilen.sort(

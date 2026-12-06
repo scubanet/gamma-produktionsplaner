@@ -252,7 +252,7 @@ export default function Leitstand() {
                   <span className="pl-list-row__titel">
                     {a.name}
                     <br />
-                    <span className="pl-small">{a.status === "bestaetigt" || a.status === "durchgefuehrt" ? `Küchenpass · ${wannText(a)}` : `${statusLabel(a.status)} · erscheint im Küchenpass, sobald bestätigt`}</span>
+                    <span className="pl-small">{a.status === "bestaetigt" ? `Küchenpass · ${wannText(a)}` : `${statusLabel(a.status)} · erscheint im Küchenpass, sobald bestätigt`}</span>
                   </span>
                   <span className="pl-mono">{zeitraum(a)}</span>
                 </a>

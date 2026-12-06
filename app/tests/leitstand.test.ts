@@ -28,6 +28,13 @@ describe("Leitstand", () => {
     expect(wannText(a("x", "2026-11-16"), heute)).toBe("morgen");
     expect(wannText(a("x", "2026-11-15"), heute)).toBe("heute");
     expect(wannText(a("x", "2026-11-13", "2026-11-17"), heute)).toBe("läuft");
+    expect(wannText(a("x", "2026-11-14"), heute)).toBe("vorbei");
+    expect(wannText({ ...a("x", "2026-11-14"), status: "durchgefuehrt" }, heute)).toBe("durchgeführt");
+  });
+
+  it("ein durchgeführter Anlass ist nicht mehr der nächste", () => {
+    const liste = [{ ...a("cup", "2026-11-10", "2026-11-15"), status: "durchgefuehrt" }, a("wef", "2027-01-18")];
+    expect(naechsterAnlass(liste, heute)?.id).toBe("wef");
   });
 
   it("Welle 0 heisst «Ohne Welle»", () => {
@@ -54,6 +61,14 @@ describe("Kleinanlässe im Leitstand", () => {
     const heute = new Date(2026, 11, 6);
     expect(kleinanlaesseKommend([a("spaeter", "2026-12-20"), a("roffi", "2026-12-05"), a("alt", "2026-12-03"), a("ohne", null), a("cup", "2026-12-26", "wellen")], heute).map((x) => x.id)).toEqual(["roffi", "spaeter", "ohne"]);
   });
+
+  it("blendet durchgeführte und abgerechnete Kleinanlässe aus", async () => {
+    const { kleinanlaesseKommend } = await import("../lib/leitstand");
+    const a = (id: string, datum: string, status: string) => ({ id, name: id, datum, datum_bis: null, saison_id: null, produktion: "anlass", status });
+    const heute = new Date(2026, 11, 6);
+    const r = kleinanlaesseKommend([a("roffi", "2026-12-05", "durchgefuehrt"), a("bezahlt", "2026-12-05", "abgerechnet"), a("gestern", "2026-12-05", "bestaetigt"), a("spaeter", "2026-12-20", "bestaetigt")], heute);
+    expect(r.map((x) => x.id)).toEqual(["gestern", "spaeter"]);
+  });
 });
 
 describe("Diese Woche", () => {
@@ -63,5 +78,6 @@ describe("Diese Woche", () => {
     const heute = new Date(2026, 11, 5);
     const r = dieseWoche([a("spaeter", "2026-12-12"), a("sonntag", "2026-12-11"), a("laeuft", "2026-12-01", "2026-12-06"), a("vorbei", "2026-12-04"), a("ohne", null)], heute);
     expect(r.map((x) => x.id)).toEqual(["laeuft", "sonntag"]);
+    expect(dieseWoche([{ ...a("fertig", "2026-12-05"), status: "durchgefuehrt" }], heute)).toEqual([]);
   });
 });
