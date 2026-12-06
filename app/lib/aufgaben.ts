@@ -62,9 +62,17 @@ export function aufteilen(liste: Aufgabe[], ich: string | null): { eigene: Aufga
 /** Name einer Person aus der Liste; unbekannt (z. B. gesperrt) als Platzhalter. */
 export const personName = (personen: Person[], id: string | null) => personen.find((p) => p.id === id)?.name ?? "[Person]";
 
-/** Herkunft bzw. Ziel einer Aufgabe: «von Dominik» bei zugewiesenen, «an Yannick» bei vergebenen, sonst leer. */
-export function zuweisungText(a: Pick<Aufgabe, "user_id" | "erstellt_von">, ich: string | null, personen: Person[]): string {
+/** Herkunft bzw. Ziel: «für David» (Person ohne Zugang), «von Dominik» bei zugewiesenen, «an Yannick» bei vergebenen, sonst leer. */
+export function zuweisungText(a: Pick<Aufgabe, "user_id" | "erstellt_von" | "fuer_name">, ich: string | null, personen: Person[]): string {
+  if (a.fuer_name) return `für ${a.fuer_name}`;
   if (!ich || !a.erstellt_von || a.user_id === a.erstellt_von) return "";
   if (a.user_id === ich) return `von ${personName(personen, a.erstellt_von)}`;
   return `an ${personName(personen, a.user_id)}`;
+}
+
+/** Name einer Person ohne Zugang: ohne Leerzeichen am Rand, leer = keiner; höchstens 80 Zeichen. */
+export function fuerNamePruefen(roh: string): { fuer_name: string | null } | { fehler: string } {
+  const n = roh.trim();
+  if (n.length > 80) return { fehler: "Name: höchstens 80 Zeichen." };
+  return { fuer_name: n || null };
 }

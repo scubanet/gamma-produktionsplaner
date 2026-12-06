@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { aufgabePruefen, aufteilen, einteilen, faelligHinweis, zuweisungText, type Aufgabe } from "../lib/aufgaben";
+import { aufgabePruefen, aufteilen, fuerNamePruefen, einteilen, faelligHinweis, zuweisungText, type Aufgabe } from "../lib/aufgaben";
 
 const a = (id: string, faellig_am: string | null, erledigt_am: string | null = null, erstellt_am = "2026-12-01T08:00:00Z"): Aufgabe => ({
-  id, text: id, faellig_am, erledigt_am, erstellt_am, geaendert_am: erstellt_am, kuerzel: null, user_id: "u", erstellt_von: "u",
+  id, text: id, faellig_am, erledigt_am, erstellt_am, geaendert_am: erstellt_am, kuerzel: null, user_id: "u", erstellt_von: "u", fuer_name: null,
 });
 
 describe("Persönliche Aufgaben", () => {
@@ -53,6 +53,10 @@ describe("Persönliche Aufgaben", () => {
     expect(zuweisungText(eigen, "u", personen)).toBe("");
     expect(zuweisungText(vonDominik, "u", personen)).toBe("von Dominik");
     expect(zuweisungText(anYannick, "u", personen)).toBe("an Yannick");
-    expect(zuweisungText({ user_id: "u", erstellt_von: "weg" }, "u", personen)).toBe("von [Person]");
+    expect(zuweisungText({ user_id: "u", erstellt_von: "weg", fuer_name: null }, "u", personen)).toBe("von [Person]");
+    expect(zuweisungText({ ...eigen, fuer_name: "David" }, "u", personen)).toBe("für David");
+    expect(fuerNamePruefen("  David ")).toEqual({ fuer_name: "David" });
+    expect(fuerNamePruefen(" ")).toEqual({ fuer_name: null });
+    expect(fuerNamePruefen("x".repeat(81))).toHaveProperty("fehler");
   });
 });
