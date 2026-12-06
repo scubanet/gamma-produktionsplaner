@@ -41,6 +41,7 @@ const ANSICHTEN: Record<string, Bereich[]> = {
   "/einkauf": [
     { label: "Einkaufsliste", href: "/einkauf/" },
     { label: "Lieferanten", href: "/einkauf/lieferanten/" },
+    { label: "Preisliste", href: "/einkauf/preisliste/" },
     { label: "Artikel zuordnen", href: "/einkauf/zuordnen/" },
     { label: "Zutaten zuordnen", href: "/einkauf/zutaten/" },
   ],
