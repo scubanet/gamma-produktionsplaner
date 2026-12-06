@@ -11176,6 +11176,16 @@ export type Database = {
           zustaendig: string
         }[]
       }
+      tagesliste_buendel: {
+        Args: { p_tag?: string }
+        Returns: {
+          anlaesse: number
+          herleitung: string
+          komponente_id: string
+          total: string
+          zeilen: number
+        }[]
+      }
       teilproduktion_erfassen: {
         Args: {
           p_anlass?: string

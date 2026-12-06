@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, bezugVon, bisTag, buendeln, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -188,5 +188,35 @@ describe("Doppelt einplanen", () => {
     expect(schonEingeplant([offen], { tag: "2026-12-07", menge: 2 })).toBe(false);
     expect(schonEingeplant([{ ...offen, erledigt_am: "2026-12-07T10:00:00Z" }], { tag: "2026-12-07", menge: null })).toBe(false);
     expect(schonEingeplant([{ tag: "2026-12-07", menge: 2 as unknown as number, erledigt_am: null }], { tag: "2026-12-07", menge: 2 })).toBe(true);
+  });
+});
+
+describe("Bündel mit Total", () => {
+  const a = z({ schluessel: "produktion_anlass|a1|k1", titel: "Sandwich Personalessen", komponente_id: "k1", anlass_id: "a1", abhaken: "produktion_anlass", detail: "9 Personen (1.35 kg) · Weihnachtsfeier Team Gut Altstad" });
+  const b = z({ schluessel: "produktion_anlass|a2|k1", titel: "Sandwich Personalessen", komponente_id: "k1", anlass_id: "a2", abhaken: "produktion_anlass", detail: "3 Personen (0.45 kg) · Adventsapéro Gut Altstad Meggen" });
+
+  it("nimmt das Total aus der Datenbank und zählt die Anlässe", () => {
+    const [g] = buendeln([a, b]);
+    const summen = new Map([["k1", { komponente_id: "k1", zeilen: 2, anlaesse: 2, total: "12 Personen (1.8 kg)", herleitung: "Summe von 2 Zeilen: 1.35 kg + 0.45 kg" }]]);
+    expect(buendelKopf(g, summen)).toEqual({ total: "12 Personen (1.8 kg)", herleitung: "Summe von 2 Zeilen: 1.35 kg + 0.45 kg", anzahl: "Für 2 Anlässe" });
+    expect(anlassVon(a)).toBe("Weihnachtsfeier Team Gut Altstad");
+  });
+
+  it("zeigt ohne Total die Mengen nebeneinander", () => {
+    const [g] = buendeln([a, b]);
+    expect(buendelKopf(g, new Map()).total).toBe("9 Personen (1.35 kg) + 3 Personen (0.45 kg)");
+  });
+
+  it("Sammel-Häkchen hakt die offenen ab und nimmt bei allen erledigten alle zurück", () => {
+    const fertig = { ...a, status: "erledigt" };
+    let [g] = buendeln([fertig, b]);
+    let s = sammelHaken(g);
+    expect(s.an).toBe(true);
+    expect(s.zeilen.map((x) => x.schluessel)).toEqual([b.schluessel]);
+    expect(s.teilweise).toBe(true);
+    [g] = buendeln([fertig, { ...b, status: "erledigt" }]);
+    s = sammelHaken(g);
+    expect(s.an).toBe(false);
+    expect(s.zeilen).toHaveLength(2);
   });
 });

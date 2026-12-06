@@ -17,13 +17,19 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, bezugVon, bisTag, buendeln, mengenText, mengeVon, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
 
-/** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig). */
-type Melde = { art: "ok" | "fehler"; text: string; z?: TagesZeile; an: boolean };
+/** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig); b beim Sammel-Häkchen einer Gruppe. */
+type Melde = { art: "ok" | "fehler"; text: string; z?: TagesZeile; b?: Buendel; an: boolean };
+
+/** Totale der Gruppen (tagesliste_buendel). Fehlt die Funktion oder schlägt sie fehl, stehen die Mengen nebeneinander. */
+async function summenLaden(tag: string): Promise<Map<string, BuendelSumme>> {
+  const r = await supabase.rpc("tagesliste_buendel", { p_tag: tag });
+  return new Map((r.error ? [] : (r.data ?? [])).map((x) => [x.komponente_id, x]));
+}
 
 function gruppierungStart(): Gruppierung {
   try {
@@ -72,6 +78,7 @@ export default function Heute() {
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
+  const [summen, setSummen] = useState<Map<string, BuendelSumme>>(() => new Map());
   const [fehler, setFehler] = useState<string | null>(null);
   const [melde, setMelde] = useState<Melde | null>(null);
   const [wartet, setWartet] = useState(0);
@@ -79,7 +86,7 @@ export default function Heute() {
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
   const [mehrere, setMehrere] = useState(false);
-  const [druckListen, setDruckListen] = useState<{ tag: string; zeilen: TagesZeile[] }[] | null>(null);
+  const [druckListen, setDruckListen] = useState<{ tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme> }[] | null>(null);
 
   // Mehrere Tage: drucken, sobald alle Listen da sind; danach wieder die Liste des gewählten Tags.
   useEffect(() => {
@@ -99,8 +106,9 @@ export default function Heute() {
   }, [druckListen]);
 
   const laden = useCallback(
-    (fuer: string) =>
-      supabase.rpc("tagesliste", { p_tag: fuer }).then((r) => {
+    (fuer: string) => {
+      void summenLaden(fuer).then(setSummen);
+      return supabase.rpc("tagesliste", { p_tag: fuer }).then((r) => {
         if (r.error) return setFehler(fehlerText(r.error));
         setFehler(null);
         // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
@@ -108,7 +116,8 @@ export default function Heute() {
         const wartend = Warteschlange.lesen();
         setZeilen((alt) => Warteschlange.ueberlagern(r.data.map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)), fuer, wartend));
         setWartet(wartend.length);
-      }),
+      });
+    },
     [],
   );
 
@@ -173,8 +182,43 @@ export default function Heute() {
     void laden(tag);
   }
 
+  /** Sammel-Häkchen einer Gruppe: alle offenen Zeilen abhaken bzw. alle zurücknehmen, jede in ihrer eigenen Tabelle. */
+  async function sammelAbhaken(b: Buendel, an: boolean) {
+    const ziel = b.zeilen.filter((z) => abhakbar(z) && istErledigt(z) !== an);
+    if (!ziel.length) return;
+    if (an && !kuerzel) return melden({ art: "fehler", text: KUERZEL_FEHLT, b, an });
+    const zeit = new Date().toISOString();
+    const schluessel = new Set(ziel.map((z) => z.schluessel));
+    ziel.forEach((z) => laeuft.current.add(z.schluessel));
+    setZeilen((l) => l?.map((x) => (schluessel.has(x.schluessel) ? { ...x, status: an ? "erledigt" : "offen", erledigt_am: an ? zeit : (null as unknown as string) } : x)));
+    const fehlerListe: string[] = [];
+    let gemerkt = 0;
+    for (const z of ziel) {
+      const f = await speichern(z, tag, an, zeit, kuerzel);
+      laeuft.current.delete(z.schluessel);
+      if (Warteschlange.istVerbindungsfehler(f)) {
+        Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z, kuerzel });
+        gemerkt++;
+        continue;
+      }
+      Warteschlange.entfernen(z.schluessel, tag);
+      if (f) {
+        fehlerListe.push(`${anlassVon(z)}: ${f}`);
+        setZeilen((l) => l?.map((x) => (x.schluessel === z.schluessel ? z : x)));
+      }
+    }
+    setWartet(Warteschlange.lesen().length);
+    if (fehlerListe.length) return melden({ art: "fehler", text: `${b.titel} nicht ganz gespeichert: ${fehlerListe.join("; ")}`, b, an });
+    if (gemerkt) return melden({ art: "ok", text: `${b.titel}: ohne Netz gemerkt, wird nachgesendet.`, b, an });
+    melden({ art: "ok", text: an ? `${b.titel} für ${ziel.length} ${ziel.length === 1 ? "Position" : "Positionen"} erledigt.` : `${b.titel} wieder offen.`, b, an });
+    void laden(tag);
+  }
+
   function tagWaehlen(neu: string) {
-    if (neu !== tag) setZeilen(undefined);
+    if (neu !== tag) {
+      setZeilen(undefined);
+      setSummen(new Map());
+    }
     setTag(neu);
     window.history.replaceState(null, "", neu === heute ? "/heute/" : tageslisteHref(neu));
   }
@@ -195,16 +239,16 @@ export default function Heute() {
   const tagOptionen = [{ value: heute, label: "Heute" }, ...naechste.map((t) => ({ value: t, label: tagKurz(t) }))];
   if (!tagOptionen.some((o) => o.value === tag)) tagOptionen.push({ value: tag, label: tagKurz(tag) });
 
-  /** Eine Aufgabe zum Abhaken; im Bündel steht vorne die Menge statt des Namens (der steht im Kopf des Bündels). */
+  /** Eine Aufgabe zum Abhaken; in der Gruppe steht vorne der Anlass und rechts die Menge (der Produktname steht im Kopf). */
   function zeile(z: TagesZeile, imBuendel: boolean) {
     const fertig = istErledigt(z);
     const hinweis = statusText(z.status);
     const text = (
       <span className="pl-pass__text">
-        <span className="pl-pass__name">{imBuendel ? mengeVon(z) : z.titel}</span>
+        <span className="pl-pass__name">{imBuendel ? anlassVon(z) : z.titel}</span>
         <span className="pl-pass__lager">
           {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
-          <span>{imBuendel ? bezugVon(z) : z.detail}</span>
+          {imBuendel ? null : <span>{z.detail}</span>}
           {nach === "bereich" && z.zustaendig ? <span>Verantwortlich: {z.zustaendig}</span> : null}
           {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
           {hinweis ? <span>{hinweis}</span> : null}
@@ -220,11 +264,13 @@ export default function Heute() {
           <label className="pl-pass__haken">
             <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} />
             {text}
+            {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
           </label>
         ) : (
           <div className="pl-pass__haken">
             <input type="checkbox" checked={fertig} disabled aria-label={`${z.titel}: erledigt sich über die Seite`} />
             {text}
+            {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
           </div>
         )}
         {planen && herkunftVon(z) ? (
@@ -233,6 +279,48 @@ export default function Heute() {
           </button>
         ) : null}
         {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
+      </div>
+    );
+  }
+
+  /** Dasselbe Produkt für mehrere Anlässe: Kopf mit Name, Total und Sammel-Häkchen, darunter eingerückt je Anlass eine Zeile. */
+  function gruppe(b: Buendel) {
+    const kopf = buendelKopf(b, summen);
+    const s = sammelHaken(b);
+    const inhalt = (
+      <>
+        <span className="pl-pass__text">
+          <span className="pl-pass__name">{b.titel}</span>
+          <span className="pl-pass__lager">
+            <span>{kopf.anzahl}</span>
+            <span>{s.erledigt} von {s.total} erledigt</span>
+          </span>
+        </span>
+        <span className="pl-pass-gruppe__total" title={kopf.herleitung ?? undefined}>
+          <span className="pl-pass__lager">Total produzieren</span>
+          <span className="pl-pass__menge">{kopf.total}</span>
+        </span>
+      </>
+    );
+    return (
+      <div key={b.schluessel} role="group" aria-label={`${b.titel}: ${kopf.anzahl}, total ${kopf.total}`} className={s.erledigt === s.total ? "pl-pass-gruppe pl-pass-gruppe--erledigt" : "pl-pass-gruppe"}>
+        {s.zeilen.length ? (
+          <label className="pl-pass-gruppe__kopf">
+            <input
+              type="checkbox"
+              checked={!s.an}
+              ref={(el) => {
+                if (el) el.indeterminate = s.teilweise;
+              }}
+              onChange={() => sammelAbhaken(b, s.an)}
+              aria-label={s.an ? `${b.titel} für alle Anlässe abhaken` : `${b.titel} für alle Anlässe zurücknehmen`}
+            />
+            {inhalt}
+          </label>
+        ) : (
+          <div className="pl-pass-gruppe__kopf">{inhalt}</div>
+        )}
+        {b.zeilen.map((z) => zeile(z, true))}
       </div>
     );
   }
@@ -317,18 +405,7 @@ export default function Heute() {
                   b.zeilen.length === 1 ? (
                     zeile(b.zeilen[0], false)
                   ) : (
-                    <div key={b.schluessel} role="group" aria-label={`${b.titel}: ${b.zeilen.length} Positionen`}>
-                      <div className="pl-list-row">
-                        <span className="pl-pass__text">
-                          <span className="pl-pass__name">{b.titel}</span>
-                          <span className="pl-pass__lager">
-                            <span>{mengenText(b)}</span>
-                            <span>{b.zeilen.length} Positionen, je einzeln abhaken</span>
-                          </span>
-                        </span>
-                      </div>
-                      {b.zeilen.map((z) => zeile(z, true))}
-                    </div>
+                    gruppe(b)
                   ),
                 )}
               </section>
@@ -341,12 +418,12 @@ export default function Heute() {
           </div>
 
           {/* Druck: A4 mit Kästchen, Kürzel und Zeit */}
-          {!druckListen ? <DruckTag tag={tag} zeilen={zeilen} nach={nach} heute={heute} /> : null}
+          {!druckListen ? <DruckTag tag={tag} zeilen={zeilen} summen={summen} nach={nach} heute={heute} /> : null}
         </>
       ) : null}
 
       {druckListen
-        ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={d.zeilen} nach={nach} heute={heute} mitTitel umbruch={i > 0} />)
+        ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={d.zeilen} summen={d.summen} nach={nach} heute={heute} mitTitel umbruch={i > 0} />)
         : null}
 
       {mehrere ? (
@@ -374,8 +451,12 @@ export default function Heute() {
 
       <Meldezeile
         tone={melde?.art === "fehler" ? "fehler" : "status"}
-        actionLabel={melde?.z ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
-        onAction={() => melde?.z && abhaken(melde.z, melde.art === "fehler" ? melde.an : !melde.an)}
+        actionLabel={melde?.z || melde?.b ? (melde.art === "fehler" ? "Nochmals versuchen" : "Rückgängig") : undefined}
+        onAction={() => {
+          const an = melde?.art === "fehler" ? melde.an : !melde?.an;
+          if (melde?.z) void abhaken(melde.z, an);
+          else if (melde?.b) void sammelAbhaken(melde.b, an);
+        }}
         onClose={() => melden(null)}
       >
         {melde?.text}
@@ -385,7 +466,7 @@ export default function Heute() {
 }
 
 /** Eine Tagesliste auf A4: Kästchen, Kürzel und Zeit; beim Druck mehrerer Tage mit eigenem Titel und QR-Code, je Tag eine neue Seite. */
-function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false }: { tag: string; zeilen: TagesZeile[]; nach: Gruppierung; heute: string; mitTitel?: boolean; umbruch?: boolean }) {
+function DruckTag({ tag, zeilen, summen, nach, heute, mitTitel = false, umbruch = false }: { tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme>; nach: Gruppierung; heute: string; mitTitel?: boolean; umbruch?: boolean }) {
   const gruppen = gruppieren(zeilen, nach);
   const s = stand(zeilen);
   const bis = bisTag(tag);
@@ -415,15 +496,24 @@ function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false 
               { key: "kuerzel", label: "Kürzel" },
               { key: "um", label: "Uhrzeit" },
             ]}
-            rows={buendeln(g.zeilen).flatMap((b) => b.zeilen).map((z) => ({
-              id: z.schluessel,
-              haken: istErledigt(z) ? "☑" : "☐",
-              titel: statusText(z.status) ? `${z.titel} (${statusText(z.status)})` : z.titel,
-              detail: [faelligText(z, tag), z.detail, nach === "bereich" && z.zustaendig ? `Verantwortlich: ${z.zustaendig}` : null].filter(Boolean).join(" · "),
-              zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
-              kuerzel: "",
-              um: "",
-            }))}
+            rows={buendeln(g.zeilen).flatMap((b) => {
+              const imBuendel = b.zeilen.length > 1;
+              const zeilenDruck = b.zeilen.map((z) => {
+                const name = imBuendel ? `↳ ${anlassVon(z)}` : z.titel;
+                return {
+                  id: z.schluessel,
+                  haken: istErledigt(z) ? "☑" : "☐",
+                  titel: statusText(z.status) ? `${name} (${statusText(z.status)})` : name,
+                  detail: [faelligText(z, tag), imBuendel ? mengeVon(z) : z.detail, nach === "bereich" && z.zustaendig ? `Verantwortlich: ${z.zustaendig}` : null].filter(Boolean).join(" · "),
+                  zeit: z.aktiv_min !== null ? formatMinuten(Number(z.aktiv_min)) : "",
+                  kuerzel: "",
+                  um: "",
+                };
+              });
+              if (!imBuendel) return zeilenDruck;
+              const kopf = buendelKopf(b, summen);
+              return [{ id: `${b.schluessel}|kopf`, haken: "", titel: b.titel.toUpperCase(), detail: `Total ${kopf.total} · ${kopf.anzahl}`, zeit: "", kuerzel: "", um: "" }, ...zeilenDruck];
+            })}
           />
         </section>
       ))}
@@ -433,7 +523,7 @@ function DruckTag({ tag, zeilen, nach, heute, mitTitel = false, umbruch = false 
 }
 
 /** Listen für mehrere Tage laden (Produktionstage Mo–Fr; der Freitag enthält das Wochenende) und dann drucken. */
-function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClose: () => void; onGeladen: (listen: { tag: string; zeilen: TagesZeile[] }[]) => void }) {
+function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClose: () => void; onGeladen: (listen: { tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme> }[]) => void }) {
   const [offen, setOffen] = useState(true);
   const [von, setVon] = useState(start);
   const [bis, setBis] = useState(() => freitagAb(start));
@@ -445,11 +535,11 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
     if ("fehler" in tage) return setFehler(tage.fehler);
     setLaedt(true);
     setFehler(null);
-    const r = await Promise.all(tage.map((t) => supabase.rpc("tagesliste", { p_tag: t })));
+    const [r, summen] = await Promise.all([Promise.all(tage.map((t) => supabase.rpc("tagesliste", { p_tag: t }))), Promise.all(tage.map(summenLaden))]);
     setLaedt(false);
     const f = r.find((x) => x.error);
     if (f?.error) return setFehler(fehlerText(f.error));
-    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [] })));
+    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [], summen: summen[i] })));
   }
 
   return (

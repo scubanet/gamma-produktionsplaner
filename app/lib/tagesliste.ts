@@ -4,6 +4,9 @@ import type { Database } from "./database.types";
 
 export type TagesZeile = Database["public"]["Functions"]["tagesliste"]["Returns"][number];
 
+/** Total pro Komponente, die mehrfach in der Produktion steht (Funktion tagesliste_buendel). */
+export type BuendelSumme = Database["public"]["Functions"]["tagesliste_buendel"]["Returns"][number];
+
 export type Gruppierung = "person" | "bereich";
 
 export const BEREICHE: Record<string, string> = {
@@ -193,3 +196,36 @@ export const mengenText = (b: Buendel) => b.zeilen.map(mengeVon).join(" + ");
 
 /** Detail einer Zeile im Bündel ohne die Menge vorne (die steht schon in der Zeile), z. B. «Adventsapéro Gut Altstad Meggen». */
 export const bezugVon = (z: Pick<TagesZeile, "detail">) => (z.detail ?? "").split(" · ").slice(1).join(" · ");
+
+/**
+ * Kopf eines Bündels (Wunsch Dominik 06.12.2026, «besser ersichtlich»): Total aus der Datenbank (tagesliste_buendel);
+ * fehlt es (verschiedene Einheiten, Menge fehlt), stehen die Mengen nebeneinander. Herleitung immer aus der Datenbank.
+ */
+export function buendelKopf(b: Buendel, summen: Map<string, BuendelSumme>): { total: string; herleitung: string | null; anzahl: string } {
+  const k = b.zeilen[0]?.komponente_id;
+  const s = k ? summen.get(k) : undefined;
+  const bezuege = new Set(b.zeilen.map((z) => z.anlass_id ?? `${z.saison_id}|${z.welle_nr}`)).size;
+  const nurAnlaesse = b.zeilen.every((z) => z.anlass_id);
+  const anzahl = nurAnlaesse ? `Für ${bezuege} ${bezuege === 1 ? "Anlass" : "Anlässe"}` : `${b.zeilen.length} Positionen`;
+  return { total: s?.total ?? mengenText(b), herleitung: s?.herleitung ?? null, anzahl };
+}
+
+/** Name einer Zeile im Bündel: der Anlass (bzw. Saison und Welle), der Produktname steht im Kopf. */
+export const anlassVon = (z: Pick<TagesZeile, "detail" | "titel">) => bezugVon(z) || z.titel;
+
+/**
+ * Sammel-Häkchen im Kopf (Entscheid Dominik 06.12.2026): hakt alle offenen Zeilen ab, die sich in der Liste abhaken lassen;
+ * sind schon alle erledigt, nimmt es alle zurück. Jede Zeile behält ihr eigenes Häkchen in ihrer Tabelle.
+ */
+export function sammelHaken(b: Buendel): { an: boolean; zeilen: TagesZeile[]; erledigt: number; total: number; teilweise: boolean } {
+  const haken = b.zeilen.filter(abhakbar);
+  const erledigt = b.zeilen.filter(istErledigt).length;
+  const alle = haken.length > 0 && haken.every(istErledigt);
+  return {
+    an: !alle,
+    zeilen: alle ? haken : haken.filter((z) => !istErledigt(z)),
+    erledigt,
+    total: b.zeilen.length,
+    teilweise: erledigt > 0 && erledigt < b.zeilen.length,
+  };
+}
