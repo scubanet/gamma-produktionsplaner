@@ -266,3 +266,24 @@ export function komponenteAufruf(linieGericht: string, f: KomponenteForm):
   if (!f.kategorie) return { fehler: "Kategorie der neuen Komponente wählen." };
   return { args: { p_linie_gericht: linieGericht, p_neu_name: name, p_neu_kategorie: f.kategorie, ...m, p_einheit: f.einheit } };
 }
+
+/** Prüfhinweis zur Vollständigkeit (View anlass_pruefhinweis). */
+export type Pruefhinweis = { code: string; farbe: string; text: string; bezug: string | null; rang: number };
+export type HinweisGruppe = { code: string; farbe: string; text: string; anzahl: number; beispiele: string[]; weitere: number };
+
+/** Hinweise je Regel zusammenfassen, in der Reihenfolge der Regeln; höchstens max Beispiele je Regel. */
+export function hinweiseGruppieren(liste: Pruefhinweis[], max = 5): HinweisGruppe[] {
+  const gruppen = new Map<string, HinweisGruppe & { rang: number }>();
+  for (const h of liste) {
+    const g = gruppen.get(h.code) ?? { code: h.code, farbe: h.farbe, text: h.text, anzahl: 0, beispiele: [], weitere: 0, rang: h.rang };
+    g.anzahl++;
+    if (h.bezug) g.beispiele.push(h.bezug);
+    gruppen.set(h.code, g);
+  }
+  return [...gruppen.values()]
+    .sort((a, b) => a.rang - b.rang)
+    .map((g) => {
+      const sortiert = [...new Set(g.beispiele)].sort((a, b) => a.localeCompare(b, "de-CH"));
+      return { code: g.code, farbe: g.farbe, text: g.text, anzahl: g.anzahl, beispiele: sortiert.slice(0, max), weitere: Math.max(0, sortiert.length - max) };
+    });
+}

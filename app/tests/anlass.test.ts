@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERFASSEN_LEER, dezimal, erfassenAufruf, komponenteAufruf, komponenteSuchen, kopieVorschlag, fehlerText, ganzzahl, gerichteNachGang, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
+import { ERFASSEN_LEER, dezimal, erfassenAufruf, komponenteAufruf, komponenteSuchen, kopieVorschlag, fehlerText, ganzzahl, gerichteNachGang, hinweiseGruppieren, kopfAus, kopfUpdate, nachRubrik, rezeptHref, rezeptSlugs, serviceVorschlag, statusLabel, zeitraum, type Anlass, type KartenPosition, type LinieGericht } from "../lib/anlass";
 import { formatDatum } from "../lib/format";
 
 const anlass: Anlass = {
@@ -155,5 +155,22 @@ describe("Komponente hinzufügen", () => {
     expect(komponenteAufruf("lg", neu)).toEqual({ args: { p_linie_gericht: "lg", p_neu_name: "Kürbissauce", p_neu_kategorie: "Sauce", p_menge: 40, p_einheit: "ml" } });
     expect(komponenteAufruf("lg", { ...neu, name: "" })).toHaveProperty("fehler");
     expect(komponenteAufruf("lg", { ...neu, kategorie: "" })).toHaveProperty("fehler");
+  });
+});
+
+describe("hinweiseGruppieren", () => {
+  const h = (code: string, rang: number, bezug: string | null) => ({ code, farbe: "gelb", text: `Regel ${code}`, bezug, rang });
+  it("fasst je Regel zusammen, sortiert nach Rang, kürzt die Beispiele", () => {
+    const g = hinweiseGruppieren(
+      [h("zuteilung_offen", 8, "Pesto"), h("service_ohne_datum", 2, "Service"), h("zuteilung_offen", 8, "Butter"), h("zuteilung_offen", 8, "Dill")],
+      2,
+    );
+    expect(g).toEqual([
+      { code: "service_ohne_datum", farbe: "gelb", text: "Regel service_ohne_datum", anzahl: 1, beispiele: ["Service"], weitere: 0 },
+      { code: "zuteilung_offen", farbe: "gelb", text: "Regel zuteilung_offen", anzahl: 3, beispiele: ["Butter", "Dill"], weitere: 1 },
+    ]);
+  });
+  it("ohne Bezug keine Beispiele", () => {
+    expect(hinweiseGruppieren([h("anlass_ohne_service", 1, null)])[0]).toMatchObject({ anzahl: 1, beispiele: [], weitere: 0 });
   });
 });

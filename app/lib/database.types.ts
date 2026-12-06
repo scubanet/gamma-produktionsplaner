@@ -5311,6 +5311,21 @@ export type Database = {
       }
     }
     Views: {
+      anlass_pruefhinweis: {
+        Row: {
+          anlass_id: string | null
+          bezug: string | null
+          code: string | null
+          farbe: string | null
+          komponente_id: string | null
+          linie_gericht_id: string | null
+          rang: number | null
+          service_id: string | null
+          text: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       anlass_mit_umsatz: {
         Row: {
           angebotsform: string | null
