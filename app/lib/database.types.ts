@@ -20,6 +20,7 @@ export type Database = {
           erstellt_am: string
           erstellt_von: string | null
           faellig_am: string | null
+          fuer_name: string | null
           geaendert_am: string
           id: string
           kuerzel: string | null
@@ -32,6 +33,7 @@ export type Database = {
           erstellt_am?: string
           erstellt_von?: string | null
           faellig_am?: string | null
+          fuer_name?: string | null
           geaendert_am?: string
           id?: string
           kuerzel?: string | null
@@ -43,6 +45,7 @@ export type Database = {
           erstellt_am?: string
           erstellt_von?: string | null
           faellig_am?: string | null
+          fuer_name?: string | null
           geaendert_am?: string
           id?: string
           kuerzel?: string | null
