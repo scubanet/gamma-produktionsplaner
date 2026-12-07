@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ALLGEMEIN, beiSitzungsende, fehlerArt, fehlerDetail, fehlerText } from "../lib/fehler";
+import { ALLGEMEIN, beiSitzungsende, fehlerArt, fehlerDetail, fehlerText, istZeitlimit } from "../lib/fehler";
 
 afterEach(() => beiSitzungsende(null));
 
@@ -65,8 +65,15 @@ describe("Fehlermeldungen in klarer Sprache", () => {
   it("englische Meldungen von Postgres mit Code bleiben nie roh stehen, auch ohne bekanntes Stichwort", () => {
     expect(fehlerText({ code: "22003", message: "numeric field overflow" })).toBe(ALLGEMEIN);
     expect(fehlerText({ code: "22001", message: "value too long for type character varying(40)" })).toBe(ALLGEMEIN);
-    expect(fehlerText({ code: "57014", message: "canceling statement due to statement timeout" })).toBe(ALLGEMEIN);
     expect(fehlerDetail(fehlerText({ code: "22003", message: "numeric field overflow" }))).toBe("22003: numeric field overflow");
+  });
+
+  it("Zeitlimit der Datenbank hat einen eigenen Text und lohnt einen zweiten Versuch", () => {
+    const e = { code: "57014", message: "canceling statement due to statement timeout" };
+    expect(fehlerArt(e)).toBe("zeit");
+    expect(fehlerText(e)).toBe("Die Datenbank hat zu lange gebraucht. Bitte in einem Moment nochmals versuchen.");
+    expect(istZeitlimit(e)).toBe(true);
+    expect(istZeitlimit({ code: "22003", message: "numeric field overflow" })).toBe(false);
   });
 
   it("deutsche Meldungen bleiben bei allen Codes, die die Funktionen der Datenbank setzen", () => {

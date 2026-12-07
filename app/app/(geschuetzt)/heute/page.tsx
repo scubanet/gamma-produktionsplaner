@@ -10,7 +10,7 @@ import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
-import { fehlerText } from "@/lib/fehler";
+import { fehlerText, istZeitlimit } from "@/lib/fehler";
 import { qrMatrix } from "@/lib/qr";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
@@ -27,8 +27,15 @@ type Melde = { art: "ok" | "fehler"; text: string; z?: TagesZeile; b?: Buendel; 
 
 /** Totale der Gruppen (tagesliste_buendel). Fehlt die Funktion oder schlägt sie fehl, stehen die Mengen nebeneinander. */
 async function summenLaden(tag: string): Promise<Map<string, BuendelSumme>> {
-  const r = await supabase.rpc("tagesliste_buendel", { p_tag: tag });
+  let r = await supabase.rpc("tagesliste_buendel", { p_tag: tag });
+  if (r.error && istZeitlimit(r.error)) r = await supabase.rpc("tagesliste_buendel", { p_tag: tag });
   return new Map((r.error ? [] : (r.data ?? [])).map((x) => [x.komponente_id, x]));
+}
+
+/** Tagesliste eines Tages; bei Abbruch wegen Zeitlimit (Datenbank kurz ausgelastet) ein zweiter Versuch. */
+async function tageslisteLaden(tag: string) {
+  const r = await supabase.rpc("tagesliste", { p_tag: tag });
+  return r.error && istZeitlimit(r.error) ? supabase.rpc("tagesliste", { p_tag: tag }) : r;
 }
 
 function gruppierungStart(): Gruppierung {
@@ -111,7 +118,7 @@ export default function Heute() {
   const laden = useCallback(
     (fuer: string) => {
       void summenLaden(fuer).then(setSummen);
-      return supabase.rpc("tagesliste", { p_tag: fuer }).then((r) => {
+      return tageslisteLaden(fuer).then((r) => {
         if (r.error) return setFehler(fehlerText(r.error));
         setFehler(null);
         // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
@@ -542,7 +549,7 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
     if ("fehler" in tage) return setFehler(tage.fehler);
     setLaedt(true);
     setFehler(null);
-    const [r, summen] = await Promise.all([Promise.all(tage.map((t) => supabase.rpc("tagesliste", { p_tag: t }))), Promise.all(tage.map(summenLaden))]);
+    const [r, summen] = await Promise.all([Promise.all(tage.map(tageslisteLaden)), Promise.all(tage.map(summenLaden))]);
     setLaedt(false);
     const f = r.find((x) => x.error);
     if (f?.error) return setFehler(fehlerText(f.error));
