@@ -1,7 +1,7 @@
 // Fehlermeldungen in klarer Sprache. Die technische Meldung (von Supabase, auf Englisch) steht nie im Haupttext;
 // Notice zeigt sie aufklappbar unter «Technische Angaben». Eigene Texte der App und der Datenbankfunktionen (auf Deutsch) bleiben.
 
-export type FehlerArt = "verbindung" | "sitzung" | "berechtigung" | "verwendet" | "doppelt" | "stand" | "eigen" | "unbekannt";
+export type FehlerArt = "verbindung" | "sitzung" | "berechtigung" | "verwendet" | "doppelt" | "stand" | "zeit" | "eigen" | "unbekannt";
 
 export const ALLGEMEIN = "Das hat nicht geklappt. Bitte nochmals versuchen.";
 
@@ -12,7 +12,14 @@ const TEXT: Record<Exclude<FehlerArt, "eigen" | "unbekannt">, string> = {
   verwendet: "Der Datensatz wird noch verwendet und lässt sich darum nicht löschen oder ändern.",
   doppelt: "Diesen Wert gibt es schon. Bitte einen anderen wählen.",
   stand: "Die Datenbank ist nicht auf dem Stand der App. Bitte bei Dominik Weckherlin melden.",
+  zeit: "Die Datenbank hat zu lange gebraucht. Bitte in einem Moment nochmals versuchen.",
 };
+
+/** Abbruch wegen Zeitlimit (statement_timeout, SQLSTATE 57014): lohnt einen zweiten Versuch. */
+export function istZeitlimit(e: unknown): boolean {
+  const { message, code } = teile(e);
+  return code === "57014" || /statement timeout/i.test(message);
+}
 
 const teile = (e: unknown): { message: string; code: string } => {
   if (typeof e === "string") return { message: e, code: "" };
@@ -38,6 +45,7 @@ export function fehlerArt(e: unknown): FehlerArt {
   if (code === "42501" || /permission denied|row-level security/i.test(message)) return "berechtigung";
   if (code === "23503") return "verwendet";
   if (code === "23505") return "doppelt";
+  if (istZeitlimit(e)) return "zeit";
   if (code === "PGRST202" || code === "PGRST205" || code === "42P01" || code === "42883") return "stand";
   return "unbekannt";
 }
