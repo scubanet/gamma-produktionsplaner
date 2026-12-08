@@ -169,6 +169,7 @@ function Bearbeiten() {
         </div>
         <div className="pl-actions">
           {a ? <StatusPill status={statusPill(a.status)}>{statusLabel(a.status)}</StatusPill> : null}
+          {a ? <Button variant="primary" href={`/anlaesse/anrichten/?id=${a.id}`}>Anrichtefotos</Button> : null}
           {a && planen && a.status !== "offerte" ? (
             <>
               <Button onClick={() => setKopieren(true)}>Anlass kopieren</Button>

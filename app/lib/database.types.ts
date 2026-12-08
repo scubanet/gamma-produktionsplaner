@@ -1565,6 +1565,62 @@ export type Database = {
         }
         Relationships: []
       }
+      gericht_foto: {
+        Row: {
+          anlass_id: string | null
+          bemerkung: string | null
+          erstellt_am: string
+          erstellt_von: string | null
+          gericht_id: string | null
+          id: string
+          linie_gericht_id: string | null
+          pfad: string
+        }
+        ComputedFields: never
+        Insert: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          gericht_id?: string | null
+          id?: string
+          linie_gericht_id?: string | null
+          pfad: string
+        }
+        Update: {
+          anlass_id?: string | null
+          bemerkung?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          gericht_id?: string | null
+          id?: string
+          linie_gericht_id?: string | null
+          pfad?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gericht_foto_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gericht_foto_gericht_id_fkey"
+            columns: ["gericht_id"]
+            isOneToOne: false
+            referencedRelation: "gericht_katalog"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gericht_foto_linie_gericht_id_fkey"
+            columns: ["linie_gericht_id"]
+            isOneToOne: false
+            referencedRelation: "menuelinie_gericht"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gericht_katalog: {
         Row: {
           code: string | null
