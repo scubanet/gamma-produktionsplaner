@@ -111,3 +111,23 @@ export function bedarfProSpiel(zeilen: LagerBedarf[]): { serviceId: string; tite
   }
   return [...m.values()].sort((a, b) => (a.datum ?? "9999").localeCompare(b.datum ?? "9999") || a.reihenfolge - b.reihenfolge);
 }
+
+/**
+ * Bestand nach Kategorie gruppiert (Wunsch Dominik 08.12.2026): Kategorien in der Reihenfolge der Tabelle kategorie,
+ * unbekannte danach alphabetisch, ohne Kategorie zuletzt; innerhalb der Kategorie nach Produktname, dann Einheit.
+ */
+export function bestandNachKategorie(zeilen: Bestand[], reihenfolge: string[]): { kategorie: string; zeilen: Bestand[] }[] {
+  const OHNE = "[Kategorie]";
+  const rang = (k: string) => (k === OHNE ? Infinity : reihenfolge.indexOf(k) === -1 ? reihenfolge.length : reihenfolge.indexOf(k));
+  const m = new Map<string, Bestand[]>();
+  for (const z of zeilen) {
+    const k = z.kategorie || OHNE;
+    m.set(k, [...(m.get(k) ?? []), z]);
+  }
+  return [...m.entries()]
+    .sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, "de-CH"))
+    .map(([kategorie, liste]) => ({
+      kategorie,
+      zeilen: liste.sort((a, b) => (a.produkt ?? "").localeCompare(b.produkt ?? "", "de-CH") || (a.einheit ?? "").localeCompare(b.einheit ?? "", "de-CH")),
+    }));
+}

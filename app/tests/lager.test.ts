@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf } from "../lib/lager";
+import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf } from "../lib/lager";
 
 const b = (p: Partial<Bestand>): Bestand => ({
   beutel: 4, beutel_abgelaufen: 0, einheit: "kg", fruehestes_datum: "2026-12-29", kategorie: "Sauce", lagerung: "0–2 °C", menge: 8, menge_abgelaufen: 0,
@@ -45,6 +45,21 @@ describe("Lager: Bestand", () => {
     expect(bedarfsEinheit([z({})], "k2")).toBeNull();
     expect(produktCode(42)).toBe("P0042");
     expect(produktCode(null)).toBe("[Produkt]");
+  });
+  it("gruppiert nach Kategorie in der Reihenfolge der Tabelle, darin nach Produkt", () => {
+    const liste = [
+      b({ produkt: "Rotkraut", produkt_id: "a", kategorie: "Gemüse" }),
+      b({ produkt: "Fond", produkt_id: "b", kategorie: "Basis" }),
+      b({ produkt: "Apfelmus", produkt_id: "c", kategorie: "Gemüse" }),
+      b({ produkt: "Brot", produkt_id: "d", kategorie: null }),
+      b({ produkt: "Zander", produkt_id: "e", kategorie: "Neu" }),
+      b({ produkt: "Fond", produkt_id: "b", kategorie: "Basis", einheit: "kg" }),
+      b({ produkt: "Fond", produkt_id: "b", kategorie: "Basis", einheit: "l" }),
+    ];
+    const g = bestandNachKategorie(liste, ["Basis", "Fleisch", "Gemüse"]);
+    expect(g.map((x) => x.kategorie)).toEqual(["Basis", "Gemüse", "Neu", "[Kategorie]"]);
+    expect(g[1].zeilen.map((z) => z.produkt)).toEqual(["Apfelmus", "Rotkraut"]);
+    expect(g[0].zeilen.map((z) => z.einheit)).toEqual(["kg", "kg", "l"]);
   });
   it("ordnet die Beutel eines Produkts nach Verbrauchsdatum", () => {
     const e = (p: Partial<Einheit>) => ({ produkt_id: "p1", einheit: "kg", verbrauchen_bis: "2026-12-29", seriennummer: "AAAAAAAA", ...p }) as Einheit;
