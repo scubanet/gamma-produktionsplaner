@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassSchluessel, anlassStand, ansichtLesen, artText, heuteZuerich,
+  anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassSchluessel, anlassStand, anlassSuchen, anlassTreffer, ansichtLesen, artText, heuteZuerich,
   passAnlaesse, plusTage, zuteilungFehlt, zuteilungHref, zuteilungZurueck, type AnlassZeile,
 } from "../lib/kleinanlass";
 
@@ -90,5 +90,20 @@ describe("Sprung in die Systemzuteilung", () => {
     expect(zuteilungZurueck("?anlass=a1&von=produktion")).toEqual({ href: "/produktion/?ansicht=anlaesse&anlass=a1", label: "Zurück zur Produktionsliste" });
     expect(zuteilungZurueck("?von=https://boese.example")).toBeNull();
     expect(zuteilungZurueck("")).toBeNull();
+  });
+});
+
+describe("Kleinanlässe: Suche", () => {
+  const zeilen = [z({ komponente_id: "k1", komponente: "Süsskartoffelpüree", kategorie: "Beilage" }), z({ komponente_id: "k2", komponente: "Jus" })];
+  const haken = new Map<string, string | null>([[anlassSchluessel("a1", "k1"), "2026-12-04T08:00:00Z"]]);
+  it("findet Erledigtes trotz Filter «Noch offen», ohne Umlaute getippt", () => {
+    expect(anlassSuchen(zeilen, haken, "offen", "susskart").map((x) => x.komponente)).toEqual(["Süsskartoffelpüree"]);
+  });
+  it("ohne Suchwort gilt der Filter", () => {
+    expect(anlassSuchen(zeilen, haken, "offen", "").map((x) => x.komponente)).toEqual(["Jus"]);
+  });
+  it("nennt andere Anlässe mit Treffern", () => {
+    const anlaesse = passAnlaesse([...zeilen, z({ anlass_id: "a2", anlass: "Weihnachtsessen", komponente_id: "k9", komponente: "Kartoffelgratin" })], "2026-12-04");
+    expect(anlassTreffer(anlaesse, "kartoffel", "a1")).toEqual([{ anlassId: "a2", name: "Weihnachtsessen", treffer: 1 }]);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Meldezeile, Notice, SegmentedControl, Skeleton } from "@/lib/planer";
+import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
@@ -11,7 +11,7 @@ import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
-import { istErledigt, nachKategorie, passFiltern, passHaltbar, passKonservierung, passRezeptHref, passStand, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type OhneWelle, type PassFilter, type PassZeile } from "@/lib/kueche";
+import { istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type OhneWelle, type PassFilter, type PassZeile } from "@/lib/kueche";
 import type { Vorschlag } from "@/lib/wellen";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
@@ -109,6 +109,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const [fehler, setFehler] = useState<string | null>(null);
   const [aufgaben, setAufgaben] = useState<Map<string, Aufgabe>>(new Map());
   const [filter, setFilter] = useState<PassFilter>("offen");
+  const [suche, setSuche] = useState("");
   const [melde, setMelde] = useState<Melde | null>(null);
   const meldeZeit = useRef<number | undefined>(undefined);
   const meldeJetzt = useRef<Melde | null>(null);
@@ -212,7 +213,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const ohneWelleIds = useMemo(() => new Set((daten?.checkliste ?? []).flatMap((c) => (c.welle_nr === 0 && c.komponente_id ? [c.komponente_id] : []))), [daten]);
   const zeilen = useMemo(() => passZeilen(wellen, daten?.ohneWelle ?? [], ohneWelleIds), [wellen, daten, ohneWelleIds]);
   const stand = passStand(zeilen, aufgaben);
-  const gruppen = nachKategorie(passFiltern(zeilen, aufgaben, filter));
+  const gruppen = nachKategorie(passSuchen(zeilen, aufgaben, filter, suche));
 
   /** Abhaken für genau diese Welle; die Datenbank setzt Zeitpunkt und Person. Bei einem Fehler geht das Häkchen zurück. */
   async function abhaken(z: PassZeile, an: boolean) {
@@ -286,6 +287,16 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
           </div>
 
           <KuerzelFeld id="pass-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
+
+          <TextField
+            id="pass-suche"
+            type="search"
+            label="Produkt suchen"
+            value={suche}
+            onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+            placeholder="Name oder Kategorie"
+            hint={suche.trim() ? "Zeigt offen und erledigt." : undefined}
+          />
 
           <SegmentedControl
             label="Anzeigen"
@@ -367,7 +378,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             ))
           ) : (
             <p className="pl-muted" role="status">
-              {filter === "offen" ? `Alles erledigt: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Saison."}
+              {suche.trim() ? `Kein Produkt «${suche.trim()}» in dieser Saison.` : filter === "offen" ? `Alles erledigt: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Saison."}
             </p>
           )}
 

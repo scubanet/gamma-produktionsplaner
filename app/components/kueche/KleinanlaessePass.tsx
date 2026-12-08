@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
+import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
@@ -9,7 +9,7 @@ import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { passKonservierung, standText, type PassFilter } from "@/lib/kueche";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import {
-  anlassErledigt, anlassFiltern, anlassHaltbar, anlassNachKategorie, anlassRezeptHref, anlassSchluessel, anlassStand, anlassUnterzeile,
+  anlassErledigt, anlassHaltbar, anlassNachKategorie, anlassRezeptHref, anlassSchluessel, anlassStand, anlassSuchen, anlassTreffer, anlassUnterzeile,
   artText, heuteZuerich, passAnlaesse, zuteilungFehlt, zuteilungHref, type AnlassKopf, type AnlassZeile,
 } from "@/lib/kleinanlass";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
@@ -67,6 +67,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
   const [filter, setFilter] = useState<PassFilter>("offen");
+  const [suche, setSuche] = useState("");
   // Aus dem Leitstand: /kueche/?ansicht=anlaesse&anlass=<id> öffnet diesen Anlass.
   const [wahl, setWahl] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass")));
   const [melde, setMelde] = useState<Melde | null>(null);
@@ -116,7 +117,8 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const anlass = anlaesse.find((a) => a.anlassId === wahl) ?? anlaesse[0] ?? null;
   const kopf = anlass ? daten?.koepfe.get(anlass.anlassId) : undefined;
   const stand = anlass ? anlassStand(anlass, haken) : { erledigt: 0, total: 0 };
-  const gruppen = anlass ? anlassNachKategorie(anlassFiltern(anlass.zeilen, haken, filter)) : [];
+  const treffer = anlassTreffer(anlaesse, suche, anlass?.anlassId ?? null);
+  const gruppen = anlass ? anlassNachKategorie(anlassSuchen(anlass.zeilen, haken, filter, suche)) : [];
 
   async function abhaken(z: AnlassZeile, an: boolean) {
     if (!z.anlass_id || !z.komponente_id) return;
@@ -195,6 +197,24 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
             <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
           </div>
 
+          <TextField
+            id="anlass-suche"
+            type="search"
+            label="Produkt suchen"
+            value={suche}
+            onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+            placeholder="Name oder Kategorie"
+            hint={suche.trim() ? "Zeigt offen und erledigt." : undefined}
+          />
+          {treffer.length ? (
+            <div className="pl-actions">
+              <span className="pl-small">Auch in:</span>
+              {treffer.map((t) => (
+                <Button key={t.anlassId} onClick={() => setWahl(t.anlassId)}>{`${t.name} (${formatZahl(t.treffer)})`}</Button>
+              ))}
+            </div>
+          ) : null}
+
           <SegmentedControl
             label="Anzeigen"
             value={filter}
@@ -269,7 +289,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
             ))
           ) : (
             <p className="pl-muted" role="status">
-              {filter === "offen" ? `${anlass.name} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten für diesen Anlass."}
+              {suche.trim() ? `Kein Produkt «${suche.trim()}» bei ${anlass.name}.` : filter === "offen" ? `${anlass.name} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten für diesen Anlass."}
             </p>
           )}
 
