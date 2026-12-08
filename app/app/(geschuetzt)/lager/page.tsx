@@ -40,6 +40,7 @@ export default function Lager() {
   const [spiel, setSpiel] = useState("");
   const [einlagern, setEinlagern] = useState(false);
   const [ausbuchen, setAusbuchen] = useState<Einheit | null>(null);
+  const [kategorieAendern, setKategorieAendern] = useState<Bestand | null>(null);
 
   const neuLaden = useCallback(
     () =>
@@ -205,7 +206,12 @@ export default function Lager() {
         <Card
           title={`Beutel: ${gewaehlt.produkt ?? "[Produkt]"}`}
           meta={`${gewaehlt.produkt_code ?? ""} · ${formatZahl(beutel.length)} Beutel im Lager; die zuerst ablaufenden zuoberst`}
-          actions={<Button onClick={() => setWahl(null)}>Schliessen</Button>}
+          actions={
+            <>
+              <Button onClick={() => setKategorieAendern(gewaehlt)}>Kategorie ändern</Button>
+              <Button onClick={() => setWahl(null)}>Schliessen</Button>
+            </>
+          }
         >
           {beutel.length ? <DataTable columns={beutelSpalten} rows={beutel.map((e) => ({ ...e, id: e.lagereinheit_id }))} /> : <p className="pl-muted">Keine Beutel im Lager.</p>}
           <p className="pl-small">
@@ -252,6 +258,17 @@ export default function Lager() {
           bedarf={daten?.bedarf ?? []}
           onClose={() => setEinlagern(false)}
           onErstellt={(text) => {
+            melden(text);
+            neuLaden();
+          }}
+        />
+      ) : null}
+      {kategorieAendern ? (
+        <KategorieDialog
+          key={kategorieAendern.produkt_id}
+          zeile={kategorieAendern}
+          onClose={() => setKategorieAendern(null)}
+          onGeaendert={(text) => {
             melden(text);
             neuLaden();
           }}
@@ -428,6 +445,76 @@ function AusbuchenDialog({ einheit, onClose, onAusgebucht }: { einheit: Einheit;
         options={GRUENDE.map((g) => ({ value: g, label: g }))}
       />
       <p className="pl-small">Der Beutel zählt danach nicht mehr zum Bestand. Das lässt sich in der App nicht rückgängig machen.</p>
+    </Dialog>
+  );
+}
+
+/** Kategorie des Produkts ändern. Die Datenbank übernimmt sie für alle Komponenten des Produkts (Systemzuteilung). */
+function KategorieDialog({ zeile, onClose, onGeaendert }: { zeile: Bestand; onClose: () => void; onGeaendert: (text: string) => void }) {
+  const [offen, setOffen] = useState(true);
+  const [kategorien, setKategorien] = useState<string[] | null>(null);
+  const [kategorie, setKategorie] = useState(zeile.kategorie ?? "");
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [speichert, setSpeichert] = useState(false);
+
+  useEffect(() => {
+    let gilt = true;
+    supabase.from("kategorie").select("code").order("reihenfolge").then(({ data, error }) => {
+      if (!gilt) return;
+      if (error) return setFehler(fehlerText(error));
+      setKategorien((data ?? []).map((x) => x.code));
+    });
+    return () => {
+      gilt = false;
+    };
+  }, []);
+
+  async function speichern() {
+    if (!kategorie) return setFehler("Kategorie wählen.");
+    if (kategorie === zeile.kategorie) return setOffen(false);
+    setSpeichert(true);
+    setFehler(null);
+    const r = await supabase.from("produkt").update({ kategorie }).eq("id", zeile.produkt_id ?? "").select("id");
+    setSpeichert(false);
+    if (r.error) return setFehler(fehlerText(r.error));
+    if (!r.data.length) return setFehler("Nicht gespeichert: Die Kategorie dürfen nur Planer und Admins ändern.");
+    onGeaendert(`${zeile.produkt ?? "Produkt"}: Kategorie ist jetzt «${kategorie}», auch in der Systemzuteilung.`);
+    setOffen(false);
+  }
+
+  const optionen = kategorien ?? [];
+  return (
+    <Dialog
+      open={offen}
+      id="kategorie-aendern"
+      title="Kategorie ändern"
+      meta={`${zeile.produkt ?? "[Produkt]"} · ${zeile.produkt_code ?? "[Produkt]"}`}
+      onClose={onClose}
+      onCancel={(e) => speichert && e.preventDefault()}
+      actions={
+        <>
+          <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
+          <Button variant="primary" onClick={speichern} disabled={speichert || !kategorien}>{speichert ? "Wird gespeichert …" : "Speichern"}</Button>
+        </>
+      }
+    >
+      {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
+      {kategorien ? (
+        <Select
+          id="lager-kategorie"
+          label="Kategorie"
+          value={kategorie}
+          onChange={setKategorie}
+          hint="Gilt für das Produkt und seine Komponenten in der Systemzuteilung."
+          options={[
+            ...(kategorie && !optionen.includes(kategorie) ? [kategorie] : []),
+            ...(kategorie ? [] : [""]),
+            ...optionen,
+          ].map((k) => ({ value: k, label: k || "Bitte wählen" }))}
+        />
+      ) : (
+        <Skeleton variant="zeile" label="Kategorien werden geladen" />
+      )}
     </Dialog>
   );
 }
