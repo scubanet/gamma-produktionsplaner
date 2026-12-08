@@ -5,7 +5,10 @@ import type { Vorschlag } from "./wellen";
 import { formatDatum } from "./format";
 import { konservierungText, lagerart, type ZuteilungKurz } from "./produktionsliste";
 
-export type PassZeile = { komponenteId: string; komponente: string; kategorie: string; menge: number | null; einheit: string | null; nr: number; haltbarBis: string | null };
+/** Eine Zeile des Küchenpasses: Komponente in einer Welle (nr ≥ 1) oder ohne Welle (nr 0: noch ohne Systemzuteilung, nur vor Ort). */
+export type PassZeile = { komponenteId: string; komponente: string; kategorie: string; menge: number | null; einheit: string | null; nr: number; haltbarBis: string | null; datum?: string | null };
+/** Komponente ohne Welle aus der Produktionsliste der Saison (View produktionsliste). */
+export type OhneWelle = { komponente_id: string | null; komponente: string | null; kategorie: string | null; status: string | null; menge_total: number | null; einheit_total: string | null };
 export type PassWelle = { nr: number; datum: string | null; zeilen: PassZeile[] };
 export type PassFilter = "offen" | "erledigt" | "alle";
 
@@ -24,11 +27,35 @@ export function passWellen(vorschlag: Vorschlag[]): PassWelle[] {
     .map((w) => ({ ...w, zeilen: w.zeilen.sort((a, b) => a.kategorie.localeCompare(b.kategorie, "de-CH") || a.komponente.localeCompare(b.komponente, "de-CH")) }));
 }
 
+/**
+ * Alle Zeilen der Saison in einer Liste (Wunsch Dominik 08.12.2026: keine Auswahl nach Welle).
+ * Wellen-Zeilen mit dem Datum ihrer Welle; dazu Komponenten ohne Welle (Checkliste welle_nr 0), ausser Zukauf.
+ * Sortiert nach Kategorie, Name, dann Welle (ohne Welle zuletzt).
+ */
+export function passZeilen(wellen: PassWelle[], ohneWelle: OhneWelle[], ohneWelleIds: Set<string>): PassZeile[] {
+  const zeilen: PassZeile[] = wellen.flatMap((w) => w.zeilen.map((z) => ({ ...z, datum: w.datum })));
+  const schon = new Set<string>();
+  for (const o of ohneWelle) {
+    if (!o.komponente_id || !ohneWelleIds.has(o.komponente_id) || o.status === "Zukauf" || schon.has(o.komponente_id)) continue;
+    schon.add(o.komponente_id);
+    zeilen.push({ komponenteId: o.komponente_id, komponente: o.komponente ?? "[Komponente]", kategorie: o.kategorie ?? "[Kategorie]", menge: o.menge_total === null ? null : Number(o.menge_total), einheit: o.einheit_total, nr: 0, haltbarBis: null, datum: null });
+  }
+  const rang = (nr: number) => (nr === 0 ? Number.MAX_SAFE_INTEGER : nr);
+  return zeilen.sort((a, b) => a.kategorie.localeCompare(b.kategorie, "de-CH") || a.komponente.localeCompare(b.komponente, "de-CH") || rang(a.nr) - rang(b.nr));
+}
+
+/** «Welle 2 · ab 15.12.2026» oder «ohne Welle» für die kleine Zeile unter dem Namen. */
+export function passWelleText(z: Pick<PassZeile, "nr" | "datum">): string {
+  if (z.nr === 0) return "ohne Welle";
+  return `Welle ${z.nr} · ab ${z.datum ? formatDatum(z.datum) : "[Datum]"}`;
+}
+
 export const istErledigt = (z: PassZeile, aufgaben: Map<string, Aufgabe>): boolean => !!aufgaben.get(schluessel(z.komponenteId, z.nr))?.erledigt_am;
 
-/** Stand einer Welle: wie viele Zeilen abgehakt sind. */
-export function passStand(w: PassWelle, aufgaben: Map<string, Aufgabe>): { erledigt: number; total: number } {
-  return { erledigt: w.zeilen.filter((z) => istErledigt(z, aufgaben)).length, total: w.zeilen.length };
+/** Stand: wie viele Zeilen abgehakt sind (eine Welle oder die ganze Liste). */
+export function passStand(w: PassWelle | PassZeile[], aufgaben: Map<string, Aufgabe>): { erledigt: number; total: number } {
+  const zeilen = Array.isArray(w) ? w : w.zeilen;
+  return { erledigt: zeilen.filter((z) => istErledigt(z, aufgaben)).length, total: zeilen.length };
 }
 
 /** Die Welle, die beim Öffnen gezeigt wird: die erste mit offenen Zeilen, sonst die letzte. */
@@ -73,9 +100,15 @@ export function passKonservierung(zuteilung: ZuteilungKurz | undefined): string 
   return text ?? "[Lagerung]";
 }
 
-/** Sprung zur Rezeptkarte im selben Fenster, mit Rückweg zur Welle (die Home-Bildschirm-App hat keine Tabs). */
+/** Sprung zur Rezeptkarte im selben Fenster, mit Rückweg zum Küchenpass (die Home-Bildschirm-App hat keine Tabs). */
 export function passRezeptHref(slug: string, welle: number): string {
-  return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&welle=${welle}`;
+  // «welle» heisst für die Rezeptkarte nur noch «zurück zum Küchenpass Saison»; ohne Welle (0) gilt 1, sonst fehlt der Rückweg.
+  return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&welle=${Math.max(welle, 1)}`;
+}
+
+/** Sprung in die Systemzuteilung einer Komponente ohne Welle, mit Rückweg zum Küchenpass. */
+export function passZuteilungHref(komponenteId: string): string {
+  return `/systemzuteilung/?k=${encodeURIComponent(komponenteId)}&von=kueche`;
 }
 
 /** «Stand 14:32»: wann der Pass zuletzt aus der Datenbank geladen wurde. */
