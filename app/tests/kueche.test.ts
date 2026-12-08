@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ersteOffeneWelle, nachKategorie, passFiltern, passStand, passWellen } from "../lib/kueche";
+import { ersteOffeneWelle, nachKategorie, passFiltern, passStand, passSuchen, passWellen } from "../lib/kueche";
 import { schluessel, type Aufgabe } from "../lib/checkliste";
 import type { Vorschlag } from "../lib/wellen";
 
@@ -51,5 +51,19 @@ describe("Küchenpass", () => {
   it("gruppiert nach Kategorie", () => {
     const z = passWellen([v({ komponente_id: "a", kategorie: "Sauce" }), v({ komponente_id: "b", kategorie: "Basis" }), v({ komponente_id: "c", kategorie: "Sauce", komponente: "Jus" })])[0].zeilen;
     expect(nachKategorie(z).map((g) => [g.kategorie, g.zeilen.length])).toEqual([["Basis", 1], ["Sauce", 2]]);
+  });
+});
+
+describe("Küchenpass: Suche", () => {
+  const zeilen = passWellen(vorschlag)[0].zeilen;
+  const aufgaben = new Map([erledigt("k3", 1)]);
+  it("findet auch Erledigtes, obwohl der Filter auf «Noch offen» steht", () => {
+    expect(passSuchen(zeilen, aufgaben, "offen", "apfel").map((z) => z.komponente)).toEqual(["Apfel"]);
+  });
+  it("ohne Suchwort gilt der Filter wie bisher", () => {
+    expect(passSuchen(zeilen, aufgaben, "offen", "  ").map((z) => z.komponente)).toEqual(["Birne"]);
+  });
+  it("sucht auch in der Kategorie, Umlaute und Gross-/Kleinschreibung egal", () => {
+    expect(passSuchen(zeilen, aufgaben, "erledigt", "BASIS").length).toBe(2);
   });
 });

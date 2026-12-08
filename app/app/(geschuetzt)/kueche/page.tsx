@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Meldezeile, Notice, SegmentedControl, Skeleton } from "@/lib/planer";
+import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
@@ -11,7 +11,7 @@ import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
-import { ersteOffeneWelle, istErledigt, nachKategorie, passFiltern, passHaltbar, passKonservierung, passRezeptHref, passStand, passWellen, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
+import { ersteOffeneWelle, istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWellen, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
 import type { Vorschlag } from "@/lib/wellen";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
@@ -111,6 +111,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
     return Number.isInteger(welle) && welle > 0 ? welle : null;
   });
   const [filter, setFilter] = useState<PassFilter>("offen");
+  const [suche, setSuche] = useState("");
   const [melde, setMelde] = useState<Melde | null>(null);
   const meldeZeit = useRef<number | undefined>(undefined);
   const meldeJetzt = useRef<Melde | null>(null);
@@ -216,7 +217,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   // Gibt es die gewählte Welle nach einem Nachladen nicht mehr (umgeplant), zeigt der Pass die erste offene.
   const welle = wellen.find((w) => w.nr === nr) ?? wellen.find((w) => w.nr === ersteOffeneWelle(wellen, aufgaben)) ?? null;
   const stand = welle ? passStand(welle, aufgaben) : { erledigt: 0, total: 0 };
-  const gruppen = welle ? nachKategorie(passFiltern(welle.zeilen, aufgaben, filter)) : [];
+  const gruppen = welle ? nachKategorie(passSuchen(welle.zeilen, aufgaben, filter, suche)) : [];
 
   /** Abhaken für genau diese Welle; die Datenbank setzt Zeitpunkt und Person. Bei einem Fehler geht das Häkchen zurück. */
   async function abhaken(z: PassZeile, an: boolean) {
@@ -303,6 +304,16 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
 
           <KuerzelFeld id="pass-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
 
+          <TextField
+            id="pass-suche"
+            type="search"
+            label="Produkt suchen"
+            value={suche}
+            onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+            placeholder="Name oder Kategorie"
+            hint={suche.trim() ? "Zeigt offen und erledigt." : undefined}
+          />
+
           <SegmentedControl
             label="Anzeigen"
             value={filter}
@@ -377,7 +388,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             ))
           ) : (
             <p className="pl-muted" role="status">
-              {filter === "offen" ? `Welle ${welle.nr} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Welle."}
+              {suche.trim() ? `Kein Produkt «${suche.trim()}» in Welle ${welle.nr}.` : filter === "offen" ? `Welle ${welle.nr} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Welle."}
             </p>
           )}
 

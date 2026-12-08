@@ -4,6 +4,7 @@ import { schluessel, type Aufgabe, type ChecklisteZeile } from "./checkliste";
 import type { Vorschlag } from "./wellen";
 import { formatDatum } from "./format";
 import { konservierungText, lagerart, type ZuteilungKurz } from "./produktionsliste";
+import { suchen } from "./suche";
 
 export type PassZeile = { komponenteId: string; komponente: string; kategorie: string; menge: number | null; einheit: string | null; nr: number; haltbarBis: string | null };
 export type PassWelle = { nr: number; datum: string | null; zeilen: PassZeile[] };
@@ -40,6 +41,14 @@ export function ersteOffeneWelle(wellen: PassWelle[], aufgaben: Map<string, Aufg
 export function passFiltern(zeilen: PassZeile[], aufgaben: Map<string, Aufgabe>, filter: PassFilter): PassZeile[] {
   if (filter === "alle") return zeilen;
   return zeilen.filter((z) => istErledigt(z, aufgaben) === (filter === "erledigt"));
+}
+
+/**
+ * Suche im Küchenpass nach Komponente oder Kategorie. Mit Suchwort zählt der Filter «Noch offen / Erledigt» nicht:
+ * Gefunden wird, was passt, offen und erledigt (sonst ist ein abgehaktes Produkt für die Etiketten nicht zu finden).
+ */
+export function passSuchen(zeilen: PassZeile[], aufgaben: Map<string, Aufgabe>, filter: PassFilter, suche: string): PassZeile[] {
+  return suche.trim() ? suchen(zeilen, suche, (z) => [z.komponente, z.kategorie]) : passFiltern(zeilen, aufgaben, filter);
 }
 
 /** Zeilen nach Kategorie, in der Reihenfolge der Zeilen. */

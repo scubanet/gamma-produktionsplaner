@@ -4,6 +4,7 @@
 import type { Database } from "./database.types";
 import { formatDatum } from "./format";
 import type { PassFilter } from "./kueche";
+import { suchen } from "./suche";
 
 export type AnlassZeile = Database["public"]["Views"]["produktion_checkliste_anlass"]["Row"];
 export type AnlassKopf = { id: string; ort: string | null; gaeste: number | null; bemerkung: string | null };
@@ -86,6 +87,20 @@ export function anlassStand(a: PassAnlass, haken: Map<string, string | null>): {
 export function anlassFiltern(zeilen: AnlassZeile[], haken: Map<string, string | null>, filter: PassFilter): AnlassZeile[] {
   if (filter === "alle") return zeilen;
   return zeilen.filter((z) => anlassErledigt(z, haken) === (filter === "erledigt"));
+}
+
+/** Suche im Pass «Kleinanlässe» nach Komponente oder Kategorie; mit Suchwort zählt der Filter nicht (offen und erledigt). */
+export function anlassSuchen(zeilen: AnlassZeile[], haken: Map<string, string | null>, filter: PassFilter, suche: string): AnlassZeile[] {
+  return suche.trim() ? suchen(zeilen, suche, (z) => [z.komponente, z.kategorie]) : anlassFiltern(zeilen, haken, filter);
+}
+
+/** Andere Kleinanlässe mit Treffern für die Suche. */
+export function anlassTreffer(anlaesse: PassAnlass[], suche: string, ausser: string | null): { anlassId: string; name: string; treffer: number }[] {
+  if (!suche.trim()) return [];
+  return anlaesse.filter((a) => a.anlassId !== ausser).flatMap((a) => {
+    const n = suchen(a.zeilen, suche, (z) => [z.komponente, z.kategorie]).length;
+    return n ? [{ anlassId: a.anlassId, name: a.name, treffer: n }] : [];
+  });
 }
 
 export function anlassNachKategorie(zeilen: AnlassZeile[]): { kategorie: string; zeilen: AnlassZeile[] }[] {
