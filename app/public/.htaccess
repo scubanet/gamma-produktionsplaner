@@ -20,7 +20,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # der Supabase-Datenbank. Eingeschleuster Code kann so keine Daten an fremde Server schicken.
   # Beim Umzug auf den GAMMA-Server die Supabase-Adresse in connect-src anpassen (https und wss).
   # 'unsafe-inline' bei script-src braucht der statische Export von Next.js (Startdaten stehen als Script in der Seite).
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://oqmtocxemtcsvtzmswwx.supabase.co wss://oqmtocxemtcsvtzmswwx.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://oqmtocxemtcsvtzmswwx.supabase.co; connect-src 'self' https://oqmtocxemtcsvtzmswwx.supabase.co wss://oqmtocxemtcsvtzmswwx.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
