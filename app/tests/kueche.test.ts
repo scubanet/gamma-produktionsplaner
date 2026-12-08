@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ersteOffeneWelle, nachKategorie, passFiltern, passStand, passWellen } from "../lib/kueche";
+import { ersteOffeneWelle, nachKategorie, passFiltern, passStand, passWelleText, passWellen, passZeilen, type OhneWelle } from "../lib/kueche";
 import { schluessel, type Aufgabe } from "../lib/checkliste";
 import type { Vorschlag } from "../lib/wellen";
 
@@ -51,5 +51,15 @@ describe("Küchenpass", () => {
   it("gruppiert nach Kategorie", () => {
     const z = passWellen([v({ komponente_id: "a", kategorie: "Sauce" }), v({ komponente_id: "b", kategorie: "Basis" }), v({ komponente_id: "c", kategorie: "Sauce", komponente: "Jus" })])[0].zeilen;
     expect(nachKategorie(z).map((g) => [g.kategorie, g.zeilen.length])).toEqual([["Basis", 1], ["Sauce", 2]]);
+  });
+
+  it("zeigt alle Wellen in einer Liste, ohne Welle zuletzt und ohne Zukauf", () => {
+    const o = (p: Partial<OhneWelle>): OhneWelle => ({ komponente_id: "k9", komponente: "Süsskartoffelpüree", kategorie: "Basis", status: "offen", menge_total: 11, einheit_total: "kg", ...p });
+    const ohne = [o({}), o({ einheit_total: "l" }), o({ komponente_id: "k8", komponente: "Kresse", status: "Zukauf" }), o({ komponente_id: "k7", komponente: "Apfel" }), o({ komponente_id: "k6", komponente: "Dill" })];
+    const z = passZeilen(passWellen(vorschlag), ohne, new Set(["k9", "k8", "k7"]));
+    expect(z.map((x) => [x.komponente, x.nr])).toEqual([["Apfel", 1], ["Apfel", 0], ["Birne", 1], ["Süsskartoffelpüree", 0], ["Sugo", 2]]);
+    expect(passStand(z, new Map([erledigt("k9", 0)]))).toEqual({ erledigt: 1, total: 5 });
+    expect(passWelleText(z[0])).toBe("Welle 1 · ab 04.12.2026");
+    expect(passWelleText(z[1])).toBe("ohne Welle");
   });
 });

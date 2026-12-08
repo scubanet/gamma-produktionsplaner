@@ -149,7 +149,8 @@ export function zuteilungZurueck(search: string): { href: string; label: string 
   const p = new URLSearchParams(search);
   const anlass = p.get("anlass");
   const q = anlass ? `&anlass=${encodeURIComponent(anlass)}` : "";
-  if (p.get("von") === "kueche") return { href: `/kueche/?ansicht=anlaesse${q}`, label: "Zurück zum Küchenpass" };
+  // Ohne Anlass kommt man aus dem Küchenpass «Saison» (Komponente ohne Welle).
+  if (p.get("von") === "kueche") return { href: anlass ? `/kueche/?ansicht=anlaesse${q}` : "/kueche/?ansicht=saison", label: "Zurück zum Küchenpass" };
   if (p.get("von") === "produktion") return { href: `/produktion/?ansicht=anlaesse${q}`, label: "Zurück zur Produktionsliste" };
   return null;
 }
