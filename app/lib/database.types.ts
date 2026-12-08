@@ -2230,6 +2230,7 @@ export type Database = {
           bemerkung: string | null
           cf_stufe: number | null
           hauptartikel_id: string | null
+          herkunft_alt: string | null
           id: string
           kategorie: string
           kollektion_id: string
@@ -2251,6 +2252,7 @@ export type Database = {
           bemerkung?: string | null
           cf_stufe?: number | null
           hauptartikel_id?: string | null
+          herkunft_alt?: string | null
           id?: string
           kategorie: string
           kollektion_id: string
@@ -2271,6 +2273,7 @@ export type Database = {
           bemerkung?: string | null
           cf_stufe?: number | null
           hauptartikel_id?: string | null
+          herkunft_alt?: string | null
           id?: string
           kategorie?: string
           kollektion_id?: string

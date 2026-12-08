@@ -10,10 +10,11 @@ export type System = Database["public"]["Tables"]["produktionssystem"]["Row"];
 export type Regeneration = Database["public"]["Tables"]["regenerationsart"]["Row"];
 export type KomponenteUpdate = Pick<
   Database["public"]["Tables"]["komponente"]["Update"],
-  "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
+  "kategorie" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
 >;
 
 export type Formular = {
+  kategorie: string;
   produktion: string[];
   lager_0_2: boolean;
   lager_tk: boolean;
@@ -26,6 +27,7 @@ export type Formular = {
 
 export function formularAus(z: Zuteilung): Formular {
   return {
+    kategorie: z.kategorie ?? "",
     produktion: z.produktion ?? [],
     lager_0_2: !!z.lager_0_2,
     lager_tk: !!z.lager_tk,
@@ -63,8 +65,10 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
     cf_stufe = Number(f.cf_stufe);
     if (!Number.isInteger(cf_stufe) || cf_stufe < 0 || cf_stufe > 5) return { fehler: "CF-Stufe: 0 bis 5 oder leer." };
   }
+  if (!f.kategorie) return { fehler: "Kategorie wählen." };
   return {
     update: {
+      kategorie: f.kategorie,
       produktion: f.produktion,
       lager_0_2: f.lager_0_2,
       lager_tk: f.lager_tk,
@@ -168,6 +172,7 @@ const arrayLiteral = (a: string[]) => `{${a.map((x) => `"${x.replace(/\\/g, "\\\
  */
 export function sperreAus(z: Zuteilung): Bedingung[] {
   const b: Bedingung[] = [
+    { spalte: "kategorie", op: "eq", wert: z.kategorie ?? "" },
     { spalte: "produktion", op: "eq", wert: arrayLiteral(z.produktion ?? []) },
     { spalte: "regeneration", op: "eq", wert: arrayLiteral(z.regeneration ?? []) },
     { spalte: "lager_0_2", op: "eq", wert: !!z.lager_0_2 },

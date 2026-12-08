@@ -15,7 +15,7 @@ describe("Formular", () => {
   it("Hin und zurück ohne Änderung", () => {
     const r = updateAus(formularAus(z({ lager_tage: 5, cf_stufe: 2, bemerkung: "Annahme" })));
     expect(r).toEqual({
-      update: { produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
+      update: { kategorie: "Fleisch", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
     });
   });
 
@@ -28,6 +28,11 @@ describe("Formular", () => {
     for (const t of ["-1", "0", "2.5", "drei", "99999999999"]) expect(updateAus({ ...formularAus(z({})), lager_tage: t })).toHaveProperty("fehler");
     expect(updateAus({ ...formularAus(z({})), lager_tage: "1" })).toMatchObject({ update: { lager_tage: 1 } });
     expect(updateAus({ ...formularAus(z({})), cf_stufe: "6" })).toHaveProperty("fehler");
+  });
+
+  it("Kategorie wechseln, leere Kategorie abgelehnt", () => {
+    expect(updateAus({ ...formularAus(z({})), kategorie: "Sauce" })).toMatchObject({ update: { kategorie: "Sauce" } });
+    expect(updateAus({ ...formularAus(z({})), kategorie: "" })).toHaveProperty("fehler");
   });
 
   it("Codes ein- und ausschalten in Stammreihenfolge, ohne Doppelte", () => {
@@ -108,6 +113,7 @@ describe("Optimistische Sperre", () => {
   it("vergleicht alle bearbeitbaren Felder mit dem Stand beim Öffnen", () => {
     const b = sperreAus(z({ produktion: ["FNG", "Past."], regeneration: [], bemerkung: 'Sauce "hell"', lager_tage: null, cf_stufe: 2 }));
     expect(b).toEqual([
+      { spalte: "kategorie", op: "eq", wert: "Fleisch" },
       { spalte: "produktion", op: "eq", wert: '{"FNG","Past."}' },
       { spalte: "regeneration", op: "eq", wert: "{}" },
       { spalte: "lager_0_2", op: "eq", wert: true },
@@ -126,6 +132,6 @@ describe("Optimistische Sperre", () => {
   });
 
   it("maskiert Anführungszeichen in Codes", () => {
-    expect(sperreAus(z({ produktion: ['a"b'] }))[0].wert).toBe('{"a\\"b"}');
+    expect(sperreAus(z({ produktion: ['a"b'] }))[1].wert).toBe('{"a\\"b"}');
   });
 });

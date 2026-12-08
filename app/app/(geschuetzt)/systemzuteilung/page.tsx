@@ -287,6 +287,7 @@ export default function Systemzuteilung() {
             hinweise={hinweise.get(bearbeiten.id ?? "") ?? []}
             systeme={daten.systeme}
             regenerationen={daten.regenerationen}
+            kategorien={daten.kategorien}
             onClose={geschlossen}
             onGeaendert={schutz.melden}
             mitSchutz={schutz.mitSchutz}
@@ -306,6 +307,7 @@ export default function Systemzuteilung() {
           hinweise={hinweise.get(bearbeiten.id ?? "") ?? []}
           systeme={daten.systeme}
           regenerationen={daten.regenerationen}
+          kategorien={daten.kategorien}
           onClose={geschlossen}
           onGeaendert={schutz.melden}
           mitSchutz={schutz.mitSchutz}

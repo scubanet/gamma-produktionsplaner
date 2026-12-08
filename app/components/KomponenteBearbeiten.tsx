@@ -16,6 +16,8 @@ type Props = {
   hinweise: Hinweis[];
   systeme: System[];
   regenerationen: Regeneration[];
+  /** Kategorien in der Reihenfolge der Stammtabelle. Fehlen sie, lädt das Formular sie selbst. */
+  kategorien?: string[];
   onClose: () => void;
   /** Neuer Stand aus der Datenbank (nach Speichern oder nach einem Konflikt). */
   onAktualisiert: (zeile: Zuteilung, hinweise: Hinweis[], gespeichert: boolean) => void;
@@ -47,12 +49,24 @@ async function nachladen(id: string) {
   return { zeile: z.data, hinweise: h.data ?? [] };
 }
 
-export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen, onClose, onAktualisiert, onNeuLaden, alsSpalte, zusatz, onGeaendert, mitSchutz, naechste, stand }: Props) {
+export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen, kategorien: kategorienProp, onClose, onAktualisiert, onNeuLaden, alsSpalte, zusatz, onGeaendert, mitSchutz, naechste, stand }: Props) {
   const [offen, setOffen] = useState(true);
   const [basis, setBasis] = useState<{ zeile: Zuteilung; hinweise: Hinweis[] }>({ zeile, hinweise });
   const [f, setF] = useState<Formular>(() => formularAus(zeile));
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  const [kategorienGeladen, setKategorienGeladen] = useState<string[]>([]);
+  useEffect(() => {
+    if (kategorienProp) return;
+    let aktiv = true;
+    supabase.from("kategorie").select("code").order("reihenfolge").then(({ data }) => {
+      if (aktiv) setKategorienGeladen((data ?? []).map((x) => x.code));
+    });
+    return () => {
+      aktiv = false;
+    };
+  }, [kategorienProp]);
+  const kategorien = kategorienProp ?? kategorienGeladen;
 
   const produktionsSysteme = systeme.filter((s) => s.code !== "TK");
   const tk = systeme.find((s) => s.code === "TK");
@@ -196,6 +210,15 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           ))}
         </div>
       ) : null}
+
+      <Select
+        id="komponente-kategorie"
+        label="Kategorie"
+        value={f.kategorie}
+        onChange={(v) => set({ kategorie: v })}
+        hint="Gilt auch für das Produkt im Lager."
+        options={(kategorien.includes(f.kategorie) || !f.kategorie ? kategorien : [f.kategorie, ...kategorien]).map((k) => ({ value: k, label: k }))}
+      />
 
       <Fieldset
         legend="Produktion"
