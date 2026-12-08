@@ -5,13 +5,13 @@ import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } fro
 import { supabase } from "@/lib/supabase";
 import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
-import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { formatMenge, formatZahl } from "@/lib/format";
 import { aufgabenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
-import { ersteOffeneWelle, istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWellen, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
+import { istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type OhneWelle, type PassFilter, type PassZeile } from "@/lib/kueche";
 import type { Vorschlag } from "@/lib/wellen";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
@@ -23,9 +23,9 @@ import type { EtikettGrundlage } from "@/lib/etikett";
 import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
 import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
 import { useStufe } from "@/components/Anmeldung";
-import { darf } from "@/lib/stufe";
+import { darf, sichtbar } from "@/lib/stufe";
 
-type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[]; teile: TeilStand[] };
+type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[]; teile: TeilStand[]; ohneWelle: OhneWelle[] };
 
 async function laden(): Promise<Daten | null> {
   // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell): die des nächsten Anlasses.
@@ -35,13 +35,15 @@ async function laden(): Promise<Daten | null> {
   if (u.error) throw u.error;
   if (!u.data?.saison_id) return null;
   const s = u.data.saison_id;
-  const [vorschlag, checkliste, teile] = await Promise.all([
+  const [vorschlag, checkliste, teile, ohneWelle] = await Promise.all([
     alleSeiten<Vorschlag>((von, bis) => supabase.from("wellen_vorschlag").select("*").eq("saison_id", s).order("produktion_am").order("komponente_id").range(von, bis)),
-    alleSeiten<ChecklisteZeile>((von, bis) => supabase.from("produktion_checkliste").select("*").eq("saison_id", s).gt("welle_nr", 0).order("komponente_id").order("welle_nr").range(von, bis)),
+    alleSeiten<ChecklisteZeile>((von, bis) => supabase.from("produktion_checkliste").select("*").eq("saison_id", s).gte("welle_nr", 0).order("komponente_id").order("welle_nr").range(von, bis)),
     // Teilmengen (Migration 20261201170000). Fehlt die View noch, läuft der Pass ohne Teilmengen.
     supabase.from("teilproduktion_stand").select("*").eq("saison_id", s).then((r) => (r.error ? [] : (r.data ?? []))),
+    // Name, Kategorie und Menge der Komponenten ohne Welle (Checkliste welle_nr 0) stehen nicht im Wellen-Vorschlag.
+    alleSeiten<OhneWelle>((von, bis) => supabase.from("produktionsliste").select("komponente_id, komponente, kategorie, status, menge_total, einheit_total").eq("saison_id", s).order("komponente_id").order("einheit_total").range(von, bis)),
   ]);
-  return { saisonId: s, saison: u.data.saison ?? "[Saison]", vorschlag, checkliste, teile };
+  return { saisonId: s, saison: u.data.saison ?? "[Saison]", vorschlag, checkliste, teile, ohneWelle };
 }
 
 type Stamm = { zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
@@ -99,17 +101,13 @@ export default function Kuechenpass() {
 }
 
 function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
-  const planen = darf(useStufe(), "planen");
+  const stufe = useStufe();
+  const planen = darf(stufe, "planen");
+  const zuteilen = sichtbar(stufe, "/systemzuteilung");
   const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
   const [kuerzel, setKuerzel] = useState(() => (typeof window === "undefined" ? "" : kuerzelLesen(heuteZuerich())));
   const [fehler, setFehler] = useState<string | null>(null);
   const [aufgaben, setAufgaben] = useState<Map<string, Aufgabe>>(new Map());
-  // Rückweg von der Rezeptkarte: /kueche/?welle=2 öffnet wieder dieselbe Welle.
-  const [wahl, setWahl] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null;
-    const welle = Number(new URLSearchParams(window.location.search).get("welle"));
-    return Number.isInteger(welle) && welle > 0 ? welle : null;
-  });
   const [filter, setFilter] = useState<PassFilter>("offen");
   const [suche, setSuche] = useState("");
   const [melde, setMelde] = useState<Melde | null>(null);
@@ -210,14 +208,12 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   // Zeilen der Checkliste mit der Haltbarkeit ab Produktionsdatum, wie sie die Datenbank rechnet.
   const checkliste = useMemo(() => new Map((daten?.checkliste ?? []).flatMap((c) => (c.komponente_id && c.welle_nr !== null ? [[schluessel(c.komponente_id, c.welle_nr), c] as const] : []))), [daten]);
   const teilStand = useMemo(() => standNach(daten?.teile ?? []), [daten]);
-  // Beim Öffnen die erste Welle mit offenen Zeilen; danach bleibt die gewählte Welle, auch wenn sie fertig wird.
-  const [startWelle, setStartWelle] = useState<number | null>(null);
-  if (startWelle === null && wellen.length) setStartWelle(ersteOffeneWelle(wellen, aufgaben));
-  const nr = wahl ?? startWelle;
-  // Gibt es die gewählte Welle nach einem Nachladen nicht mehr (umgeplant), zeigt der Pass die erste offene.
-  const welle = wellen.find((w) => w.nr === nr) ?? wellen.find((w) => w.nr === ersteOffeneWelle(wellen, aufgaben)) ?? null;
-  const stand = welle ? passStand(welle, aufgaben) : { erledigt: 0, total: 0 };
-  const gruppen = welle ? nachKategorie(passSuchen(welle.zeilen, aufgaben, filter, suche)) : [];
+  // Eine Liste der ganzen Saison nach Kategorie, die Welle steht in der Zeile (Entscheid Dominik 08.12.2026).
+  // Dazu Komponenten ohne Welle (noch ohne Systemzuteilung oder nur vor Ort), damit auch sie abgehakt werden können.
+  const ohneWelleIds = useMemo(() => new Set((daten?.checkliste ?? []).flatMap((c) => (c.welle_nr === 0 && c.komponente_id ? [c.komponente_id] : []))), [daten]);
+  const zeilen = useMemo(() => passZeilen(wellen, daten?.ohneWelle ?? [], ohneWelleIds), [wellen, daten, ohneWelleIds]);
+  const stand = passStand(zeilen, aufgaben);
+  const gruppen = nachKategorie(passSuchen(zeilen, aufgaben, filter, suche));
 
   /** Abhaken für genau diese Welle; die Datenbank setzt Zeitpunkt und Person. Bei einem Fehler geht das Häkchen zurück. */
   async function abhaken(z: PassZeile, an: boolean) {
@@ -260,8 +256,8 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">Produktion Hünenberg · {daten?.saison ?? <Skeleton variant="zahl" />}</div>
-          <h1 className="pl-h1">{welle ? `Welle ${welle.nr}` : "Küchenpass"}</h1>
-          {welle ? <div className="pl-sub">Produktion ab {welle.datum ? formatDatum(welle.datum) : "[Datum]"}</div> : null}
+          <h1 className="pl-h1">Küchenpass</h1>
+          {zeilen.length ? <div className="pl-sub">Alle Wellen der Saison, nach Kategorie</div> : null}
         </div>
       </header>
 
@@ -269,31 +265,19 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
 
       {fehler ? <Notice role="alert" title="Küchenpass nicht geladen">{fehler}</Notice> : null}
       {daten === null ? <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice> : null}
-      {daten && !wellen.length ? (
+      {daten && !zeilen.length ? (
         <Notice title="Noch keine Wellen">
           Wellen entstehen, sobald Komponenten eine Systemzuteilung mit Haltbarkeit haben. <a href="/systemzuteilung/">Zur Systemzuteilung</a>
         </Notice>
       ) : null}
       {daten === undefined && !fehler ? <Skeleton variant="zeile" label="Küchenpass wird geladen" /> : null}
 
-      {welle ? (
+      {zeilen.length ? (
         <>
-          {wellen.length > 1 ? (
-            <SegmentedControl
-              label="Welle"
-              value={String(welle.nr)}
-              onChange={(v) => {
-                setWahl(Number(v));
-                // Die Adresse folgt der Wahl, damit ein Neuladen bei derselben Welle bleibt.
-                window.history.replaceState(null, "", `/kueche/?welle=${v}`);
-              }}
-              options={wellen.map((w) => ({ value: String(w.nr), label: `Welle ${w.nr} · ${w.datum ? formatDatum(w.datum).slice(0, 6) : "[Datum]"}` }))}
-            />
-          ) : null}
 
           <div className="pl-list-row">
             <span className="pl-lead pl-mono">{formatZahl(stand.erledigt)} / {formatZahl(stand.total)}</span>
-            <span className="pl-progress" role="progressbar" aria-label={`Welle ${welle.nr} erledigt`} aria-valuemin={0} aria-valuemax={stand.total} aria-valuenow={stand.erledigt}>
+            <span className="pl-progress" role="progressbar" aria-label="Küchenpass erledigt" aria-valuemin={0} aria-valuemax={stand.total} aria-valuenow={stand.erledigt}>
               <span className="pl-progress__bar" style={{ width: `${stand.total ? (stand.erledigt / stand.total) * 100 : 0}%` }} />
             </span>
           </div>
@@ -337,7 +321,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                   const slug = zuteilung?.rezept_id ? stamm?.slug.get(zuteilung.rezept_id) : undefined;
                   const teil = daten ? teilStand.get(teilSchluessel({ art: "welle", saisonId: daten.saisonId, welle: z.nr }, z.komponenteId)) : undefined;
                   return (
-                    <div key={z.komponenteId} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
+                    <div key={schluessel(z.komponenteId, z.nr)} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <div className="pl-pass__haken">
                         <label className="pl-pass__kaestchen">
                           <input type="checkbox" checked={fertig} onChange={(e) => abhaken(z, e.target.checked)} aria-label={fertig ? `${z.komponente}: zurücknehmen` : `${z.komponente}: abhaken`} />
@@ -354,6 +338,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                               <Skeleton variant="zahl" />
                             )}
                           </span>
+                          <span className="pl-small">{passWelleText(z)}</span>
                           {zustaendig ? <span className="pl-small">{zustaendig}</span> : null}
                           {teil ? (
                             <span className="pl-small" title={teil.herleitung ?? undefined}>
@@ -366,17 +351,22 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                         </span>
                         <span className="pl-pass__menge">{formatMenge(z.menge, z.einheit)}</span>
                       </div>
-                      {(!fertig || teil) && z.einheit ? (
+                      {/* Teilmengen und Termine gibt es nur in einer Welle (Datenbank: welle_nr > 0). */}
+                      {(!fertig || teil) && z.einheit && z.nr > 0 ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setTeilZeile(z)} aria-label={`Teilmenge für ${z.komponente} erfassen`}>
                           {teil ? "Teilmengen" : "Teilmenge"}
                         </button>
                       ) : null}
-                      {planen && !fertig ? (
+                      {planen && !fertig && z.nr > 0 ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen(z)} aria-label={`${z.komponente} auf einen Tag einplanen`}>Einplanen</button>
                       ) : null}
                       {/* Etiketten gibt es erst für abgehakte Zeilen, und erst wenn der Stand der Datenbank das Häkchen kennt. */}
-                      {fertig && c?.erledigt_am ? (
+                      {fertig && c?.erledigt_am && c.haltbarkeit_tage != null && z.nr > 0 ? (
                         <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
+                      ) : null}
+                      {/* Ohne Haltbarkeit keine Etiketten: zuerst die Systemzuteilung erfassen. */}
+                      {zuteilen && (z.nr === 0 || (c && c.haltbarkeit_tage == null)) ? (
+                        <a className="pl-pass__rezept" href={passZuteilungHref(z.komponenteId)} aria-label={`Systemzuteilung ${z.komponente} erfassen`}>Zuteilen</a>
                       ) : null}
                       {slug ? (
                         <a className="pl-pass__rezept" href={passRezeptHref(slug, z.nr)} aria-label={`Rezept ${z.komponente}`}>Rezept</a>
@@ -388,12 +378,12 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             ))
           ) : (
             <p className="pl-muted" role="status">
-              {suche.trim() ? `Kein Produkt «${suche.trim()}» in Welle ${welle.nr}.` : filter === "offen" ? `Welle ${welle.nr} ist fertig: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Welle."}
+              {suche.trim() ? `Kein Produkt «${suche.trim()}» in dieser Saison.` : filter === "offen" ? `Alles erledigt: alle ${formatZahl(stand.total)} Komponenten sind abgehakt.` : filter === "erledigt" ? "Noch nichts abgehakt." : "Keine Komponenten in dieser Saison."}
             </p>
           )}
 
           <p className="pl-small">
-            Menge aus dem Wellen-Vorschlag. «Haltbar bis» rechnet ab dem Produktionsdatum: abgehakt gilt der Tag des Abhakens, sonst das Datum im Wellenplan, sonst der späteste Produktionstag.{planen ? <> Zuständig und Termine ändern im <a href="/produktion/wellen/">Wellenplan</a>.</> : null}
+            Menge aus dem Wellen-Vorschlag, ohne Welle aus der Produktionsliste. Etiketten gibt es, sobald die Komponente abgehakt ist und eine Haltbarkeit hat; sonst zuerst «Zuteilen». «Haltbar bis» rechnet ab dem Produktionsdatum: abgehakt gilt der Tag des Abhakens, sonst das Datum im Wellenplan, sonst der späteste Produktionstag.{planen ? <> Zuständig und Termine ändern im <a href="/produktion/wellen/">Wellenplan</a>.</> : null}
           </p>
         </>
       ) : null}
