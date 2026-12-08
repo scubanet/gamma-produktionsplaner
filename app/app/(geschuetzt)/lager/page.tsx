@@ -8,23 +8,28 @@ import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
-  ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, einheitenVon, einlagernEingabe, GRUENDE, herkunftText, heuteSchweiz, kennzahlen, produktCode, BALD_TAGE, LAGERARTEN,
+  ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, GRUENDE, herkunftText, heuteSchweiz, kennzahlen, produktCode, BALD_TAGE, LAGERARTEN,
   type Ablauf, type Bestand, type Einheit, type EinlagernFormular, type LagerBedarf,
 } from "@/lib/lager";
 
-type Daten = { bestand: Bestand[]; einheiten: Einheit[]; bedarf: LagerBedarf[] };
+type Daten = { bestand: Bestand[]; einheiten: Einheit[]; bedarf: LagerBedarf[]; kategorien: string[] };
 type Komponente = { id: string; name: string; kategorie: string; produkt: { nr: number } | null };
 type Ergebnis = { anzahl: number; produziert_am: string; verbrauchen_bis: string; seriennummern: string[] };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 async function laden(): Promise<Daten> {
-  const [bestand, einheiten, bedarf] = await Promise.all([
+  const [bestand, einheiten, bedarf, kategorien] = await Promise.all([
     alleSeiten<Bestand>((von, bis) => supabase.from("lager_bestand").select("*").order("produkt").order("produkt_id").order("einheit").range(von, bis)),
     alleSeiten<Einheit>((von, bis) => supabase.from("lager_einheit").select("*").eq("zustand", "im_lager").order("verbrauchen_bis").order("seriennummer").range(von, bis)),
     alleSeiten<LagerBedarf>((von, bis) => supabase.from("lager_bedarf").select("*").order("datum").order("reihenfolge").order("produkt").order("service_id").order("komponente_id").order("einheit").range(von, bis)),
+    // Reihenfolge der Kategorien wie im Küchenpass und in der Systemzuteilung.
+    supabase.from("kategorie").select("code").order("reihenfolge").then(({ data, error }) => {
+      if (error) throw error;
+      return (data ?? []).map((k) => k.code);
+    }),
   ]);
-  return { bestand, einheiten, bedarf };
+  return { bestand, einheiten, bedarf, kategorien };
 }
 
 export default function Lager() {
@@ -63,6 +68,8 @@ export default function Lager() {
   };
 
   const zeilen = useMemo(() => bestandFiltern(daten?.bestand ?? [], { suche, ablauf, lagerart }), [daten, suche, ablauf, lagerart]);
+  // Bestand nach Kategorie (Wunsch Dominik 08.12.2026); eine geänderte Kategorie zählt nach dem Nachladen.
+  const gruppen = useMemo(() => bestandNachKategorie(zeilen, daten?.kategorien ?? []), [zeilen, daten]);
   const kpi = kennzahlen(daten?.bestand ?? []);
   const gewaehlt = wahl ? (daten?.bestand ?? []).find((z) => z.produkt_id === wahl.produktId && z.einheit === wahl.einheit) ?? null : null;
   const beutel = wahl ? einheitenVon(daten?.einheiten ?? [], wahl.produktId, wahl.einheit) : [];
@@ -182,14 +189,21 @@ export default function Lager() {
         />
       </div>
 
-      <Card title="Bestand" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(daten.bestand.length)} Zeilen (Produkt und Einheit)` : undefined}>
+      <Card title="Bestand" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(daten.bestand.length)} Zeilen (Produkt und Einheit), nach Kategorie` : undefined}>
         {daten ? (
           zeilen.length ? (
-            <DataTable
-              columns={bestandSpalten}
-              rows={zeilen.map((z) => ({ ...z, id: `${z.produkt_id}-${z.einheit}`, unterzeile: `${z.produkt_code ?? "[Produkt]"} · ${z.kategorie ?? "[Kategorie]"}` }))}
-              isSelected={(r) => !!wahl && r.produkt_id === wahl.produktId && r.einheit === wahl.einheit}
-            />
+            <div className="pl-stack">
+              {gruppen.map((g) => (
+                <section key={g.kategorie} className="pl-stack">
+                  <h3 className="pl-section-title">{`${g.kategorie} · ${formatZahl(g.zeilen.length)}`}</h3>
+                  <DataTable
+                    columns={bestandSpalten}
+                    rows={g.zeilen.map((z) => ({ ...z, id: `${z.produkt_id}-${z.einheit}`, unterzeile: z.produkt_code ?? "[Produkt]" }))}
+                    isSelected={(r) => !!wahl && r.produkt_id === wahl.produktId && r.einheit === wahl.einheit}
+                  />
+                </section>
+              ))}
+            </div>
           ) : daten.bestand.length ? (
             <EmptyState title="Kein Produkt für diese Filter" actionLabel="Filter zurücksetzen" onAction={() => { setSuche(""); setAblauf(""); setLagerart(""); }} />
           ) : (
