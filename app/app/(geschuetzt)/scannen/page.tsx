@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, DataTable, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { Button, Card, DataTable, Dialog, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import TransportMessen from "@/components/TransportMessen";
 import PackStand from "@/components/packen/PackStand";
 import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
+import { useStufe } from "@/components/Anmeldung";
+import { etikettenText, kurzText, loeschErgebnis, LOESCH_GRUND, proProdukt, vormerken, type Vorgemerkt } from "@/lib/etiketten-loeschen";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import {
@@ -26,7 +28,7 @@ import {
 
 type Spiel = AuswahlService;
 type Gebinde = { id: string; name: string; art: string };
-type Modus = ScanStufe | "aufladen" | "rueckschub" | "nachschlagen";
+type Modus = ScanStufe | "aufladen" | "rueckschub" | "etiketten" | "nachschlagen";
 type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
@@ -37,6 +39,7 @@ const STUFEN: { modus: Modus; titel: string; text: string }[] = [
   { modus: "kontrolle", titel: "Kontrolle", text: "Sicherheitskontrolle (z.B. WEF): jede Kiste einzeln scannen, wenn sie geröntgt ist" },
   { modus: "angekommen", titel: "Angekommen", text: "Kisten, Rollwagen und Paletten am Anlassort scannen" },
   { modus: "rueckschub", titel: "Rückschub", text: "Nach dem Anlass: Beutel zurück ins Lager scannen, Restmengen erfassen" },
+  { modus: "etiketten", titel: "Etiketten löschen", text: "Zu viel gedruckte Etiketten von nicht produzierten Beuteln scannen und ausbuchen" },
   { modus: "nachschlagen", titel: "Nachschlagen", text: "Angaben zu einem Beutel oder einer Kiste" },
 ];
 const TON: Record<string, "ok" | "warn" | "fehler"> = { gruen: "ok", gelb: "warn", rot: "fehler" };
@@ -100,6 +103,11 @@ export default function Scannen() {
   const [frage, setFrage] = useState<{ seriennummer: string; hotFill: boolean } | null>(null);
   const [auftauTag, setAuftauTag] = useState("");
   const [reste, setReste] = useState<Record<string, string>>({});
+  // Etiketten löschen: vorgemerkte Beutel, Rückfrage vor dem Ausbuchen, laufendes Ausbuchen.
+  const [loeschListe, setLoeschListe] = useState<Vorgemerkt[]>([]);
+  const [loeschFrage, setLoeschFrage] = useState(false);
+  const [loescht, setLoescht] = useState(false);
+  const stufe = useStufe();
   const [fehler, setFehler] = useState<string | null>(null);
   const [offen, setOffen] = useState<OffenerScan[]>([]);
   const [aktiv, setAktiv] = useState("");
@@ -125,7 +133,7 @@ export default function Scannen() {
   const verarbeitenRef = useRef<(text: string, bestaetigt?: boolean) => void>(() => {});
 
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
-  const scanModus = modus && modus !== "nachschlagen" && modus !== "rueckschub" && modus !== "aufladen" ? modus : null;
+  const scanModus = modus && modus !== "nachschlagen" && modus !== "rueckschub" && modus !== "aufladen" && modus !== "etiketten" ? modus : null;
   const kistenStufe: KistenStufe | null = modus === "verladen" || modus === "angekommen" || modus === "kontrolle" ? modus : null;
 
   useEffect(() => {
@@ -266,6 +274,14 @@ export default function Scannen() {
           if (c.art === "kiste") return zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `Kiste ${c.code}: jetzt die Beutel darin scannen.` });
           return await rueckschub(c.seriennummer);
         }
+        if (modus === "etiketten") {
+          if (c.art === "kiste") return zeigen({ ergebnis: "kein_beutel", farbe: "rot", meldung: "Das ist eine Kiste. Hier werden Etiketten von Beuteln gescannt." });
+          const r = await supabase.from("lager_einheit").select("seriennummer, zustand, produkt, produkt_code, menge, einheit, verbrauchen_bis, entsorgt_grund").eq("seriennummer", c.seriennummer).maybeSingle();
+          if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Etiketten löschen geht nur mit Netz." : fehlerText(r.error) });
+          const v = vormerken(loeschListe, c.seriennummer, r.data);
+          setLoeschListe(v.liste);
+          return zeigen(v.antwort);
+        }
         if (modus === "packen") {
           if (c.art === "kiste") {
             let k = stand?.vorrat.kisten.find((x) => x.code === c.code);
@@ -337,7 +353,7 @@ export default function Scannen() {
         beschaeftigt.current = false;
       }
     },
-    [modus, kistenStufe, stand, aktiv, traegerAktiv, spielId, spiel, router, zeigen, ohneNetz, standLaden, rueckschub],
+    [modus, kistenStufe, stand, aktiv, traegerAktiv, spielId, spiel, router, zeigen, ohneNetz, standLaden, rueckschub, loeschListe],
   );
   useEffect(() => {
     verarbeitenRef.current = verarbeiten;
@@ -392,11 +408,13 @@ export default function Scannen() {
     setModus(m);
     setFrage(null);
     setRueck(null);
+    setLoeschListe([]);
+    setLoeschFrage(false);
     if (m === "rueckschub") {
       // Auftautag vorschlagen: der Tag des Services.
       setAuftauTag(spiel?.datum ?? "");
       void rueckLaden(spielId);
-    } else if (m !== "nachschlagen") void standLaden(spielId);
+    } else if (m !== "nachschlagen" && m !== "etiketten") void standLaden(spielId);
     void senden();
   }
 
@@ -444,6 +462,28 @@ export default function Scannen() {
     void standLaden(spielId);
   }
 
+  /** Vorgemerkte Beutel ausbuchen (Grund «nicht produziert»), einen nach dem anderen. Was die Datenbank ablehnt, bleibt mit ihrer Meldung in der Liste. */
+  async function etikettenLoeschen() {
+    setLoescht(true);
+    const abgelehnt = new Map<string, string>();
+    let ohneVerbindung = false;
+    for (const v of loeschListe) {
+      if (ohneVerbindung) {
+        abgelehnt.set(v.seriennummer, "Keine Verbindung: nicht ausgebucht.");
+        continue;
+      }
+      const r = await supabase.rpc("einheit_ausbuchen", { p_seriennummer: v.seriennummer, p_grund: LOESCH_GRUND });
+      if (!r.error) continue;
+      ohneVerbindung = fehlerArt(r.error) === "verbindung";
+      abgelehnt.set(v.seriennummer, ohneVerbindung ? "Keine Verbindung: nicht ausgebucht." : fehlerText(r.error));
+    }
+    const e = loeschErgebnis(loeschListe, abgelehnt);
+    setLoeschListe(e.liste);
+    setLoescht(false);
+    setLoeschFrage(false);
+    zeigen(e.antwort);
+  }
+
   async function kisteAnlegen() {
     const wahl = gebindeWahl || (packGebinde.length === 1 ? packGebinde[0].id : "");
     if (!wahl) return zeigen({ ergebnis: "gebinde", farbe: "rot", meldung: "Bitte das Gebinde der Kiste wählen." });
@@ -486,7 +526,8 @@ export default function Scannen() {
   const aktiverTraeger = stand?.lade.find((l) => l.code === traegerAktiv) ?? null;
   // Gewicht eines Rollwagens, auf den direkt gepackt wird (Kleinanlass ganz auf dem Rollwagen).
   const aktiveLade = stand?.lade.find((l) => l.code === aktiv) ?? null;
-  const sichtbareStufen = STUFEN.filter((s) => s.modus !== "kontrolle" || !!spiel?.anlass.sicherheitskontrolle);
+  // Kontrolle nur bei Anlässen mit Sicherheitskontrolle; «Etiketten löschen» nicht für die Stufe «Scannen» (lager_recht: etikett_stornieren).
+  const sichtbareStufen = STUFEN.filter((s) => (s.modus !== "kontrolle" || !!spiel?.anlass.sicherheitskontrolle) && (s.modus !== "etiketten" || stufe !== "scannen"));
   const temperaturOffen = transportStufe ? stichprobeOffen(stichproben, transportStufe) : "";
 
   // 1. Spiel und Stufe wählen.
@@ -526,6 +567,79 @@ export default function Scannen() {
   }
 
   const stufenTitel = STUFEN.find((s) => s.modus === modus)?.titel ?? "";
+
+  // Etiketten löschen: Rückfrage vor dem Ausbuchen, in der Scan-Ansicht und in der Liste dieselbe.
+  const loeschDialog = loeschFrage ? (
+    <Dialog
+      open
+      id="etiketten-loeschen"
+      title={`${etikettenText(loeschListe.length)} löschen?`}
+      meta={kurzText(loeschListe)}
+      onClose={() => !loescht && setLoeschFrage(false)}
+      onCancel={(e) => loescht && e.preventDefault()}
+      actions={
+        <>
+          <Button variant="primary" onClick={() => setLoeschFrage(false)} disabled={loescht}>Abbrechen</Button>
+          <Button onClick={() => void etikettenLoeschen()} disabled={loescht}>{loescht ? "Wird gelöscht …" : "Löschen"}</Button>
+        </>
+      }
+    >
+      <p>Die Beutel werden mit dem Grund «{LOESCH_GRUND}» ausgebucht und zählen nicht mehr zum Bestand. Das lässt sich in der App nicht rückgängig machen.</p>
+      <p className="pl-small">Nur für Etiketten, zu denen es keinen Beutel gibt. Ware entsorgen (abgelaufen, beschädigt, Qualität) geht auf der Seite «Lager».</p>
+    </Dialog>
+  ) : null;
+
+  // 4e. Etiketten löschen: was vorgemerkt ist, pro Produkt und pro Beutel; einzelne wieder entfernen.
+  if (ansicht === "fehlt" && modus === "etiketten") {
+    return (
+      <main className="pl-main">
+        <header className="pl-head">
+          <div>
+            <div className="pl-crumb">Lager · Etiketten löschen</div>
+            <h1 className="pl-h1">Vorgemerkte Etiketten</h1>
+            <div className="pl-sub">Zu viel gedruckte Etiketten von nicht produzierten Beuteln. Ausgebucht wird erst mit «Löschen».</div>
+          </div>
+          <div className="pl-actions"><Button onClick={() => setAnsicht("scan")}>Zurück zum Scannen</Button></div>
+        </header>
+        {ergebnis ? <Notice role="status" title={ergebnis.meldung} /> : null}
+        {loeschListe.length ? (
+          <>
+            <Card title="Pro Produkt" meta={`${etikettenText(loeschListe.length)} vorgemerkt`}>
+              <DataTable
+                columns={[
+                  { key: "produkt", label: "Produkt", subKey: "produkt_code" },
+                  { key: "beutel", label: "Etiketten", numeric: true, render: (r) => formatZahl(r.beutel as number) },
+                  { key: "menge", label: "Menge", numeric: true },
+                ]}
+                rows={proProdukt(loeschListe)}
+              />
+            </Card>
+            <Card title="Etiketten" meta="Falsch gescannt? Mit «Entfernen» bleibt der Beutel im Lager.">
+              <DataTable
+                columns={[
+                  { key: "seriennummer", label: "Seriennummer", render: (r) => <span className="pl-mono">{r.seriennummer as string}</span> },
+                  { key: "produkt", label: "Produkt", subKey: "fehler" },
+                  { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number | null, r.einheit as string | null) },
+                  { key: "verbrauchen_bis", label: "Verbrauchen bis", render: (r) => formatDatum(r.verbrauchen_bis as string | null) },
+                  { key: "aktion", label: <span className="pl-sr">Aktionen</span>, render: (r) => <Button ariaLabel={`Beutel ${r.seriennummer as string} aus der Liste entfernen`} disabled={loescht} onClick={() => setLoeschListe((l) => l.filter((v) => v.seriennummer !== r.seriennummer))}>Entfernen</Button> },
+                ]}
+                rows={loeschListe.map((v) => ({ ...v, id: v.seriennummer }))}
+              />
+            </Card>
+          </>
+        ) : (
+          <EmptyState title="Nichts vorgemerkt" text="Etiketten scannen, die gedruckt, aber nicht gebraucht wurden." />
+        )}
+        <p className="pl-small">Beim Beenden verfällt die Liste: Was nicht gelöscht ist, bleibt im Lager. Etiketten löschen geht nur mit Netz.</p>
+        <div className="pl-actions">
+          {loeschListe.length ? <Button variant="primary" disabled={loescht} onClick={() => setLoeschFrage(true)}>{`${etikettenText(loeschListe.length)} löschen`}</Button> : null}
+          <Button onClick={() => setAnsicht("scan")}>Scannen</Button>
+          <Button disabled={loescht} onClick={() => setModus(null)}>Etiketten löschen beenden</Button>
+        </div>
+        {loeschDialog}
+      </main>
+    );
+  }
 
   // 4r. Rückschub: was mitging, was zurück ist, was entsorgt wurde; Restmengen der Positionen ohne Etikett.
   if (ansicht === "fehlt" && modus === "rueckschub") {
@@ -795,13 +909,16 @@ export default function Scannen() {
           })()
         : modus === "rueckschub" && rueck
           ? fortschrittText(rueckschubStand(rueck))
-          : "";
+          : modus === "etiketten"
+            ? `${etikettenText(loeschListe.length)} vorgemerkt`
+            : "";
   const bereit =
     modus === "packen" ? (aktiveKiste ? "Beutel scannen" : "Etikett einer Kiste scannen")
       : modus === "nachschlagen" ? "Beutel oder Kiste scannen"
         : modus === "aufladen" ? (aktiverTraeger ? `Kiste für ${kisteTitel(aktiverTraeger)} scannen` : "Etikett eines Rollwagens oder einer Palette scannen")
         : modus === "kontrolle" ? "Kontrollierte Kiste scannen"
         : modus === "rueckschub" ? "Zurückgekommenen Beutel scannen"
+        : modus === "etiketten" ? "Etikett eines nicht produzierten Beutels scannen"
           : "Kiste scannen";
 
   return (
@@ -810,7 +927,7 @@ export default function Scannen() {
       label={`${stufenTitel} scannen`}
       kopf={
         <>
-          <span>{spiel?.name ?? ""} · {stufenTitel}</span>
+          <span>{modus === "etiketten" ? "Lager" : spiel?.name ?? ""} · {stufenTitel}</span>
           <span>{zaehler}</span>
         </>
       }
@@ -859,6 +976,9 @@ export default function Scannen() {
               <Button onClick={() => void traegerAnlegen("palette")}>Neue Palette</Button>
             </>
           ) : null}
+          {modus === "etiketten" && loeschListe.length ? (
+            <Button variant="primary" disabled={loescht} onClick={() => setLoeschFrage(true)}>{`${etikettenText(loeschListe.length)} löschen`}</Button>
+          ) : null}
           {kamera?.licht ? <Button onClick={() => kamera.licht?.(!licht).then(() => setLicht(!licht), () => {})}>{licht ? "Licht aus" : "Taschenlampe"}</Button> : null}
           <Button onClick={() => setVonHand((v) => !v)}>Code eingeben</Button>
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
@@ -869,6 +989,8 @@ export default function Scannen() {
             <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Liste"}</Button>
           ) : modus === "rueckschub" ? (
             <Button onClick={() => { setAnsicht("fehlt"); void rueckLaden(spielId); }}>Liste</Button>
+          ) : modus === "etiketten" ? (
+            <Button onClick={() => setAnsicht("fehlt")}>Liste</Button>
           ) : (
             <Button onClick={() => setModus(null)}>Zurück</Button>
           )}
@@ -876,6 +998,7 @@ export default function Scannen() {
       }
     >
       <video ref={videoRef} aria-label="Kamerabild" />
+      {loeschDialog}
       {messen && transportStufe ? (
         <TransportMessen
           key={messen.code}

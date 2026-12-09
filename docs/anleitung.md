@@ -152,7 +152,7 @@ Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küche
 - Oben: Beutel im Lager, Produkte mit Bestand, was in höchstens 3 Tagen abläuft, was abgelaufen ist. Abgelaufene Beutel zählen nicht zum Bestand.
 - Ein Klick auf ein Produkt zeigt seine Beutel, die zuerst ablaufenden zuoberst.
 - **Produkt einlagern:** für den Anfangsbestand oder Produktion ausserhalb des Wellenplans. Das Produktionsdatum gilt als Annahme.
-- **Ausbuchen:** pro Beutel, mit Grund. «Nicht produziert» (zu viele Etiketten angelegt) darf jede angemeldete Person; Ware entsorgen dürfen nur Admins.
+- **Ausbuchen:** pro Beutel, mit Grund. «Nicht produziert» (zu viele Etiketten angelegt) darf jede angemeldete Person; Ware entsorgen dürfen nur Admins. Mehrere überzählige Etiketten auf einmal: am Handy unter «Scannen», Stufe «Etiketten löschen».
 - **Bedarf der Spiele:** pro Spiel, was gebraucht wird und was dafür im Lager liegt. «Fehlt noch» ist kein Fehler. Derselbe Beutel steht bei jedem Spiel, für das er reicht.
 
 ## Scannen: Packen nach Packliste
@@ -174,6 +174,14 @@ Am Handy unter «Scannen», wie Einkaufen mit Einkaufszettel.
   - abgelaufen: entsorgen.
 - «Liste» zeigt pro Produkt «2 von 3 Beutel zurück · 1 entsorgt · 1 offen». Nicht zurückgescannte Beutel gelten beim Abschluss des Services als verbraucht.
 - Positionen ohne Etikett (z.B. Milch) bekommen unter «Ohne Etikett: Restmenge» die zurückgekommene Menge (0 = nichts zurück).
+
+**Etiketten löschen** (Stufe «Etiketten löschen», nur mit Netz; nicht für die Stufe «Scannen»):
+
+- Für Etiketten, die gedruckt wurden, zu denen es aber keinen Beutel gibt (zu viele angelegt, Produkt nicht produziert). Anlass und Service spielen dafür keine Rolle.
+- Etiketten nacheinander scannen. Jeder Scan merkt den Beutel nur vor: «Orecchiette · 1.00 kg vorgemerkt. 3 Etiketten zum Löschen.» Vorgemerkt wird nur, was im Lager liegt; ein Beutel in einer Kiste muss zuerst ausgepackt werden.
+- «Liste» zeigt die vorgemerkten Etiketten pro Produkt und einzeln; «Entfernen» nimmt einen falsch gescannten Beutel wieder heraus.
+- «n Etiketten löschen» fragt einmal nach und bucht dann alle mit dem Grund «nicht produziert» aus (Zustand «entsorgt», mit Benutzer in der Lagerbewegung). Das lässt sich in der App nicht rückgängig machen. Lehnt die Datenbank einen Beutel ab, bleibt er mit ihrer Meldung in der Liste.
+- Beim Beenden ohne «Löschen» verfällt die Liste, die Beutel bleiben im Lager. Ware entsorgen (abgelaufen, beschädigt, Qualität) geht weiterhin nur auf der Seite «Lager» und nur für Admins.
 
 ## Systemzuteilung
 
