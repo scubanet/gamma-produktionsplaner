@@ -2,6 +2,7 @@
 // Gezählt und hergeleitet wird in der Datenbank (Views anlass_produktionsstand und anlass_produktionsstand_summe,
 // Migration 20261210123040); hier wird nur sortiert, gruppiert und beschriftet.
 import { imArchiv } from "./leitstand";
+import type { TeilHerkunft } from "./teilproduktion";
 
 export type Stand = "offen" | "teilweise" | "produziert" | "vor_ort" | "lager" | "zukauf";
 
@@ -17,6 +18,9 @@ export type StandZeile = {
   produziert_am: string | null;
   wellen_text: string | null;
   herleitung: string | null;
+  saison_id?: string | null;
+  einplanen_welle?: number | null;
+  eingeplant_am?: string | null;
 };
 
 export type StandSumme = {
@@ -108,4 +112,23 @@ export function anteile(s: StandSumme): { produziert: number; teilweise: number;
 /** Wohin «Im Küchenpass öffnen» führt: Kleinanlass direkt zum Anlass, Wellen-Anlass zum Küchenpass der Saison. */
 export function passHref(s: Pick<StandSumme, "anlass_id" | "produktion">): string {
   return s.produktion === "anlass" ? `/kueche/?ansicht=anlaesse&anlass=${s.anlass_id}` : "/kueche/?ansicht=saison";
+}
+
+/**
+ * Woher ein Termin kommt (wie im Küchenpass): Kleinanlass direkt, Wellen-Anlass in der ersten offenen Welle.
+ * Termine gibt es nur für noch nicht Produziertes, nicht für Zukauf, Lager und vor Ort, und in den Wellen nur mit
+ * einer Welle (Komponente mit Systemzuteilung und Haltbarkeit; Datenbank: welle_nr > 0). Sonst null.
+ */
+export function einplanenHerkunft(
+  z: StandZeile,
+  anlass: Pick<StandSumme, "anlass_id" | "anlass" | "produktion">,
+): TeilHerkunft | null {
+  if (z.stand !== "offen" && z.stand !== "teilweise") return null;
+  if (anlass.produktion === "anlass") return anlass.anlass_id ? { art: "anlass", anlassId: anlass.anlass_id, anlass: anlass.anlass ?? "" } : null;
+  return z.saison_id && z.einplanen_welle ? { art: "welle", saisonId: z.saison_id, welle: z.einplanen_welle } : null;
+}
+
+/** «eingeplant am 12.12.2026»; nur für noch nicht Produziertes mit offenem Termin. */
+export function eingeplantText(z: StandZeile, datum: (iso: string) => string): string | null {
+  return z.eingeplant_am && (z.stand === "offen" || z.stand === "teilweise") ? `eingeplant am ${datum(z.eingeplant_am)}` : null;
 }
