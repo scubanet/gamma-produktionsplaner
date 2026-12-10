@@ -10,10 +10,12 @@ export type System = Database["public"]["Tables"]["produktionssystem"]["Row"];
 export type Regeneration = Database["public"]["Tables"]["regenerationsart"]["Row"];
 export type KomponenteUpdate = Pick<
   Database["public"]["Tables"]["komponente"]["Update"],
-  "kategorie" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
+  "name" | "ab_lager" | "kategorie" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
 >;
 
 export type Formular = {
+  name: string;
+  ab_lager: boolean;
   kategorie: string;
   produktion: string[];
   lager_0_2: boolean;
@@ -27,6 +29,8 @@ export type Formular = {
 
 export function formularAus(z: Zuteilung): Formular {
   return {
+    name: z.name ?? "",
+    ab_lager: !!z.ab_lager,
     kategorie: z.kategorie ?? "",
     produktion: z.produktion ?? [],
     lager_0_2: !!z.lager_0_2,
@@ -65,9 +69,13 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
     cf_stufe = Number(f.cf_stufe);
     if (!Number.isInteger(cf_stufe) || cf_stufe < 0 || cf_stufe > 5) return { fehler: "CF-Stufe: 0 bis 5 oder leer." };
   }
+  const name = f.name.trim().replace(/\s+/g, " ");
+  if (!name) return { fehler: "Name eingeben." };
   if (!f.kategorie) return { fehler: "Kategorie wählen." };
   return {
     update: {
+      name,
+      ab_lager: f.ab_lager,
       kategorie: f.kategorie,
       produktion: f.produktion,
       lager_0_2: f.lager_0_2,
@@ -142,6 +150,7 @@ export function fehlertext(e: { message: string; code?: string }): string {
   if (e.code === "23514" && /lager_tage_check/.test(e.message)) return "Lagerung Tage: ab 1 Tag, oder leer lassen.";
   if (e.code === "23514" && /lager_trocken_check/.test(e.message)) return "Economat (trocken, bis 18 °C) geht nicht zusammen mit 0–2 °C oder TK.";
   if (e.code === "22003") return "Zahl zu gross.";
+  if (e.code === "23514" && /name_check/.test(e.message)) return "Name darf nicht leer sein.";
   if (e.code === "23514" && /cf_stufe_check/.test(e.message)) return "CF-Stufe muss zwischen 0 und 5 liegen.";
   return fehlerText(e);
 }
@@ -172,6 +181,8 @@ const arrayLiteral = (a: string[]) => `{${a.map((x) => `"${x.replace(/\\/g, "\\\
  */
 export function sperreAus(z: Zuteilung): Bedingung[] {
   const b: Bedingung[] = [
+    { spalte: "name", op: "eq", wert: z.name ?? "" },
+    { spalte: "ab_lager", op: "eq", wert: !!z.ab_lager },
     { spalte: "kategorie", op: "eq", wert: z.kategorie ?? "" },
     { spalte: "produktion", op: "eq", wert: arrayLiteral(z.produktion ?? []) },
     { spalte: "regeneration", op: "eq", wert: arrayLiteral(z.regeneration ?? []) },

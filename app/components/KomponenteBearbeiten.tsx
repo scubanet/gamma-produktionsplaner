@@ -211,6 +211,16 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         </div>
       ) : null}
 
+      <p className="pl-small">Gilt für diese Komponente in allen Anlässen und Menüs, nicht nur im aktuellen Anlass.</p>
+
+      <TextField
+        id="komponente-name"
+        label="Name"
+        value={f.name}
+        onChange={(e) => set({ name: wert(e) })}
+        hint="Ändert auch den Namen des Produkts im Lager."
+      />
+
       <Select
         id="komponente-kategorie"
         label="Kategorie"
@@ -253,6 +263,11 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         <Checkbox label="0–2 °C" checked={f.lager_0_2} onChange={(e) => set(lagerartSetzen(f, "lager_0_2", checked(e)))} />
         <Checkbox label="TK" checked={f.lager_tk} onChange={(e) => set(lagerartSetzen(f, "lager_tk", checked(e)))} />
         <Checkbox label="Economat (trocken, bis 18 °C)" checked={f.lager_trocken} onChange={(e) => set(lagerartSetzen(f, "lager_trocken", checked(e)))} />
+        <Checkbox
+          label="Lagerware: auf Vorrat produziert, für Anlässe nur aus dem Lager entnommen (kein Einkauf, keine Welle)"
+          checked={f.ab_lager}
+          onChange={(e) => set({ ab_lager: checked(e) })}
+        />
         <TextField id="lager-tage" label="Lagerung Tage" numeric value={f.lager_tage} onChange={(e) => set({ lager_tage: wert(e) })} placeholder="leer = aus Produktion" />
       </Fieldset>
 
