@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Checkbox, DetailPanel, Dialog, Fieldset, Notice, Select, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import {
-  fehlertext, formularAus, lagerartSetzen, sperreAus, umschalten, updateAus,
+  fehlertext, formularAus, istZukauf, lagerartSetzen, statusAus, zukaufSetzen, sperreAus, umschalten, updateAus,
   type Formular, type Hinweis, type Regeneration, type System, type Zuteilung,
 } from "@/lib/systemzuteilung";
 import { fehlerText } from "@/lib/fehler";
@@ -229,6 +229,21 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         hint="Gilt auch für das Produkt im Lager."
         options={(kategorien.includes(f.kategorie) || !f.kategorie ? kategorien : [f.kategorie, ...kategorien]).map((k) => ({ value: k, label: k }))}
       />
+
+      <Fieldset
+        legend="Zukauf"
+        hint={
+          <>
+            Status nach dem Speichern: <StatusPill status={statusAus(f) === "offen" ? "warn" : statusAus(f) === "Zukauf" ? "info" : "ok"}>{statusAus(f)}</StatusPill>
+          </>
+        }
+      >
+        <Checkbox
+          label="Zukauf: wird fertig eingekauft, nicht selbst produziert (setzt CF-Stufe 4, CF 5 unten wählbar)"
+          checked={istZukauf(f)}
+          onChange={(e) => set(zukaufSetzen(f, checked(e)))}
+        />
+      </Fieldset>
 
       <Fieldset
         legend="Produktion"

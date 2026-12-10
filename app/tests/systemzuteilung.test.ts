@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  istZukauf, statusAus, zukaufSetzen,
   fehlertext, filterAusAdresse, filtern, formularAus, haltbarkeitText, lagerartSetzen, hinweiseNachKomponente, lagerungText, leerAnzeige, sortieren, sperreAus, umschalten, updateAus,
   type Hinweis, type Zuteilung,
 } from "../lib/systemzuteilung";
@@ -38,6 +39,18 @@ describe("Formular", () => {
   it("Lagerware ein- und ausschalten", () => {
     expect(updateAus({ ...formularAus(z({})), ab_lager: true })).toMatchObject({ update: { ab_lager: true } });
     expect(formularAus(z({ ab_lager: true })).ab_lager).toBe(true);
+  });
+
+  it("Zukauf ein- und ausschalten über die CF-Stufe", () => {
+    const f = formularAus(z({ cf_stufe: 2 }));
+    expect(statusAus(f)).toBe("ok");
+    const an = zukaufSetzen(f, true);
+    expect(an).toMatchObject({ cf_stufe: "4", produktion: ["SV"] });
+    expect(istZukauf(an) && statusAus(an)).toBe("Zukauf");
+    expect(zukaufSetzen({ ...f, cf_stufe: "5" }, true).cf_stufe).toBe("5");
+    expect(zukaufSetzen(an, false).cf_stufe).toBe("");
+    expect(zukaufSetzen(f, false).cf_stufe).toBe("2");
+    expect(statusAus({ cf_stufe: "", produktion: [] })).toBe("offen");
   });
 
   it("Kategorie wechseln, leere Kategorie abgelehnt", () => {

@@ -55,6 +55,24 @@ export function lagerartSetzen(f: Formular, feld: "lager_0_2" | "lager_tk" | "la
   return feld === "lager_trocken" ? { ...f, lager_trocken: true, lager_0_2: false, lager_tk: false } : { ...f, [feld]: true, lager_trocken: false };
 }
 
+/** Zukauf = CF-Stufe 4 oder 5 (wie die View komponente_zuteilung). */
+export const istZukauf = (f: Pick<Formular, "cf_stufe">): boolean => f.cf_stufe === "4" || f.cf_stufe === "5";
+
+/**
+ * Schalter «Zukauf»: ein setzt CF 4, wenn noch keine Zukauf-Stufe gewählt ist (CF 5 bleibt); aus nimmt CF 4/5 weg
+ * (CF-Stufe «keine Angabe»). Produktion, Lagerung und Regeneration bleiben, wie sie sind.
+ */
+export function zukaufSetzen(f: Formular, an: boolean): Formular {
+  if (an) return istZukauf(f) ? f : { ...f, cf_stufe: "4" };
+  return istZukauf(f) ? { ...f, cf_stufe: "" } : f;
+}
+
+/** Status, wie ihn die Datenbank nach dem Speichern rechnet (View komponente_zuteilung). */
+export function statusAus(f: Pick<Formular, "cf_stufe" | "produktion">): "Zukauf" | "offen" | "ok" {
+  if (istZukauf(f)) return "Zukauf";
+  return f.produktion.length ? "ok" : "offen";
+}
+
 /** Formular → Update für die Tabelle komponente. Prüft nur Eingabeformate; die Fachregeln prüft die Datenbank. */
 export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler: string } {
   const tageText = f.lager_tage.trim();
