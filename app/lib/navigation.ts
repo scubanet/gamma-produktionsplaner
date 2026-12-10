@@ -35,6 +35,7 @@ const ANSICHTEN: Record<string, Bereich[]> = {
   "/kueche": HEUTE_ANSICHTEN,
   "/produktion": [
     { label: "Liste", href: "/produktion/" },
+    { label: "Stand pro Anlass", href: "/produktion/stand/" },
     { label: "Wellen", href: "/produktion/wellen/" },
     { label: "Aufwand aus Rezepten", href: "/produktion/aufwand/" },
   ],

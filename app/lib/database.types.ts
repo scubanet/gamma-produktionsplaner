@@ -5509,6 +5509,43 @@ export type Database = {
       }
     }
     Views: {
+      anlass_produktionsstand: {
+        Row: {
+          anlass_id: string | null
+          art: string | null
+          einheit: string | null
+          herleitung: string | null
+          kategorie: string | null
+          komponente: string | null
+          komponente_id: string | null
+          menge: number | null
+          produziert_am: string | null
+          stand: string | null
+          wellen_text: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      anlass_produktionsstand_summe: {
+        Row: {
+          anlass: string | null
+          anlass_id: string | null
+          datum: string | null
+          datum_bis: string | null
+          herleitung: string | null
+          lager: number | null
+          offen: number | null
+          produktion: string | null
+          produziert: number | null
+          status: string | null
+          teilweise: number | null
+          vor_ort: number | null
+          zu_produzieren: number | null
+          zukauf: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       anlass_pruefhinweis: {
         Row: {
           anlass_id: string | null
