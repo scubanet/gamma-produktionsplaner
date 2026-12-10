@@ -15,7 +15,7 @@ describe("Formular", () => {
   it("Hin und zurück ohne Änderung", () => {
     const r = updateAus(formularAus(z({ lager_tage: 5, cf_stufe: 2, bemerkung: "Annahme" })));
     expect(r).toEqual({
-      update: { kategorie: "Fleisch", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
+      update: { name: "Rindsentrecote", ab_lager: false, kategorie: "Fleisch", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
     });
   });
 
@@ -28,6 +28,16 @@ describe("Formular", () => {
     for (const t of ["-1", "0", "2.5", "drei", "99999999999"]) expect(updateAus({ ...formularAus(z({})), lager_tage: t })).toHaveProperty("fehler");
     expect(updateAus({ ...formularAus(z({})), lager_tage: "1" })).toMatchObject({ update: { lager_tage: 1 } });
     expect(updateAus({ ...formularAus(z({})), cf_stufe: "6" })).toHaveProperty("fehler");
+  });
+
+  it("Name umbenennen (Leerzeichen bereinigt), leerer Name abgelehnt", () => {
+    expect(updateAus({ ...formularAus(z({})), name: "  Rinds-Entrecôte   am Stück " })).toMatchObject({ update: { name: "Rinds-Entrecôte am Stück" } });
+    expect(updateAus({ ...formularAus(z({})), name: "   " })).toHaveProperty("fehler");
+  });
+
+  it("Lagerware ein- und ausschalten", () => {
+    expect(updateAus({ ...formularAus(z({})), ab_lager: true })).toMatchObject({ update: { ab_lager: true } });
+    expect(formularAus(z({ ab_lager: true })).ab_lager).toBe(true);
   });
 
   it("Kategorie wechseln, leere Kategorie abgelehnt", () => {
@@ -113,6 +123,8 @@ describe("Optimistische Sperre", () => {
   it("vergleicht alle bearbeitbaren Felder mit dem Stand beim Öffnen", () => {
     const b = sperreAus(z({ produktion: ["FNG", "Past."], regeneration: [], bemerkung: 'Sauce "hell"', lager_tage: null, cf_stufe: 2 }));
     expect(b).toEqual([
+      { spalte: "name", op: "eq", wert: "Rindsentrecote" },
+      { spalte: "ab_lager", op: "eq", wert: false },
       { spalte: "kategorie", op: "eq", wert: "Fleisch" },
       { spalte: "produktion", op: "eq", wert: '{"FNG","Past."}' },
       { spalte: "regeneration", op: "eq", wert: "{}" },
@@ -132,6 +144,6 @@ describe("Optimistische Sperre", () => {
   });
 
   it("maskiert Anführungszeichen in Codes", () => {
-    expect(sperreAus(z({ produktion: ['a"b'] }))[1].wert).toBe('{"a\\"b"}');
+    expect(sperreAus(z({ produktion: ['a"b'] })).find((x) => x.spalte === "produktion")?.wert).toBe('{"a\\"b"}');
   });
 });
