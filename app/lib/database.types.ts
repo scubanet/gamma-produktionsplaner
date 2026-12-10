@@ -5513,13 +5513,16 @@ export type Database = {
         Row: {
           anlass_id: string | null
           art: string | null
+          eingeplant_am: string | null
           einheit: string | null
+          einplanen_welle: number | null
           herleitung: string | null
           kategorie: string | null
           komponente: string | null
           komponente_id: string | null
           menge: number | null
           produziert_am: string | null
+          saison_id: string | null
           stand: string | null
           wellen_text: string | null
         }

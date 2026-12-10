@@ -2,15 +2,19 @@
 
 // Stand pro Anlass (Wunsch Dominik 10.12.2026): pro Anlass auf einen Blick, was produziert ist und was noch produziert
 // werden muss. Zahlen und Herleitung aus den Views anlass_produktionsstand(_summe); abgehakt wird weiter im Küchenpass.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
 import { wannText } from "@/lib/leitstand";
+import { useStufe } from "@/components/Anmeldung";
+import { darf } from "@/lib/stufe";
+import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlaesseFuer, anteile, fertig, gruppieren, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
+  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
   type StandSumme, type StandZeile,
 } from "@/lib/anlass-stand";
 
@@ -35,6 +39,7 @@ function zeileText(z: StandZeile): string {
     z.wellen_text,
     z.stand === "produziert" && z.produziert_am && !z.wellen_text ? `produziert am ${formatDatum(z.produziert_am)}` : null,
     z.art === "offen" && (z.stand === "offen" || z.stand === "teilweise") ? "ohne Systemzuteilung" : null,
+    eingeplantText(z, formatDatum),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -55,10 +60,17 @@ export default function StandProAnlass() {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [auswahl, setAuswahl] = useState<"kommend" | "alle">("kommend");
+  const stufe = useStufe();
+  const planen = darf(stufe, "planen");
+  // Zeile, für die der Dialog «Einplanen» offen ist (gleicher Dialog wie Küchenpass und «Heute»).
+  const [einplanen, setEinplanen] = useState<{ z: StandZeile; h: TeilHerkunft } | null>(null);
+  // Aufgeklappte Anlässe bleiben nach dem Neuladen offen.
+  const [offen, setOffen] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
+  const neuLaden = useCallback(() => {
     laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, []);
+  useEffect(neuLaden, [neuLaden]);
 
   const anlaesse = useMemo(() => (daten ? anlaesseFuer(daten.summen, auswahl === "alle") : []), [daten, auswahl]);
 
@@ -102,7 +114,20 @@ export default function StandProAnlass() {
         const gruppen = gruppieren(daten?.zeilen.get(s.anlass_id!) ?? []);
         const nicht = nichtProduziertText(s);
         return (
-          <details key={s.anlass_id} className="pl-details pl-stand">
+          <details
+            key={s.anlass_id}
+            className="pl-details pl-stand"
+            open={offen.has(s.anlass_id!)}
+            onToggle={(e) => {
+              const auf = (e.currentTarget as HTMLDetailsElement).open;
+              setOffen((m) => {
+                const n = new Set(m);
+                if (auf) n.add(s.anlass_id!);
+                else n.delete(s.anlass_id!);
+                return n;
+              });
+            }}
+          >
             <summary>
               <span className="pl-stand__kopf">
                 <span className="pl-stand__titel">
@@ -129,16 +154,25 @@ export default function StandProAnlass() {
                   <h3 className="pl-section-title">
                     {g.titel} <span className="pl-mono pl-small">{g.zeilen.length}</span>
                   </h3>
-                  {g.zeilen.map((z) => (
-                    <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
-                      <span className="pl-list-row__titel">
-                        {z.komponente ?? "[Komponente]"}
-                        <br />
-                        <span className="pl-small">{zeileText(z)}</span>
-                      </span>
-                      <StatusPill status={g.pill}>{g.titel}</StatusPill>
-                    </div>
-                  ))}
+                  {g.zeilen.map((z) => {
+                    const h = planen ? einplanenHerkunft(z, s) : null;
+                    return (
+                      <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
+                        <span className="pl-list-row__titel">
+                          {z.komponente ?? "[Komponente]"}
+                          <br />
+                          <span className="pl-small">{zeileText(z)}</span>
+                        </span>
+                        {h ? (
+                          <span className="pl-print-hide">
+                            <Button onClick={() => setEinplanen({ z, h })} ariaLabel={`${z.komponente} auf einen Tag einplanen`}>Einplanen</Button>
+                          </span>
+                        ) : (
+                          <StatusPill status={g.pill}>{g.titel}</StatusPill>
+                        )}
+                      </div>
+                    );
+                  })}
                 </section>
               ))}
             </div>
@@ -146,9 +180,21 @@ export default function StandProAnlass() {
         );
       })}
 
+      {einplanen ? (
+        <EinplanenDialog
+          key={`${einplanen.z.anlass_id}|${einplanen.z.komponente_id}|${einplanen.z.einheit}`}
+          herkunft={einplanen.h}
+          komponenteId={einplanen.z.komponente_id!}
+          komponente={einplanen.z.komponente ?? "[Komponente]"}
+          einheit={einplanen.z.einheit}
+          onClose={() => setEinplanen(null)}
+          onGeaendert={neuLaden}
+        />
+      ) : null}
+
       {daten && anlaesse.length ? (
         <p className="pl-small">
-          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat.
+          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
         </p>
       ) : null}
     </>

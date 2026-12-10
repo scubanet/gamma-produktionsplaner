@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anlaesseFuer, anteile, fertig, gruppieren, nichtProduziertText, passHref, standDetail, standKopf, type StandSumme, type StandZeile } from "../lib/anlass-stand";
+import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, nichtProduziertText, passHref, standDetail, standKopf, type StandSumme, type StandZeile } from "../lib/anlass-stand";
 
 const summe = (x: Partial<StandSumme>): StandSumme => ({
   anlass_id: "a", anlass: "Anlass", datum: "2026-12-20", datum_bis: null, status: "bestaetigt", produktion: "anlass",
@@ -51,5 +51,29 @@ describe("Stand pro Anlass", () => {
   it("Küchenpass: Kleinanlass direkt, Wellen-Anlass in die Saison", () => {
     expect(passHref({ anlass_id: "x", produktion: "anlass" })).toBe("/kueche/?ansicht=anlaesse&anlass=x");
     expect(passHref({ anlass_id: "x", produktion: "wellen" })).toBe("/kueche/?ansicht=saison");
+  });
+});
+
+describe("Stand pro Anlass: Einplanen", () => {
+  const z = (x: Partial<StandZeile>): StandZeile => ({ ...zeile("Jus", "offen"), ...x });
+  const klein = { anlass_id: "k", anlass: "TAG Heuer", produktion: "anlass" };
+  const wellen = { anlass_id: "w", anlass: "Spengler Cup", produktion: "wellen" };
+
+  it("Kleinanlass: direkt am Anlass; nur offen oder teilweise", () => {
+    expect(einplanenHerkunft(z({}), klein)).toEqual({ art: "anlass", anlassId: "k", anlass: "TAG Heuer" });
+    expect(einplanenHerkunft(z({ stand: "teilweise" }), klein)).not.toBeNull();
+    expect(einplanenHerkunft(z({ stand: "produziert" }), klein)).toBeNull();
+    expect(einplanenHerkunft(z({ stand: "zukauf" }), klein)).toBeNull();
+  });
+
+  it("Wellen-Anlass: erste offene Welle; ohne Welle kein Termin", () => {
+    expect(einplanenHerkunft(z({ saison_id: "s", einplanen_welle: 2 }), wellen)).toEqual({ art: "welle", saisonId: "s", welle: 2 });
+    expect(einplanenHerkunft(z({ saison_id: "s", einplanen_welle: null }), wellen)).toBeNull();
+  });
+
+  it("zeigt den eingeplanten Tag nur, solange noch etwas zu produzieren ist", () => {
+    const d = (iso: string) => iso.split("-").reverse().join(".");
+    expect(eingeplantText(z({ eingeplant_am: "2026-12-12" }), d)).toBe("eingeplant am 12.12.2026");
+    expect(eingeplantText(z({ stand: "produziert", eingeplant_am: "2026-12-12" }), d)).toBeNull();
   });
 });
