@@ -48,7 +48,7 @@ describe("Stufen", () => {
     expect(unternav("/anlaesse/", "kueche")).toEqual([]);
     // Einkauf hat für Küche nur die Liste: keine Ansichten.
     expect(seitenTabs("/einkauf/", "kueche")).toEqual([]);
-    expect(seitenTabs("/produktion/", "kueche").map((x) => x.label)).toEqual(["Liste", "Wellen", "Aufwand aus Rezepten"]);
+    expect(seitenTabs("/produktion/", "kueche").map((x) => x.label)).toEqual(["Liste", "Stand pro Anlass", "Wellen", "Aufwand aus Rezepten"]);
   });
   it("Ohne Stufe und für Benutzer bleibt die Navigation wie bisher", () => {
     expect(hauptnav("/", "benutzer")).toEqual(hauptnav("/"));

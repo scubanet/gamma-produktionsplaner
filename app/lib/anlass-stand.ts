@@ -1,0 +1,111 @@
+// Stand pro Anlass (Wunsch Dominik 10.12.2026): was ist produziert, was muss noch produziert werden.
+// Gezählt und hergeleitet wird in der Datenbank (Views anlass_produktionsstand und anlass_produktionsstand_summe,
+// Migration 20261210123040); hier wird nur sortiert, gruppiert und beschriftet.
+import { imArchiv } from "./leitstand";
+
+export type Stand = "offen" | "teilweise" | "produziert" | "vor_ort" | "lager" | "zukauf";
+
+export type StandZeile = {
+  anlass_id: string | null;
+  komponente_id: string | null;
+  kategorie: string | null;
+  komponente: string | null;
+  menge: number | null;
+  einheit: string | null;
+  art: string | null;
+  stand: string | null;
+  produziert_am: string | null;
+  wellen_text: string | null;
+  herleitung: string | null;
+};
+
+export type StandSumme = {
+  anlass_id: string | null;
+  anlass: string | null;
+  datum: string | null;
+  datum_bis: string | null;
+  status: string | null;
+  produktion: string | null;
+  zu_produzieren: number | null;
+  produziert: number | null;
+  teilweise: number | null;
+  offen: number | null;
+  vor_ort: number | null;
+  lager: number | null;
+  zukauf: number | null;
+  herleitung: string | null;
+};
+
+/** Reihenfolge und Beschriftung der Gruppen im aufgeklappten Anlass: zuerst, was noch zu tun ist. */
+export const GRUPPEN: { stand: Stand; titel: string; pill: "neutral" | "info" | "ok" | "warn" }[] = [
+  { stand: "offen", titel: "Noch zu produzieren", pill: "neutral" },
+  { stand: "teilweise", titel: "Teilweise produziert", pill: "info" },
+  { stand: "produziert", titel: "Produziert", pill: "ok" },
+  { stand: "vor_ort", titel: "Vor Ort", pill: "neutral" },
+  { stand: "lager", titel: "Aus dem Lager", pill: "neutral" },
+  { stand: "zukauf", titel: "Zukauf", pill: "neutral" },
+];
+
+export type Gruppe = { stand: Stand; titel: string; pill: "neutral" | "info" | "ok" | "warn"; zeilen: StandZeile[] };
+
+/** Zeilen eines Anlasses nach Stand gruppiert (Reihenfolge GRUPPEN), innerhalb nach Kategorie und Name. Leere Gruppen fallen weg. */
+export function gruppieren(zeilen: StandZeile[]): Gruppe[] {
+  const sortiert = [...zeilen].sort(
+    (a, b) => (a.kategorie ?? "").localeCompare(b.kategorie ?? "", "de-CH") || (a.komponente ?? "").localeCompare(b.komponente ?? "", "de-CH"),
+  );
+  return GRUPPEN.map((g) => ({ ...g, zeilen: sortiert.filter((z) => z.stand === g.stand) })).filter((g) => g.zeilen.length > 0);
+}
+
+/** Zeilen nach Anlass. */
+export function nachAnlass(zeilen: StandZeile[]): Map<string, StandZeile[]> {
+  const m = new Map<string, StandZeile[]>();
+  for (const z of zeilen) {
+    if (!z.anlass_id) continue;
+    m.set(z.anlass_id, [...(m.get(z.anlass_id) ?? []), z]);
+  }
+  return m;
+}
+
+/**
+ * Anlässe für die Übersicht, nach Datum (ohne Datum zuletzt). «Kommende» blendet durchgeführte und abgerechnete aus
+ * (Archiv) und Anlässe ohne etwas zu produzieren (z.B. nur Zukauf), damit die Liste kurz bleibt.
+ */
+export function anlaesseFuer(summen: StandSumme[], alle: boolean): StandSumme[] {
+  return summen
+    .filter((s) => s.anlass_id && (alle || (!imArchiv({ status: s.status ?? undefined }) && (s.zu_produzieren ?? 0) > 0)))
+    .sort((a, b) => (a.datum ?? "9999").localeCompare(b.datum ?? "9999") || (a.anlass ?? "").localeCompare(b.anlass ?? "", "de-CH"));
+}
+
+const zahl = (n: number | null | undefined) => n ?? 0;
+
+/** «33 von 200 produziert»; ohne etwas zu produzieren «Nichts zu produzieren». */
+export function standKopf(s: StandSumme): string {
+  const total = zahl(s.zu_produzieren);
+  return total ? `${zahl(s.produziert)} von ${total} produziert` : "Nichts zu produzieren";
+}
+
+/** «4 teilweise · 163 offen»; leere Teile fallen weg. */
+export function standDetail(s: StandSumme): string {
+  return [s.teilweise ? `${s.teilweise} teilweise` : null, s.offen ? `${s.offen} noch offen` : null].filter(Boolean).join(" · ");
+}
+
+/** «Nicht in der Produktion: 18 vor Ort · 1 aus dem Lager · 37 Zukauf»; ohne solche Zeilen leer. */
+export function nichtProduziertText(s: StandSumme): string {
+  const teile = [s.vor_ort ? `${s.vor_ort} vor Ort` : null, s.lager ? `${s.lager} aus dem Lager` : null, s.zukauf ? `${s.zukauf} Zukauf` : null].filter(Boolean);
+  return teile.length ? `Nicht in der Produktion: ${teile.join(" · ")}` : "";
+}
+
+/** Fertig, wenn alles zu Produzierende abgehakt ist (und es etwas gab). */
+export const fertig = (s: StandSumme): boolean => zahl(s.zu_produzieren) > 0 && zahl(s.produziert) === zahl(s.zu_produzieren);
+
+/** Anteile für den Balken in Prozent: produziert, teilweise, offen; Summe 100 (ohne etwas zu produzieren alles 0). */
+export function anteile(s: StandSumme): { produziert: number; teilweise: number; offen: number } {
+  const total = zahl(s.zu_produzieren);
+  if (!total) return { produziert: 0, teilweise: 0, offen: 0 };
+  return { produziert: (zahl(s.produziert) / total) * 100, teilweise: (zahl(s.teilweise) / total) * 100, offen: (zahl(s.offen) / total) * 100 };
+}
+
+/** Wohin «Im Küchenpass öffnen» führt: Kleinanlass direkt zum Anlass, Wellen-Anlass zum Küchenpass der Saison. */
+export function passHref(s: Pick<StandSumme, "anlass_id" | "produktion">): string {
+  return s.produktion === "anlass" ? `/kueche/?ansicht=anlaesse&anlass=${s.anlass_id}` : "/kueche/?ansicht=saison";
+}

@@ -1,0 +1,156 @@
+"use client";
+
+// Stand pro Anlass (Wunsch Dominik 10.12.2026): pro Anlass auf einen Blick, was produziert ist und was noch produziert
+// werden muss. Zahlen und Herleitung aus den Views anlass_produktionsstand(_summe); abgehakt wird weiter im Küchenpass.
+import { useEffect, useMemo, useState } from "react";
+import { Button, EmptyState, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
+import { supabase } from "@/lib/supabase";
+import { alleSeiten } from "@/lib/seiten";
+import { formatDatum, formatMenge } from "@/lib/format";
+import { fehlerText } from "@/lib/fehler";
+import { wannText } from "@/lib/leitstand";
+import {
+  anlaesseFuer, anteile, fertig, gruppieren, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
+  type StandSumme, type StandZeile,
+} from "@/lib/anlass-stand";
+
+type Daten = { summen: StandSumme[]; zeilen: Map<string, StandZeile[]> };
+
+async function laden(): Promise<Daten> {
+  const [s, z] = await Promise.all([
+    supabase.from("anlass_produktionsstand_summe").select("*").order("datum"),
+    alleSeiten<StandZeile>((von, bis) => supabase.from("anlass_produktionsstand").select("*").order("anlass_id").order("komponente_id").order("einheit").range(von, bis)),
+  ]);
+  if (s.error) throw s.error;
+  return { summen: (s.data ?? []) as StandSumme[], zeilen: nachAnlass(z) };
+}
+
+const zeitraum = (s: StandSumme) => (s.datum_bis && s.datum_bis !== s.datum ? `${formatDatum(s.datum)}–${formatDatum(s.datum_bis)}` : formatDatum(s.datum));
+
+/** Zweite Zeile einer Komponente: Kategorie, Menge, Wellen bzw. Produktionstag. */
+function zeileText(z: StandZeile): string {
+  return [
+    z.kategorie,
+    formatMenge(z.menge, z.einheit),
+    z.wellen_text,
+    z.stand === "produziert" && z.produziert_am && !z.wellen_text ? `produziert am ${formatDatum(z.produziert_am)}` : null,
+    z.art === "offen" && (z.stand === "offen" || z.stand === "teilweise") ? "ohne Systemzuteilung" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Balken({ s }: { s: StandSumme }) {
+  const a = anteile(s);
+  return (
+    <span className="pl-anteil pl-stand__balken" role="img" aria-label={`${standKopf(s)}${standDetail(s) ? `, ${standDetail(s)}` : ""}`}>
+      <span className="pl-anteil__teil pl-pill--ok" style={{ flexGrow: a.produziert }} />
+      <span className="pl-anteil__teil pl-pill--info" style={{ flexGrow: a.teilweise }} />
+      <span className="pl-anteil__teil pl-pill--neutral" style={{ flexGrow: a.offen }} />
+    </span>
+  );
+}
+
+export default function StandProAnlass() {
+  const [daten, setDaten] = useState<Daten | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [auswahl, setAuswahl] = useState<"kommend" | "alle">("kommend");
+
+  useEffect(() => {
+    laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
+  }, []);
+
+  const anlaesse = useMemo(() => (daten ? anlaesseFuer(daten.summen, auswahl === "alle") : []), [daten, auswahl]);
+
+  return (
+    <>
+      <header className="pl-head">
+        <div>
+          <div className="pl-crumb">
+            <a href="/produktion/">Produktionsplan</a>
+          </div>
+          <h1 className="pl-h1">Stand pro Anlass</h1>
+        </div>
+        <div className="pl-actions pl-print-hide">
+          <Button icon="print" onClick={() => window.print()} disabled={!daten}>Drucken / PDF</Button>
+        </div>
+      </header>
+
+      <p className="pl-lead">Was pro Anlass schon produziert ist und was noch produziert werden muss. Abgehakt wird im Küchenpass; hier kommt der Stand zusammen.</p>
+
+      <div className="pl-actions pl-print-hide">
+        <SegmentedControl
+          label="Anlässe"
+          value={auswahl}
+          onChange={(v) => setAuswahl(v as "kommend" | "alle")}
+          options={[
+            { value: "kommend", label: "Kommende" },
+            { value: "alle", label: "Alle, auch durchgeführte" },
+          ]}
+        />
+      </div>
+
+      {fehler ? <Notice role="alert" title="Stand nicht geladen">{fehler}</Notice> : null}
+
+      {!daten && !fehler ? <Skeleton variant="zeile" rows={6} label="Stand wird geladen" /> : null}
+
+      {daten && !anlaesse.length ? (
+        <EmptyState title="Keine Anlässe mit Produktion" text="Sobald ein bestätigter Anlass Gerichte hat, steht er hier." />
+      ) : null}
+
+      {anlaesse.map((s) => {
+        const gruppen = gruppieren(daten?.zeilen.get(s.anlass_id!) ?? []);
+        const nicht = nichtProduziertText(s);
+        return (
+          <details key={s.anlass_id} className="pl-details pl-stand">
+            <summary>
+              <span className="pl-stand__kopf">
+                <span className="pl-stand__titel">
+                  <span>{s.anlass}</span>
+                  <span className="pl-mono pl-small">{zeitraum(s)} · {wannText({ id: s.anlass_id!, name: s.anlass ?? "", datum: s.datum, datum_bis: s.datum_bis, saison_id: null, status: s.status ?? undefined })}</span>
+                </span>
+                <Balken s={s} />
+                <span className="pl-stand__zahlen" title={s.herleitung ? `Herleitung: ${s.herleitung}` : undefined}>
+                  {fertig(s) ? <StatusPill status="ok">{standKopf(s)}</StatusPill> : <span>{standKopf(s)}</span>}
+                  {standDetail(s) ? <span className="pl-small"> · {standDetail(s)}</span> : null}
+                  {nicht ? <span className="pl-small pl-muted pl-stand__nicht">{nicht}</span> : null}
+                </span>
+              </span>
+            </summary>
+
+            <div className="pl-stand__inhalt">
+              <p className="pl-small">
+                <a href={passHref(s)}>Im Küchenpass öffnen →</a>
+                {s.produktion === "wellen" ? " · Produziert wird in den Wellen der Saison; ein Produkt gilt als produziert, wenn alle Wellen für diesen Anlass abgehakt sind." : null}
+              </p>
+              {s.herleitung ? <p className="pl-small pl-muted">Herleitung: {s.herleitung}</p> : null}
+              {gruppen.map((g) => (
+                <section key={g.stand}>
+                  <h3 className="pl-section-title">
+                    {g.titel} <span className="pl-mono pl-small">{g.zeilen.length}</span>
+                  </h3>
+                  {g.zeilen.map((z) => (
+                    <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
+                      <span className="pl-list-row__titel">
+                        {z.komponente ?? "[Komponente]"}
+                        <br />
+                        <span className="pl-small">{zeileText(z)}</span>
+                      </span>
+                      <StatusPill status={g.pill}>{g.titel}</StatusPill>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </details>
+        );
+      })}
+
+      {daten && anlaesse.length ? (
+        <p className="pl-small">
+          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat.
+        </p>
+      ) : null}
+    </>
+  );
+}

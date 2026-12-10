@@ -259,6 +259,15 @@
 .pl-details > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-3); cursor: pointer; font-weight: 600; }
 .pl-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pl-details[open] { padding-bottom: var(--space-4); }
+/* Stand pro Anlass: aufklappbare Zeile (details.pl-details) mit Name und Datum, Balken (pl-anteil) und Zahlen; schmal untereinander. */
+.pl-stand + .pl-stand { border-top: 0; }
+.pl-stand > summary { padding: var(--space-3) 0; }
+.pl-stand__kopf { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(120px, 1.5fr) minmax(0, 2fr); gap: var(--space-4); align-items: center; }
+.pl-stand__titel { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.pl-stand__balken { margin: 0; }
+.pl-stand__zahlen { font-weight: 400; }
+.pl-stand__nicht { display: block; }
+@media (max-width: 720px) { .pl-stand__kopf { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } }
 @media print { .pl-split { display: block; } .pl-split__detail { display: none; } }
 
 /* Küchenpass: grosse Zeilen zum Abhaken am Posten (Handy und Tablet). */
