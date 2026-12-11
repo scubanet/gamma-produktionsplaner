@@ -8,6 +8,7 @@ import { alleSeiten } from "@/lib/seiten";
 import { useSchmal } from "@/lib/schmal";
 import { formatZahl } from "@/lib/format";
 import {
+  POSTEN, postenAus, postenWechsel, type Posten,
   filterAusAdresse, filtern, haltbarkeitText, hinweiseNachKomponente, lagerungText, leerAnzeige, sortieren,
   type Filter, type Hinweis, type Regeneration, type System, type Zuteilung,
 } from "@/lib/systemzuteilung";
@@ -77,11 +78,14 @@ export default function Systemzuteilung() {
   const [fehler, setFehler] = useState<string | null>(null);
   // Der Leitstand verlinkt mit Filter in der Adresse (?status=offen, ?hinweis=mit, ?bedarf=1).
   // Aus der Produktionsliste «Kleinanlässe»: ?anlass=<id> filtert auf die Komponenten dieses Anlasses.
-  const [filter, setFilter] = useState<Filter>(() => ({ kategorie: "", status: "", hinweis: "", suche: "", ...(typeof window === "undefined" ? {} : filterAusAdresse(window.location.search)), ...(anlassAusAdresse() ? { bedarf: true } : {}) }));
+  const [filter, setFilter] = useState<Filter>(() => ({ kategorie: "", status: "", posten: "", hinweis: "", suche: "", ...(typeof window === "undefined" ? {} : filterAusAdresse(window.location.search)), ...(anlassAusAdresse() ? { bedarf: true } : {}) }));
   // Komponenten im Bedarf der aktuellen Saison (Produktionsliste); null = nicht geladen, dann filtert «im Bedarf» nicht.
   const [imBedarf, setImBedarf] = useState<{ saison: string; ids: Set<string> } | null>(null);
   const [bearbeiten, setBearbeiten] = useState<Zuteilung | null>(null);
   const [meldung, setMeldung] = useState("");
+  // Mehrfachauswahl für «Posten setzen» (Küche oder Patisserie für viele Komponenten auf einmal).
+  const [gewaehlt, setGewaehlt] = useState<Set<string>>(() => new Set());
+  const [setztPosten, setSetztPosten] = useState(false);
   const schmal = useSchmal();
   const meldungRef = useRef<HTMLParagraphElement>(null);
   // Ungespeicherte Eingaben in der Bearbeiten-Spalte: vor dem Wechsel der Zeile nachfragen.
@@ -138,11 +142,55 @@ export default function Systemzuteilung() {
     if (id && !zeilen.some((z) => z.id === id)) meldungRef.current?.focus();
   }
 
+  const angezeigtIds = zeilen.flatMap((z) => (z.id ? [z.id] : []));
+  const alleAngezeigtGewaehlt = angezeigtIds.length > 0 && angezeigtIds.every((id) => gewaehlt.has(id));
+  function waehlen(id: string, an: boolean) {
+    setGewaehlt((g) => {
+      const neu = new Set(g);
+      if (an) neu.add(id);
+      else neu.delete(id);
+      return neu;
+    });
+  }
+  function alleAngezeigtWaehlen(an: boolean) {
+    setGewaehlt((g) => {
+      const neu = new Set(g);
+      for (const id of angezeigtIds) if (an) neu.add(id); else neu.delete(id);
+      return neu;
+    });
+  }
+
+  // Posten für alle gewählten Komponenten setzen. Weitere Komponenten desselben Produkts stellt die Datenbank mit um.
+  async function postenSetzen(posten: Posten) {
+    if (!daten) return;
+    const ids = postenWechsel(daten.zeilen, gewaehlt, posten);
+    if (!ids.length) return setMeldung(`Alle gewählten Komponenten sind schon ${posten}.`);
+    setSetztPosten(true);
+    const u = await supabase.from("komponente").update({ posten }).in("id", ids).select("id");
+    setSetztPosten(false);
+    if (u.error) return setMeldung(`Posten nicht gesetzt: ${fehlerText(u.error)}`);
+    setMeldung(`${formatZahl(u.data.length)} Komponente(n) auf ${posten} gesetzt.`);
+    setGewaehlt(new Set());
+    neuLaden();
+  }
+
   // «Speichern und nächste»: die Zeile nach der bearbeiteten in der gefilterten Liste (Stand vor dem Speichern).
   const stelle = bearbeiten ? zeilen.findIndex((z) => z.id === bearbeiten.id) : -1;
   const naechste = stelle >= 0 ? zeilen[stelle + 1] ?? null : null;
 
   const spalten: DataTableColumn[] = [
+    {
+      key: "auswahl",
+      label: <span className="pl-sr">Auswahl</span>,
+      printHidden: true,
+      render: (r) => (
+        <Checkbox
+          label={<span className="pl-sr">{`${r.name as string} auswählen`}</span>}
+          checked={gewaehlt.has(r.id as string)}
+          onChange={(e) => waehlen(r.id as string, (e as { target: HTMLInputElement }).target.checked)}
+        />
+      ),
+    },
     { key: "name", label: "Komponente", subKey: "unterzeile" },
     // Gleich neben dem Namen: so bleibt der Knopf sichtbar, auch wenn die Detailspalte die Tabelle schmal macht.
     {
@@ -159,7 +207,17 @@ export default function Systemzuteilung() {
         </Button>
       ),
     },
-    { key: "status", label: "Status", render: (r) => <StatusPill status={STATUS_PILL[r.status as string] ?? "neutral"}>{r.status as string}</StatusPill> },
+    {
+      key: "status",
+      label: "Status",
+      render: (r) => (
+        <>
+          <StatusPill status={STATUS_PILL[r.status as string] ?? "neutral"}>{r.status as string}</StatusPill>
+          {/* Wie «Zukauf»: Patisserie als eigene Marke; Küche ist die Vorgabe und bleibt ohne Marke. */}
+          {postenAus(r.posten as string | null) === "Patisserie" ? <> <StatusPill status="neutral">Patisserie</StatusPill></> : null}
+        </>
+      ),
+    },
     { key: "produktion", label: "Produktion", render: (r) => (r.produktion as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Produktion") },
     { key: "lagerung", label: "Lagerung" },
     { key: "regeneration", label: "Regeneration", render: (r) => (r.regeneration as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Regeneration") },
@@ -216,7 +274,7 @@ export default function Systemzuteilung() {
         />
       </div>
 
-      <div className="pl-grid-3">
+      <div className="pl-grid-4">
         <TextField id="suche" type="search" label="Komponente suchen" value={filter.suche} onChange={(e) => set({ suche: (e as { target: HTMLInputElement }).target.value })} />
         <Select
           id="filter-kategorie"
@@ -224,6 +282,13 @@ export default function Systemzuteilung() {
           value={filter.kategorie}
           onChange={(v) => set({ kategorie: v })}
           options={[{ value: "", label: "Alle Kategorien" }, ...(daten?.kategorien ?? []).map((k) => ({ value: k, label: k }))]}
+        />
+        <Select
+          id="filter-posten"
+          label="Posten"
+          value={filter.posten ?? ""}
+          onChange={(v) => set({ posten: v === "" ? "" : postenAus(v) })}
+          options={[{ value: "", label: "Küche und Patisserie" }, ...POSTEN.map((p) => ({ value: p, label: daten ? `nur ${p} (${formatZahl(alle.filter((z) => postenAus(z.posten) === p).length)})` : `nur ${p}` }))]}
         />
         <Select
           id="filter-hinweis"
@@ -257,6 +322,23 @@ export default function Systemzuteilung() {
         />
       ) : null}
 
+      {planen && daten ? (
+        <div className="pl-actions pl-print-hide">
+          <Checkbox
+            label={`alle angezeigten wählen (${formatZahl(angezeigtIds.length)})`}
+            checked={alleAngezeigtGewaehlt}
+            onChange={(e) => alleAngezeigtWaehlen((e as { target: HTMLInputElement }).target.checked)}
+          />
+          <Button variant="primary" onClick={() => postenSetzen("Patisserie")} disabled={setztPosten || !gewaehlt.size}>
+            {setztPosten ? "Wird gesetzt …" : `${formatZahl(gewaehlt.size)} auf Patisserie`}
+          </Button>
+          <Button onClick={() => postenSetzen("Küche")} disabled={setztPosten || !gewaehlt.size}>
+            {`${formatZahl(gewaehlt.size)} auf Küche`}
+          </Button>
+          {gewaehlt.size ? <Button onClick={() => setGewaehlt(new Set())} disabled={setztPosten}>Auswahl aufheben</Button> : null}
+        </div>
+      ) : null}
+
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
 
       <div className="pl-split">
@@ -266,7 +348,7 @@ export default function Systemzuteilung() {
           <span className="pl-card__meta">{daten ? `${formatZahl(zeilen.length)} von ${formatZahl(alle.length)}` : ""}</span>
         </div>
         {daten ? (
-          zeilen.length ? <DataTable columns={planen ? spalten : spalten.filter((s) => s.key !== "aktion")} rows={tabelle} isSelected={(r) => !!bearbeiten && r.id === bearbeiten.id} /> : <EmptyState title="Keine Komponenten für diese Filter" />
+          zeilen.length ? <DataTable columns={planen ? spalten : spalten.filter((s) => s.key !== "aktion" && s.key !== "auswahl")} rows={tabelle} isSelected={(r) => !!bearbeiten && r.id === bearbeiten.id} /> : <EmptyState title="Keine Komponenten für diese Filter" />
         ) : fehler ? (
           <p className="pl-muted">Keine Daten, siehe Hinweis oben.</p>
         ) : (

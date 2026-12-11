@@ -10,13 +10,19 @@ export type System = Database["public"]["Tables"]["produktionssystem"]["Row"];
 export type Regeneration = Database["public"]["Tables"]["regenerationsart"]["Row"];
 export type KomponenteUpdate = Pick<
   Database["public"]["Tables"]["komponente"]["Update"],
-  "name" | "ab_lager" | "kategorie" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
+  "name" | "ab_lager" | "kategorie" | "posten" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
 >;
+
+/** Wer die Komponente herstellt (komponente.posten, Prüfung in der Datenbank). Vorgabe Küche. */
+export const POSTEN = ["Küche", "Patisserie"] as const;
+export type Posten = (typeof POSTEN)[number];
+export const postenAus = (w: string | null | undefined): Posten => (w === "Patisserie" ? "Patisserie" : "Küche");
 
 export type Formular = {
   name: string;
   ab_lager: boolean;
   kategorie: string;
+  posten: Posten;
   produktion: string[];
   lager_0_2: boolean;
   lager_tk: boolean;
@@ -32,6 +38,7 @@ export function formularAus(z: Zuteilung): Formular {
     name: z.name ?? "",
     ab_lager: !!z.ab_lager,
     kategorie: z.kategorie ?? "",
+    posten: postenAus(z.posten),
     produktion: z.produktion ?? [],
     lager_0_2: !!z.lager_0_2,
     lager_tk: !!z.lager_tk,
@@ -95,6 +102,7 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
       name,
       ab_lager: f.ab_lager,
       kategorie: f.kategorie,
+      posten: f.posten,
       produktion: f.produktion,
       lager_0_2: f.lager_0_2,
       lager_tk: f.lager_tk,
@@ -118,14 +126,16 @@ export function lagerungText(z: Pick<Zuteilung, "lager_0_2" | "lager_tk" | "lage
   return teile.length ? teile.join(", ") : "–";
 }
 
-export type Filter = { kategorie: string; status: string; hinweis: "" | "mit" | "rot" | "gelb" | "ohne"; suche: string; bedarf?: boolean };
+export type Filter = { kategorie: string; status: string; posten?: "" | Posten; hinweis: "" | "mit" | "rot" | "gelb" | "ohne"; suche: string; bedarf?: boolean };
 
 /** Filter aus der Adresse, z.B. vom Leitstand: /systemzuteilung/?status=offen, ?hinweis=mit, ?bedarf=1. Unbekannte Werte fallen weg. */
 export function filterAusAdresse(search: string): Partial<Filter> {
   const p = new URLSearchParams(search);
   const status = p.get("status");
   const hinweis = p.get("hinweis");
+  const posten = p.get("posten");
   return {
+    ...(posten && (POSTEN as readonly string[]).includes(posten) ? { posten: posten as Posten } : {}),
     ...(status && ["ok", "offen", "Zukauf"].includes(status) ? { status } : {}),
     ...(hinweis && ["mit", "rot", "gelb", "ohne"].includes(hinweis) ? { hinweis: hinweis as Filter["hinweis"] } : {}),
     ...(p.get("bedarf") === "1" ? { bedarf: true } : {}),
@@ -139,6 +149,7 @@ export function filtern(zeilen: Zuteilung[], hinweise: Map<string, Hinweis[]>, f
     const h = hinweise.get(z.id ?? "") ?? [];
     if (f.kategorie && z.kategorie !== f.kategorie) return false;
     if (f.status && z.status !== f.status) return false;
+    if (f.posten && postenAus(z.posten) !== f.posten) return false;
     if (f.bedarf && imBedarf && !imBedarf.has(z.id ?? "")) return false;
     if (f.hinweis === "ohne" && h.length) return false;
     if (f.hinweis === "mit" && !h.length) return false;
@@ -169,6 +180,7 @@ export function fehlertext(e: { message: string; code?: string }): string {
   if (e.code === "23514" && /lager_trocken_check/.test(e.message)) return "Economat (trocken, bis 18 °C) geht nicht zusammen mit 0–2 °C oder TK.";
   if (e.code === "22003") return "Zahl zu gross.";
   if (e.code === "23514" && /name_check/.test(e.message)) return "Name darf nicht leer sein.";
+  if (e.code === "23514" && /posten_check/.test(e.message)) return "Posten: Küche oder Patisserie wählen.";
   if (e.code === "23514" && /cf_stufe_check/.test(e.message)) return "CF-Stufe muss zwischen 0 und 5 liegen.";
   return fehlerText(e);
 }
@@ -202,6 +214,7 @@ export function sperreAus(z: Zuteilung): Bedingung[] {
     { spalte: "name", op: "eq", wert: z.name ?? "" },
     { spalte: "ab_lager", op: "eq", wert: !!z.ab_lager },
     { spalte: "kategorie", op: "eq", wert: z.kategorie ?? "" },
+    { spalte: "posten", op: "eq", wert: postenAus(z.posten) },
     { spalte: "produktion", op: "eq", wert: arrayLiteral(z.produktion ?? []) },
     { spalte: "regeneration", op: "eq", wert: arrayLiteral(z.regeneration ?? []) },
     { spalte: "lager_0_2", op: "eq", wert: !!z.lager_0_2 },
@@ -213,4 +226,12 @@ export function sperreAus(z: Zuteilung): Bedingung[] {
     b.push(w === null ? { spalte, op: "is", wert: null } : { spalte, op: "eq", wert: w });
   }
   return b;
+}
+
+/**
+ * Mehrfachauswahl «Posten setzen»: nur die gewählten Komponenten, die noch einen anderen Posten haben.
+ * Die übrigen Komponenten desselben Produkts stellt der Trigger komponente_posten_nach mit um.
+ */
+export function postenWechsel(zeilen: Zuteilung[], gewaehlt: Set<string>, posten: Posten): string[] {
+  return zeilen.flatMap((z) => (z.id && gewaehlt.has(z.id) && postenAus(z.posten) !== posten ? [z.id] : []));
 }

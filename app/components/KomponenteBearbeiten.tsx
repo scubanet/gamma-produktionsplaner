@@ -230,6 +230,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         options={(kategorien.includes(f.kategorie) || !f.kategorie ? kategorien : [f.kategorie, ...kategorien]).map((k) => ({ value: k, label: k }))}
       />
 
+
       <Fieldset
         legend="Zukauf"
         hint={
@@ -242,6 +243,14 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           label="Zukauf: wird fertig eingekauft, nicht selbst produziert (setzt CF-Stufe 4, CF 5 unten wählbar)"
           checked={istZukauf(f)}
           onChange={(e) => set(zukaufSetzen(f, checked(e)))}
+        />
+      </Fieldset>
+
+      <Fieldset legend="Patisserie" hint="Ohne Häkchen stellt die Küche her. Gilt für alle Komponenten desselben Produkts.">
+        <Checkbox
+          label="Patisserie: wird von der Patisserie hergestellt, nicht von der Küche"
+          checked={f.posten === "Patisserie"}
+          onChange={(e) => set({ posten: checked(e) ? "Patisserie" : "Küche" })}
         />
       </Fieldset>
 
