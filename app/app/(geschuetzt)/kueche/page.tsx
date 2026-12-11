@@ -17,6 +17,7 @@ import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
 import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
+import { LagerPass } from "@/components/kueche/LagerPass";
 import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { EtikettGrundlage } from "@/lib/etikett";
@@ -76,7 +77,7 @@ function ansichtStart(): PassAnsicht {
   }
 }
 
-/** Küchenpass: oben die Wahl «Saison» (Wellen) oder «Kleinanlässe» (Produktion pro Anlass). Die Wahl bleibt pro Gerät. */
+/** Küchenpass: oben die Wahl «Saison» (Wellen), «Kleinanlässe» (Produktion pro Anlass) oder «Lager» (ohne Anlass). Die Wahl bleibt pro Gerät. */
 export default function Kuechenpass() {
   // Wie die Wahl der Welle: direkt aus Adresse und Gerät (der geschützte Bereich rendert erst nach der Anmeldung im Browser).
   const [ansicht, setAnsicht] = useState<PassAnsicht>(ansichtStart);
@@ -92,11 +93,12 @@ export default function Kuechenpass() {
         } catch {
           // Ohne Speicher (privates Fenster) gilt die Wahl bis zum Neuladen.
         }
-        window.history.replaceState(null, "", a === "anlaesse" ? "/kueche/?ansicht=anlaesse" : "/kueche/");
+        window.history.replaceState(null, "", a === "saison" ? "/kueche/" : `/kueche/?ansicht=${a}`);
       }}
-      options={[{ value: "saison", label: "Saison" }, { value: "anlaesse", label: "Kleinanlässe" }]}
+      options={[{ value: "saison", label: "Saison" }, { value: "anlaesse", label: "Kleinanlässe" }, { value: "lager", label: "Lager" }]}
     />
   );
+  if (ansicht === "lager") return <LagerPass umschalter={umschalter} />;
   return ansicht === "anlaesse" ? <KleinanlaessePass umschalter={umschalter} /> : <KuechenpassSaison umschalter={umschalter} />;
 }
 

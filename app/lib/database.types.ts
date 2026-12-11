@@ -2546,6 +2546,61 @@ export type Database = {
           },
         ]
       }
+      lagerproduktion: {
+        Row: {
+          bemerkung: string | null
+          einheit: string
+          erledigt_am: string | null
+          erledigt_von: string | null
+          erstellt_am: string
+          erstellt_von: string | null
+          geaendert_am: string
+          geaendert_von: string | null
+          id: string
+          komponente_id: string
+          kuerzel: string | null
+          menge: number
+          produziert_am: string | null
+          tag: string
+          zustaendig: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bemerkung?: string | null
+          einheit: string
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          komponente_id: string
+          kuerzel?: string | null
+          menge: number
+          produziert_am?: string | null
+          tag: string
+          zustaendig?: string | null
+        }
+        Update: {
+          bemerkung?: string | null
+          einheit?: string
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          erstellt_am?: string
+          erstellt_von?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          komponente_id?: string
+          kuerzel?: string | null
+          menge?: number
+          produziert_am?: string | null
+          tag?: string
+          zustaendig?: string | null
+        }
+        Relationships: []
+      }
       lagereinheit: {
         Row: {
           aufgetaut_am: string | null
@@ -2557,6 +2612,7 @@ export type Database = {
           klaeren: string | null
           koch_id: string | null
           laufnummer: number
+          lagerproduktion_id: string | null
           menge: number
           seriennummer: string
           teilproduktion_id: string | null
@@ -2574,6 +2630,7 @@ export type Database = {
           klaeren?: string | null
           koch_id?: string | null
           laufnummer: number
+          lagerproduktion_id?: string | null
           menge: number
           seriennummer: string
           teilproduktion_id?: string | null
@@ -2590,6 +2647,7 @@ export type Database = {
           klaeren?: string | null
           koch_id?: string | null
           laufnummer?: number
+          lagerproduktion_id?: string | null
           menge?: number
           seriennummer?: string
           teilproduktion_id?: string | null
@@ -5509,6 +5567,85 @@ export type Database = {
       }
     }
     Views: {
+      lagerproduktion_liste: {
+        Row: {
+          beutel: number | null
+          beutel_im_lager: number | null
+          bemerkung: string | null
+          einheit: string | null
+          erledigt_am: string | null
+          erstellt_am: string | null
+          haltbar_bis: string | null
+          haltbarkeit_tage: number | null
+          herleitung: string | null
+          id: string | null
+          kategorie: string | null
+          komponente: string | null
+          komponente_id: string | null
+          kuerzel: string | null
+          menge: number | null
+          menge_beutel: number | null
+          produkt_code: string | null
+          produkt_id: string | null
+          produziert_am: string | null
+          rezept_slug: string | null
+          tag: string | null
+          zustaendig: string | null
+          zuteilung_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          beutel?: number | null
+          beutel_im_lager?: number | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erstellt_am?: string | null
+          haltbar_bis?: string | null
+          haltbarkeit_tage?: number | null
+          herleitung?: string | null
+          id?: string | null
+          kategorie?: string | null
+          komponente?: string | null
+          komponente_id?: string | null
+          kuerzel?: string | null
+          menge?: number | null
+          menge_beutel?: number | null
+          produkt_code?: string | null
+          produkt_id?: string | null
+          produziert_am?: string | null
+          rezept_slug?: string | null
+          tag?: string | null
+          zustaendig?: string | null
+          zuteilung_status?: string | null
+        }
+        Update: {
+          beutel?: number | null
+          beutel_im_lager?: number | null
+          bemerkung?: string | null
+          einheit?: string | null
+          erledigt_am?: string | null
+          erstellt_am?: string | null
+          haltbar_bis?: string | null
+          haltbarkeit_tage?: number | null
+          herleitung?: string | null
+          id?: string | null
+          kategorie?: string | null
+          komponente?: string | null
+          komponente_id?: string | null
+          kuerzel?: string | null
+          menge?: number | null
+          menge_beutel?: number | null
+          produkt_code?: string | null
+          produkt_id?: string | null
+          produziert_am?: string | null
+          rezept_slug?: string | null
+          tag?: string | null
+          zustaendig?: string | null
+          zuteilung_status?: string | null
+        }
+        Relationships: []
+      }
       anlass_produktionsstand: {
         Row: {
           anlass_id: string | null
@@ -7041,6 +7178,76 @@ export type Database = {
             referencedColumns: ["code"]
           },
         ]
+      }
+      etikett_vorschlag_lager: {
+        Row: {
+          allergene: string | null
+          beutel: number | null
+          beutel_g: number | null
+          beutel_rest: number | null
+          beutel_vorhanden: number | null
+          einheit: string | null
+          herleitung: string | null
+          kategorie: string | null
+          komponente_id: string | null
+          lagerproduktion_id: string | null
+          lagerung: string | null
+          liter_annahme: boolean | null
+          menge_lager: number | null
+          menge_pro_beutel: number | null
+          menge_vorhanden: number | null
+          produkt: string | null
+          produkt_code: string | null
+          regeneration: string | null
+          status: string | null
+          tk: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          allergene?: string | null
+          beutel?: number | null
+          beutel_g?: number | null
+          beutel_rest?: number | null
+          beutel_vorhanden?: number | null
+          einheit?: string | null
+          herleitung?: string | null
+          kategorie?: string | null
+          komponente_id?: string | null
+          lagerproduktion_id?: string | null
+          lagerung?: string | null
+          liter_annahme?: boolean | null
+          menge_lager?: number | null
+          menge_pro_beutel?: number | null
+          menge_vorhanden?: number | null
+          produkt?: string | null
+          produkt_code?: string | null
+          regeneration?: string | null
+          status?: string | null
+          tk?: boolean | null
+        }
+        Update: {
+          allergene?: string | null
+          beutel?: number | null
+          beutel_g?: number | null
+          beutel_rest?: number | null
+          beutel_vorhanden?: number | null
+          einheit?: string | null
+          herleitung?: string | null
+          kategorie?: string | null
+          komponente_id?: string | null
+          lagerproduktion_id?: string | null
+          lagerung?: string | null
+          liter_annahme?: boolean | null
+          menge_lager?: number | null
+          menge_pro_beutel?: number | null
+          menge_vorhanden?: number | null
+          produkt?: string | null
+          produkt_code?: string | null
+          regeneration?: string | null
+          status?: string | null
+          tk?: boolean | null
+        }
+        Relationships: []
       }
       etikett_vorschlag_anlass: {
         Row: {
@@ -11145,6 +11352,18 @@ export type Database = {
           p_anzahl: number
           p_einheit: string
           p_komponente: string
+          p_menge: number
+          p_produziert_am?: string
+          p_verbrauchen_bis?: string
+        }
+        Returns: Json
+      }
+      etiketten_erstellen_lager: {
+        Args: {
+          p_anzahl: number
+          p_einheit: string
+          p_koch?: string
+          p_lagerproduktion: string
           p_menge: number
           p_produziert_am?: string
           p_verbrauchen_bis?: string

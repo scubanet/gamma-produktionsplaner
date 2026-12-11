@@ -15,7 +15,8 @@ import {
 export type EtikettHerkunft =
   | { art: "welle"; saisonId: string; welle: number }
   | { art: "anlass"; anlassId: string; anlass: string }
-  | { art: "teil"; teilId: string; label: string };
+  | { art: "teil"; teilId: string; label: string }
+  | { art: "lager"; lagerproduktionId: string; label: string };
 
 type Props = {
   herkunft: EtikettHerkunft;
@@ -70,7 +71,9 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         ? supabase.from("etikett_vorschlag").select("*").eq("saison_id", herkunft.saisonId).eq("komponente_id", komponenteId).eq("welle_nr", herkunft.welle)
         : herkunft.art === "anlass"
           ? supabase.from("etikett_vorschlag_anlass").select("*").eq("anlass_id", herkunft.anlassId).eq("komponente_id", komponenteId)
-          : supabase.from("etikett_vorschlag_teil").select("*").eq("teilproduktion_id", herkunft.teilId);
+          : herkunft.art === "lager"
+            ? supabase.from("etikett_vorschlag_lager").select("*").eq("lagerproduktion_id", herkunft.lagerproduktionId)
+            : supabase.from("etikett_vorschlag_teil").select("*").eq("teilproduktion_id", herkunft.teilId);
     Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name")]).then(
       ([r, k]: [{ data: EtikettVorschlag[] | null; error: { message: string } | null }, { data: Koch[] | null; error: { message: string } | null }]) => {
         if (!gilt) return;
@@ -109,7 +112,9 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         ? await supabase.rpc("etiketten_erstellen_koch", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
         : herkunft.art === "anlass"
           ? await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a })
-          : await supabase.rpc("etiketten_erstellen_teil", { p_teil: herkunft.teilId, ...a });
+          : herkunft.art === "lager"
+            ? await supabase.rpc("etiketten_erstellen_lager", { p_lagerproduktion: herkunft.lagerproduktionId, p_einheit: mengenEinheit, ...a })
+            : await supabase.rpc("etiketten_erstellen_teil", { p_teil: herkunft.teilId, ...a });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     if (a.p_koch) kochMerken(a.p_koch);
@@ -123,7 +128,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
       id="etiketten"
       title={`Etiketten: ${komponente}`}
       meta={
-        herkunft.art === "teil"
+        herkunft.art === "teil" || herkunft.art === "lager"
           ? herkunft.label
           : `${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`
       }
