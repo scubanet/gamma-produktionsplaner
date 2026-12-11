@@ -236,7 +236,7 @@ function Mep() {
                       {g.komponenten.length ? (
                         <table className="pl-mep-tabelle">
                           <thead>
-                            <tr><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>System</th><th>Regenerieren</th><th>Stand</th><th>Mep</th></tr>
+                            <tr><th className="pl-mep-haken-spalte">Mep</th><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>System</th><th>Stand</th></tr>
                           </thead>
                           <tbody>
                             {g.komponenten.map((k) => {
@@ -244,18 +244,7 @@ function Mep() {
                               const an = !!k.mepAm;
                               return (
                                 <tr key={k.id}>
-                                  <td>
-                                    {k.name}
-                                    {k.patisserie ? <> <StatusPill status="info">Patisserie</StatusPill></> : null}
-                                  </td>
-                                  <td className="pl-mep-zahl">
-                                    {mepMenge(k.menge, k.einheit)}
-                                    {k.herleitung ? <span className="pl-sub">{k.herleitung}</span> : null}
-                                  </td>
-                                  <td>{k.system.length ? k.system.join(", ") : "–"}</td>
-                                  <td>{k.regeneration ?? <span className="pl-muted">[Regeneration]</span>}</td>
-                                  <td><StatusPill status={st.pill}>{st.text}</StatusPill></td>
-                                  <td>
+                                  <td className="pl-mep-haken-spalte">
                                     <label className="pl-mep-haken" title={an ? `Bereit: ${mepWer(k.mepKuerzel, k.mepAm)}` : "Mep bereit"}>
                                       <input
                                         type="checkbox"
@@ -267,6 +256,16 @@ function Mep() {
                                     </label>
                                     {an && k.mepKuerzel ? <span className="pl-small">{k.mepKuerzel}</span> : null}
                                   </td>
+                                  <td>
+                                    {k.name}
+                                    {k.patisserie ? <> <StatusPill status="info">Patisserie</StatusPill></> : null}
+                                  </td>
+                                  <td className="pl-mep-zahl">
+                                    {mepMenge(k.menge, k.einheit)}
+                                    {k.herleitung ? <span className="pl-sub">{k.herleitung}</span> : null}
+                                  </td>
+                                  <td>{k.system.length ? k.system.join(", ") : "–"}</td>
+                                  <td><StatusPill status={st.pill}>{st.text}</StatusPill></td>
                                 </tr>
                               );
                             })}
@@ -297,8 +296,8 @@ function Mep() {
           ))}
 
           <p className="pl-small">
-            Menge = Menge pro Gast × Gäste des Services × Anteil des Gerichts (Herleitung unter jeder Menge). Stand aus dem Küchenpass; abgehakt wird die Produktion
-            weiterhin dort. Das Häkchen «Mep» ist freiwillig und gilt nur für diesen Service. Platzhalter in eckigen Klammern sind noch nicht erfasst.
+            Menge = Menge pro Gast × Gäste des Services × Anteil des Gerichts (Herleitung in der App unter jeder Menge). Stand aus dem Küchenpass; abgehakt wird die
+            Produktion weiterhin dort. Das Kästchen «Mep» ist freiwillig und gilt nur für diesen Service. Platzhalter in eckigen Klammern sind noch nicht erfasst.
           </p>
         </>
       ) : hinweis ? (
