@@ -7548,6 +7548,7 @@ export type Database = {
           lager_trocken?: boolean | null
           name?: string | null
           nur_vor_ort?: never
+          posten?: string | null
           produktion?: string[] | null
           quelle_zeile?: number | null
           regeneration?: string[] | null
@@ -7570,6 +7571,7 @@ export type Database = {
           lager_trocken?: boolean | null
           name?: string | null
           nur_vor_ort?: never
+          posten?: string | null
           produktion?: string[] | null
           quelle_zeile?: number | null
           regeneration?: string[] | null
