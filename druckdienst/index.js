@@ -12,9 +12,12 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { drucken, probeZpl, zustand } from "./src/drucker.js";
 import { erstelleDienst, VERSION } from "./src/dienst.js";
+import { erstelleWaechter } from "./src/waechter.js";
 
 const ORDNER = path.dirname(fileURLToPath(import.meta.url));
 const LOGDATEI = path.join(ORDNER, "druckdienst.log");
+// Zeitpunkt der letzten fertigen Runde. Die App «Druckdienst» liest ihn, um zu sehen, ob der Dienst läuft.
+const LEBTDATEI = path.join(ORDNER, "druckdienst.lebt");
 
 function log(text) {
   const zeile = `${new Date().toISOString()}  ${text}`;
@@ -63,7 +66,11 @@ async function main() {
   }
   const url = new URL(k.datenbank);
   url.searchParams.delete("sslmode");
-  const pool = new pg.Pool({ connectionString: url.toString(), ssl, max: 1, idleTimeoutMillis: 60_000, connectionTimeoutMillis: 15_000 });
+  // query_timeout und keepAlive: nach Ruhezustand oder Netzwechsel bricht eine Abfrage ab, statt ewig zu warten.
+  const pool = new pg.Pool({
+    connectionString: url.toString(), ssl, max: 1, idleTimeoutMillis: 60_000, connectionTimeoutMillis: 15_000,
+    query_timeout: 30_000, keepAlive: true, keepAliveInitialDelayMillis: 10_000,
+  });
   pool.on("error", (e) => log(`Datenbank: Verbindung verloren (${e.message})`));
 
   const db = {
@@ -87,6 +94,16 @@ async function main() {
   });
 
   log(`Druckdienst ${VERSION} gestartet, Drucker ${k.drucker}:${k.port}, alle ${k.intervall_s} s`);
+
+  const waechter = erstelleWaechter();
+  setInterval(() => {
+    const grund = waechter.pruefen();
+    if (!grund) return;
+    log(`Neustart: ${grund}`);
+    process.exit(1); // Der Autostart startet den Dienst neu.
+  }, waechter.pruefMs);
+
+  let lebtGeschrieben = 0;
   let fehlerZuvor = null;
   for (;;) {
     try {
@@ -97,6 +114,15 @@ async function main() {
       // Datenbank nicht erreichbar: weiterlaufen, Aufträge bleiben offen.
       if (e.message !== fehlerZuvor) log(`Datenbank: ${e.message}`);
       fehlerZuvor = e.message;
+    }
+    waechter.runde();
+    if (Date.now() - lebtGeschrieben > 20_000) {
+      try {
+        fs.writeFileSync(LEBTDATEI, new Date().toISOString());
+        lebtGeschrieben = Date.now();
+      } catch {
+        // nur Hilfe für die App
+      }
     }
     await pause(k.intervall_s * 1000);
   }

@@ -1,6 +1,6 @@
 {
   "name": "gamma-druckdienst",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Holt Druckaufträge aus der Datenbank und schickt sie als ZPL an den Etikettendrucker in der Küche.",
   "type": "module",

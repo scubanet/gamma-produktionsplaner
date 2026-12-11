@@ -7,7 +7,7 @@
 //  2. Offene Aufträge nacheinander holen, senden, Ergebnis melden.
 //  3. Lebenszeichen jede Minute und sobald sich die Meldung ändert.
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 export function erstelleDienst({ db, drucker, log = () => {}, rechner = "", druckerName = "", jetzt = () => Date.now() }) {
   let letzteMeldung;
