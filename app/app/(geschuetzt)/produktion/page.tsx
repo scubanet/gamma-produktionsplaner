@@ -95,13 +95,19 @@ async function laden(): Promise<Daten> {
 
 const ANSICHT_SPEICHER = "gamma.produktionsliste.ansicht";
 
+/** Die Produktionsliste kennt keine Ansicht «Lager» (nur der Küchenpass): dort gilt die Saison. */
+const ansichtListe = (text: string | null): PassAnsicht => {
+  const a = ansichtLesen(text);
+  return a === "lager" ? "saison" : a;
+};
+
 /** Ansicht beim Öffnen: aus der Adresse, sonst wie zuletzt auf diesem Gerät, sonst die Saison (wie im Küchenpass). */
 function ansichtStart(): PassAnsicht {
   if (typeof window === "undefined") return "saison";
   const p = new URLSearchParams(window.location.search);
-  if (p.get("ansicht")) return ansichtLesen(p.get("ansicht"));
+  if (p.get("ansicht")) return ansichtListe(p.get("ansicht"));
   try {
-    return ansichtLesen(window.localStorage.getItem(ANSICHT_SPEICHER));
+    return ansichtListe(window.localStorage.getItem(ANSICHT_SPEICHER));
   } catch {
     return "saison";
   }
@@ -115,7 +121,7 @@ export default function Produktionsliste() {
       label="Produktion"
       value={ansicht}
       onChange={(v) => {
-        const a = ansichtLesen(v);
+        const a = ansichtListe(v);
         setAnsicht(a);
         try {
           window.localStorage.setItem(ANSICHT_SPEICHER, a);

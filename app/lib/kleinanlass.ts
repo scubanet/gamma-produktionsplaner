@@ -17,8 +17,8 @@ export type PassAnlass = {
   servicesOhneDatum: number;
   zeilen: AnlassZeile[];
 };
-/** Ansicht des Küchenpasses: Wellen der Saison oder Kleinanlässe. Bleibt pro Gerät gespeichert. */
-export type PassAnsicht = "saison" | "anlaesse";
+/** Ansicht des Küchenpasses: Wellen der Saison, Kleinanlässe oder Lagerproduktion ohne Anlass. Bleibt pro Gerät gespeichert. */
+export type PassAnsicht = "saison" | "anlaesse" | "lager";
 
 export const anlassSchluessel = (anlassId: string, komponenteId: string) => `${anlassId}|${komponenteId}`;
 
@@ -141,7 +141,7 @@ export function anlassUnterzeile(a: PassAnlass, kopf: AnlassKopf | undefined): s
 }
 
 export function ansichtLesen(text: string | null): PassAnsicht {
-  return text === "anlaesse" ? "anlaesse" : "saison";
+  return text === "anlaesse" || text === "lager" ? text : "saison";
 }
 
 /** Sprung zur Rezeptkarte mit Rückweg zu den Kleinanlässen. */

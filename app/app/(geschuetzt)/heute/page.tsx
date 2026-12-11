@@ -10,6 +10,7 @@ import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { formatDatum, formatMinuten, formatZahl } from "@/lib/format";
 import { heuteZuerich, plusTage } from "@/lib/kleinanlass";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
+import { lagerIdAusSchluessel } from "@/lib/lagerproduktion";
 import { fehlerText, istZeitlimit } from "@/lib/fehler";
 import { qrMatrix } from "@/lib/qr";
 import { useStufe } from "@/components/Anmeldung";
@@ -63,6 +64,13 @@ async function speichern(z: TagesZeile, tag: string, an: boolean, zeit = new Dat
   if (z.abhaken === "produktion_anlass") {
     const r = await supabase.from("produktion_aufgabe_anlass").upsert({ anlass_id: z.anlass_id, komponente_id: z.komponente_id, erledigt_am, kuerzel: k }).select("anlass_id");
     return r.error ? fehlerText(r.error) : null;
+  }
+  if (z.abhaken === "lagerproduktion") {
+    // Lagerproduktion ohne Anlass: dasselbe Häkchen wie im Küchenpass «Lager».
+    const id = lagerIdAusSchluessel(z.schluessel);
+    if (!id) return "Lagerproduktion nicht gefunden.";
+    const r = await supabase.from("lagerproduktion").update({ erledigt_am, kuerzel: k }).eq("id", id).select("id");
+    return r.error ? fehlerText(r.error) : r.data?.length ? null : "Nicht gespeichert: keine Berechtigung.";
   }
   const r = an
     ? await supabase.from("tagesaufgabe_erledigt").upsert({ tag: z.faellig_am ?? tag, schluessel: z.schluessel, kuerzel: k }).select("tag")
