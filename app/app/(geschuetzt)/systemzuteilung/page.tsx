@@ -207,8 +207,17 @@ export default function Systemzuteilung() {
         </Button>
       ),
     },
-    { key: "status", label: "Status", render: (r) => <StatusPill status={STATUS_PILL[r.status as string] ?? "neutral"}>{r.status as string}</StatusPill> },
-    { key: "posten", label: "Posten", render: (r) => postenAus(r.posten as string | null) },
+    {
+      key: "status",
+      label: "Status",
+      render: (r) => (
+        <>
+          <StatusPill status={STATUS_PILL[r.status as string] ?? "neutral"}>{r.status as string}</StatusPill>
+          {/* Wie «Zukauf»: Patisserie als eigene Marke; Küche ist die Vorgabe und bleibt ohne Marke. */}
+          {postenAus(r.posten as string | null) === "Patisserie" ? <> <StatusPill status="neutral">Patisserie</StatusPill></> : null}
+        </>
+      ),
+    },
     { key: "produktion", label: "Produktion", render: (r) => (r.produktion as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Produktion") },
     { key: "lagerung", label: "Lagerung" },
     { key: "regeneration", label: "Regeneration", render: (r) => (r.regeneration as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Regeneration") },
@@ -279,7 +288,7 @@ export default function Systemzuteilung() {
           label="Posten"
           value={filter.posten ?? ""}
           onChange={(v) => set({ posten: v === "" ? "" : postenAus(v) })}
-          options={[{ value: "", label: "Küche und Patisserie" }, ...POSTEN.map((p) => ({ value: p, label: p }))]}
+          options={[{ value: "", label: "Küche und Patisserie" }, ...POSTEN.map((p) => ({ value: p, label: daten ? `nur ${p} (${formatZahl(alle.filter((z) => postenAus(z.posten) === p).length)})` : `nur ${p}` }))]}
         />
         <Select
           id="filter-hinweis"
