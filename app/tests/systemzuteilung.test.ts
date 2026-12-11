@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  istZukauf, statusAus, zukaufSetzen,
+  istZukauf, statusAus, zukaufSetzen, postenAus, postenWechsel,
   fehlertext, filterAusAdresse, filtern, formularAus, haltbarkeitText, lagerartSetzen, hinweiseNachKomponente, lagerungText, leerAnzeige, sortieren, sperreAus, umschalten, updateAus,
   type Hinweis, type Zuteilung,
 } from "../lib/systemzuteilung";
@@ -8,7 +8,7 @@ import {
 const z = (p: Partial<Zuteilung>): Zuteilung => ({
   id: "k1", kollektion_id: "c", kategorie: "Fleisch", quelle_zeile: 5, name: "Rindsentrecote", cf_stufe: null,
   produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_gedeckt: true, lager_tage: null, regeneration: ["Steamer"],
-  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ab_lager: false, ...p,
+  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ab_lager: false, posten: "Küche", ...p,
 });
 const h = (p: Partial<Hinweis>): Hinweis => ({ komponente_id: "k1", kategorie: "Fleisch", name: "x", code: "c", farbe: "gelb", text: "t", ...p });
 
@@ -16,7 +16,7 @@ describe("Formular", () => {
   it("Hin und zurück ohne Änderung", () => {
     const r = updateAus(formularAus(z({ lager_tage: 5, cf_stufe: 2, bemerkung: "Annahme" })));
     expect(r).toEqual({
-      update: { name: "Rindsentrecote", ab_lager: false, kategorie: "Fleisch", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
+      update: { name: "Rindsentrecote", ab_lager: false, kategorie: "Fleisch", posten: "Küche", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
     });
   });
 
@@ -139,6 +139,7 @@ describe("Optimistische Sperre", () => {
       { spalte: "name", op: "eq", wert: "Rindsentrecote" },
       { spalte: "ab_lager", op: "eq", wert: false },
       { spalte: "kategorie", op: "eq", wert: "Fleisch" },
+      { spalte: "posten", op: "eq", wert: "Küche" },
       { spalte: "produktion", op: "eq", wert: '{"FNG","Past."}' },
       { spalte: "regeneration", op: "eq", wert: "{}" },
       { spalte: "lager_0_2", op: "eq", wert: true },
@@ -158,5 +159,33 @@ describe("Optimistische Sperre", () => {
 
   it("maskiert Anführungszeichen in Codes", () => {
     expect(sperreAus(z({ produktion: ['a"b'] })).find((x) => x.spalte === "produktion")?.wert).toBe('{"a\\"b"}');
+  });
+});
+
+describe("Posten (Küche/Patisserie)", () => {
+  it("Formular liest und schreibt den Posten, Unbekanntes wird Küche", () => {
+    expect(formularAus(z({ posten: "Patisserie" })).posten).toBe("Patisserie");
+    expect(formularAus(z({ posten: null })).posten).toBe("Küche");
+    expect(postenAus("Garde-manger")).toBe("Küche");
+    expect(updateAus({ ...formularAus(z({})), posten: "Patisserie" })).toMatchObject({ update: { posten: "Patisserie" } });
+  });
+
+  it("Filter nach Posten, auch aus der Adresse", () => {
+    const zeilen = [z({ id: "a", posten: "Patisserie" }), z({ id: "b", posten: "Küche" })];
+    const f = { kategorie: "", status: "", hinweis: "" as const, suche: "" };
+    expect(filtern(zeilen, new Map(), { ...f, posten: "Patisserie" }).map((x) => x.id)).toEqual(["a"]);
+    expect(filtern(zeilen, new Map(), { ...f, posten: "" }).length).toBe(2);
+    expect(filterAusAdresse("?posten=Patisserie")).toEqual({ posten: "Patisserie" });
+    expect(filterAusAdresse("?posten=Bar")).toEqual({});
+  });
+
+  it("Mehrfachauswahl ändert nur gewählte mit anderem Posten", () => {
+    const zeilen = [z({ id: "a", posten: "Patisserie" }), z({ id: "b" }), z({ id: "c" })];
+    expect(postenWechsel(zeilen, new Set(["a", "b"]), "Patisserie")).toEqual(["b"]);
+    expect(postenWechsel(zeilen, new Set(["a", "b"]), "Küche")).toEqual(["a"]);
+  });
+
+  it("Sperre prüft den Posten mit", () => {
+    expect(sperreAus(z({ posten: "Patisserie" }))).toContainEqual({ spalte: "posten", op: "eq", wert: "Patisserie" });
   });
 });

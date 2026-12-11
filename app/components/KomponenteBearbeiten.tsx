@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Checkbox, DetailPanel, Dialog, Fieldset, Notice, Select, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import {
-  fehlertext, formularAus, istZukauf, lagerartSetzen, statusAus, zukaufSetzen, sperreAus, umschalten, updateAus,
+  POSTEN, postenAus, fehlertext, formularAus, istZukauf, lagerartSetzen, statusAus, zukaufSetzen, sperreAus, umschalten, updateAus,
   type Formular, type Hinweis, type Regeneration, type System, type Zuteilung,
 } from "@/lib/systemzuteilung";
 import { fehlerText } from "@/lib/fehler";
@@ -228,6 +228,15 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         onChange={(v) => set({ kategorie: v })}
         hint="Gilt auch für das Produkt im Lager."
         options={(kategorien.includes(f.kategorie) || !f.kategorie ? kategorien : [f.kategorie, ...kategorien]).map((k) => ({ value: k, label: k }))}
+      />
+
+      <Select
+        id="komponente-posten"
+        label="Posten"
+        value={f.posten}
+        onChange={(v) => set({ posten: postenAus(v) })}
+        hint="Wer stellt sie her? Gilt für alle Komponenten desselben Produkts."
+        options={POSTEN.map((p) => ({ value: p, label: p }))}
       />
 
       <Fieldset
