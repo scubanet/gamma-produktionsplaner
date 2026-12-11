@@ -270,6 +270,49 @@
 @media (max-width: 720px) { .pl-stand__kopf { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } }
 @media print { .pl-split { display: block; } .pl-split__detail { display: none; } }
 
+/* Mep-Liste (0.39): das MEP-Sheet aus Bp Event im Planer. Kopf als Raster Label/Wert, Rubriken mit Strich, pro Gericht links
+   Geschirr und Anrichtefoto, rechts Name, Komponenten-Tabelle, Sauce/Garnitur als Schreiblinien und Notiz. Am iPad und auf A4. */
+.pl-mep-kopf { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 var(--space-6); margin: 0; }
+.pl-mep-kopf > div { display: flex; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px dotted var(--border); }
+.pl-mep-kopf dt { flex: 0 0 8.5em; font-size: 14px; color: var(--ink-secondary); }
+.pl-mep-kopf dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pl-mep-hinweis { margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-left: 3px solid var(--accent); background: var(--accent-tint); white-space: pre-line; }
+.pl-mep-hinweis--notiz { border-left-color: var(--border-control); background: var(--surface-sunken); }
+.pl-mep-wer { font-size: 13px; color: var(--ink-secondary); white-space: nowrap; }
+.pl-mep-rubrik { margin: var(--space-6) 0 var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--ink); font-size: 19px; font-weight: 600; break-after: avoid; }
+.pl-mep-gericht { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); break-inside: avoid; }
+.pl-mep-gericht__seite { display: flex; flex-direction: column; gap: var(--space-2); font-size: 14px; }
+.pl-mep-gericht__foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.pl-mep-gericht__name { margin: 0 0 var(--space-2); font-size: 17px; font-weight: 600; line-height: 1.3; }
+.pl-mep-tabelle { width: 100%; border-collapse: collapse; font-size: 15px; }
+.pl-mep-tabelle th { padding: var(--space-1) var(--space-2); font-size: 13px; font-weight: 600; color: var(--ink-secondary); text-align: left; border-bottom: 1px solid var(--border); }
+.pl-mep-tabelle td { padding: var(--space-2); vertical-align: top; border-bottom: 1px solid var(--surface-sunken); }
+.pl-mep-tabelle .pl-mep-zahl { text-align: right; white-space: nowrap; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.pl-mep-tabelle .pl-mep-zahl .pl-sub { font-family: var(--font-sans); font-size: 13px; white-space: normal; }
+.pl-mep-tabelle input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--accent); }
+.pl-mep-haken { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.pl-mep-linien { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin-top: var(--space-2); font-size: 15px; }
+.pl-mep-linien > span { flex: 1 1 220px; display: flex; gap: var(--space-2); }
+.pl-mep-linien b { font-weight: 600; }
+.pl-mep-linien i { flex: 1; font-style: normal; border-bottom: 1px solid var(--border); min-height: 1.3em; }
+.pl-mep-notiz { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-sunken); white-space: pre-line; }
+@media (max-width: 720px) {
+  .pl-mep-gericht { grid-template-columns: minmax(0, 1fr); }
+  .pl-mep-gericht__seite { flex-direction: row; align-items: flex-start; }
+  .pl-mep-gericht__foto { width: 120px; flex: none; }
+  .pl-mep-tabelle thead { display: none; }
+  .pl-mep-tabelle tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .pl-mep-tabelle td { border: 0; padding: 2px var(--space-2); }
+  .pl-mep-tabelle td:first-child { font-weight: 600; }
+}
+@media print {
+  .pl-mep-gericht { grid-template-columns: 34mm minmax(0, 1fr); gap: 4mm; }
+  .pl-mep-gericht__foto { display: none; }
+  .pl-mep-tabelle { font-size: 11pt; }
+  .pl-mep-tabelle input[type=checkbox] { width: 14px; height: 14px; }
+  .pl-mep-haken { min-width: 0; min-height: 0; }
+}
+
 /* Küchenpass: grosse Zeilen zum Abhaken am Posten (Handy und Tablet). */
 /* Die Zeile hat zwei Flächen: links zum Abhaken (pl-pass__haken, ein label), rechts ein eigener Sprung zum Rezept (pl-pass__rezept). Mit pl-pass__kaestchen ist pl-pass__haken ein div und nur das Kästchen hakt ab. */
 .pl-pass { display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--border); }

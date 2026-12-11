@@ -20,7 +20,44 @@ export type BpEntwurf = {
   gerichte: BpGericht[];
   /** Personalessen aus dem MEP-Sheet, z.B. «Sandwich für 7 Personen». */
   personalessen: { text: string; personen: number | null } | null;
+  /** Kopf-Felder der Mep-Liste (nur MEP-Sheet; leer = nicht im Blatt). */
+  mep: BpMepKopf;
 };
+
+export type BpMepKopf = {
+  abfahrt: string;
+  eintreffen: string;
+  ablauf: string;
+  koeche: string;
+  kuechenleitung: string;
+  allergien: string;
+  personalessen: string;
+  wichtig: string;
+};
+const MEP_LEER: BpMepKopf = { abfahrt: "", eintreffen: "", ablauf: "", koeche: "", kuechenleitung: "", allergien: "", personalessen: "", wichtig: "" };
+
+const ABLAUF = /^(ap[ée]ro|dinner|lunch|brunch|start|schluss|service|essen|mittag|abend|beginn|cocktail|buffet|dessert|flying)/i;
+
+/** Feld aus dem Kopf des MEP-Sheets («Abfahrt: 15:45 Uhr») in die Mep-Kopf-Felder; gibt das Feld zurück, wenn erkannt. */
+function mepFeld(spalte: string, mep: BpMepKopf): keyof BpMepKopf | null {
+  const m = /^([^:]{2,40}):\s*(.*)$/.exec(spalte.trim());
+  if (!m) return null;
+  const label = m[1].trim();
+  const wert = m[2].trim().replace(/\s*Uhr$/i, "");
+  if (!wert) return null;
+  const setz = (f: keyof BpMepKopf, v = wert) => {
+    mep[f] = [mep[f], v].filter(Boolean).join(f === "ablauf" ? " · " : "; ");
+    return f;
+  };
+  if (/^abfahrt/i.test(label)) return setz("abfahrt");
+  if (/^(eintreffen|ankunft)/i.test(label)) return setz("eintreffen");
+  if (/^k[öo]che/i.test(label)) return setz("koeche");
+  if (/^k[üu]chenleitung/i.test(label)) return setz("kuechenleitung");
+  if (/^allergi/i.test(label)) return setz("allergien");
+  if (/^wichtig/i.test(label)) return setz("wichtig");
+  if (ABLAUF.test(label)) return setz("ablauf", `${label} ${wert}`);
+  return null;
+}
 
 const FUSS = /^(Druckdatum\b|Seite \d+ \/ \d+|BÖSCH 43|ZUG@GAMMACATERING|.*AUFTRAGSBESTÄTIGUNG \| SEITE)/i;
 
@@ -116,6 +153,8 @@ function mepLesen(zeilen: Zeile[]): BpEntwurf {
   let ort = "";
   let gaeste: number | null = null;
   let personalessen: BpEntwurf["personalessen"] = null;
+  const mep: BpMepKopf = { ...MEP_LEER };
+  let letztesFeld: keyof BpMepKopf | null = null;
   const gerichte: BpGericht[] = [];
   const notizen: string[] = [];
   let rubrik = "";
@@ -163,6 +202,7 @@ function mepLesen(zeilen: Zeile[]): BpEntwurf {
     if (pe) {
       const inhalt = pe[1].replace(/^bitte\s+/i, "").trim();
       if (inhalt) personalessen = { text: inhalt, personen: zahl(/(\d+)\s*(pax|pers|x\b)/i.exec(inhalt)?.[1] ?? "") };
+      if (inhalt) mep.personalessen = inhalt;
       kopf.push(`Personalessen: ${inhalt || "–"}`);
       continue;
     }
@@ -176,6 +216,18 @@ function mepLesen(zeilen: Zeile[]): BpEntwurf {
       continue;
     }
     if (imKopf) {
+      // Mep-Kopf: «Abfahrt: …», «Küchenleitung: …»; eingerückte Folgezeile gehört zum Feld davor (z.B. «WICHTIG:»).
+      if (letztesFeld && z.x > 60 && z.spalten.length === 1 && !z.spalten[0].includes(":")) {
+        mep[letztesFeld] = `${mep[letztesFeld]} ${z.spalten[0].trim()}`.trim();
+      } else {
+        letztesFeld = null;
+        for (const sp of z.spalten) letztesFeld = mepFeld(sp, mep) ?? letztesFeld;
+        // «WICHTIG:» mit dem Text in der nächsten Spalte.
+        if (z.spalten.length >= 2 && /^wichtig:?$/i.test(z.spalten[0].trim())) {
+          mep.wichtig = [mep.wichtig, z.spalten.slice(1).join(" ").trim()].filter(Boolean).join("; ");
+          letztesFeld = "wichtig";
+        }
+      }
       // Leere Felder wie «Allergien:» weglassen.
       const teile = z.spalten.filter((s) => !/^[^:]{1,30}:$/.test(s.trim()));
       if (teile.length) kopf.push(teile.join(", "));
@@ -196,6 +248,7 @@ function mepLesen(zeilen: Zeile[]): BpEntwurf {
     bemerkung,
     gerichte,
     personalessen,
+    mep,
   };
 }
 
@@ -292,6 +345,7 @@ function auftragLesen(zeilen: Zeile[]): BpEntwurf {
     bemerkung,
     gerichte,
     personalessen: null,
+    mep: { ...MEP_LEER, ablauf: zeit?.wert ?? "" },
   };
 }
 
@@ -307,8 +361,9 @@ export function gangVorschlag(g: Pick<BpGericht, "rubrik" | "name">): string {
 }
 
 /** Bezeichnung in der Menülinie: «Kalb: Tatar | knuspriges Tartelette (Silber Tray)». */
+/** Bezeichnung im Menü: Name und Beschreibung. Das Geschirr geht neu in die Mep-Liste (eigenes Feld), nicht mehr in den Namen. */
 export function bezeichnungAus(g: BpGericht): string {
-  return `${g.name}${g.beschreibung ? `: ${g.beschreibung}` : ""}${g.geschirr ? ` (${g.geschirr})` : ""}`.slice(0, 300);
+  return `${g.name}${g.beschreibung ? `: ${g.beschreibung}` : ""}`.slice(0, 300);
 }
 
 const norm = (s: string) =>
@@ -362,6 +417,8 @@ export type ImportZeile = {
   gerichtId: string;
   /** Ähnlichkeit des Vorschlags (0–1), nur zur Anzeige. */
   score: number | null;
+  /** Geschirr aus dem MEP-Sheet, für die Mep-Liste. */
+  geschirr: string;
 };
 
 /** Prüftabelle aus dem Entwurf: Katalog-Vorschlag ab 0.6 Ähnlichkeit, Gang aus Rubrik/Name, Anteil 100 %; Personalessen mit Anteil Personen/Gäste. */
@@ -378,6 +435,7 @@ export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }
       anteil: "100",
       gerichtId: k?.id ?? "",
       score: k?.score ?? null,
+      geschirr: g.geschirr,
     };
   });
   if (e.personalessen) {
@@ -393,12 +451,13 @@ export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }
       anteil: anteil === null ? "" : String(anteil),
       gerichtId: "",
       score: null,
+      geschirr: "",
     });
   }
   return zeilen;
 }
 
-export type ImportGericht = { gericht_id: string | null; bezeichnung: string; gang: string; anteil: number };
+export type ImportGericht = { gericht_id: string | null; bezeichnung: string; gang: string; anteil: number; geschirr: string | null };
 
 /** Gerichte für anlass_importieren: nur angehakte; Anteil in Prozent über 0 bis 100. */
 export function importGerichte(zeilen: ImportZeile[]): { gerichte: ImportGericht[] } | { fehler: string } {
@@ -410,7 +469,7 @@ export function importGerichte(zeilen: ImportZeile[]): { gerichte: ImportGericht
     if (!z.gang) return { fehler: `Gang wählen für «${name.slice(0, 40)}».` };
     const a = Number(z.anteil.trim().replace(",", "."));
     if (!z.anteil.trim() || !Number.isFinite(a) || a <= 0 || a > 100) return { fehler: `Anteil für «${name.slice(0, 40)}»: Zahl über 0 bis 100 %.` };
-    gerichte.push({ gericht_id: z.gerichtId || null, bezeichnung: name, gang: z.gang, anteil: Math.round(a * 10) / 1000 });
+    gerichte.push({ gericht_id: z.gerichtId || null, bezeichnung: name, gang: z.gang, anteil: Math.round(a * 10) / 1000, geschirr: z.geschirr.trim() || null });
   }
   return { gerichte };
 }

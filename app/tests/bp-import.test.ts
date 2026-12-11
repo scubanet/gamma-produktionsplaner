@@ -26,7 +26,11 @@ const MEP: Zeile[] = [
   z(28.4, "Anzahl Gäste: 40pax"),
   z(28.4, "Zeiten"),
   z(28.4, "Abfahrt: 15:45 Uhr", "Eintreffen: 19:00"),
+  z(28.4, "Köche: 2", "Start Cocktailspeisen: 19:00 Uhr"),
+  z(28.4, "Küchenleitung: Max Muster", "Schluss ca.: 22:00"),
   z(28.4, "Allergien:"),
+  z(28.4, "WICHTIG:", "Brot wird geliefert:"),
+  z(113.4, "bitte degustieren."),
   z(32, "Pesonalessen:für 7pax Sandwich vorbereiten"),
   z(28.4, "Wir rechnen mit 11 Fingerfood pro Gast"),
   z(28.4, "COCKTAIL flying serviert"),
@@ -110,6 +114,18 @@ describe("MEP-Sheet", () => {
     expect(e.ort).toBe("Musterhalle, Seestrasse 1, 6300 Zug");
     expect(e.personalessen).toEqual({ text: "für 7pax Sandwich vorbereiten", personen: 7 });
   });
+  it("Kopf der Mep-Liste", () => {
+    expect(e.mep).toEqual({
+      abfahrt: "15:45",
+      eintreffen: "19:00",
+      ablauf: "Start Cocktailspeisen 19:00 · Schluss ca. 22:00",
+      koeche: "2",
+      kuechenleitung: "Max Muster",
+      allergien: "",
+      personalessen: "für 7pax Sandwich vorbereiten",
+      wichtig: "Brot wird geliefert: bitte degustieren.",
+    });
+  });
   it("Gerichte mit Rubrik, Beschreibung und Geschirr", () => {
     expect(e.gerichte.map((g) => [g.rubrik, g.name, g.beschreibung, g.geschirr])).toEqual([
       ["COCKTAIL flying serviert", "Kalb", "Tatar | knuspriges Tartelette", "Silber Tray"],
@@ -159,7 +175,7 @@ describe("Vorschläge", () => {
     expect(gangVorschlag({ rubrik: "COCKTAIL", name: "Kalb" })).toBe("Vorspeise");
   });
   it("Bezeichnung", () => {
-    expect(bezeichnungAus({ rubrik: "", name: "Kalb", beschreibung: "Tatar", geschirr: "Silber Tray" })).toBe("Kalb: Tatar (Silber Tray)");
+    expect(bezeichnungAus({ rubrik: "", name: "Kalb", beschreibung: "Tatar", geschirr: "Silber Tray" })).toBe("Kalb: Tatar");
     expect(bezeichnungAus({ rubrik: "", name: "Kalb", beschreibung: "", geschirr: "" })).toBe("Kalb");
   });
   it("Katalog ab Ähnlichkeit 0.6, Präfix GW/SC egal", () => {
@@ -179,16 +195,16 @@ describe("Prüftabelle", () => {
   it("eine Zeile je Gericht und das Personalessen", () => {
     expect(zeilen).toHaveLength(5);
     expect(zeilen[3]).toMatchObject({ gerichtId: "k1", gang: "Dessert", anteil: "100" });
-    expect(zeilen[0]).toMatchObject({ gerichtId: "", bezeichnung: "Kalb: Tatar | knuspriges Tartelette (Silber Tray)" });
+    expect(zeilen[0]).toMatchObject({ gerichtId: "", bezeichnung: "Kalb: Tatar | knuspriges Tartelette", geschirr: "Silber Tray" });
     expect(zeilen[4]).toMatchObject({ key: "personal", gang: "Hauptgang", anteil: "17.5" });
   });
   it("übergibt nur angehakte Gerichte, Anteil als Bruch", () => {
     const r = importGerichte(zeilen.map((x, i) => ({ ...x, uebernehmen: i !== 1 })));
-    expect("gerichte" in r && r.gerichte.map((g) => [g.gericht_id, g.anteil])).toEqual([
-      [null, 1],
-      [null, 1],
-      ["k1", 1],
-      [null, 0.175],
+    expect("gerichte" in r && r.gerichte.map((g) => [g.gericht_id, g.anteil, g.geschirr])).toEqual([
+      [null, 1, "Silber Tray"],
+      [null, 1, "Silber Tray"],
+      ["k1", 1, "17x17 flach, Etagere"],
+      [null, 0.175, null],
     ]);
   });
   it("prüft den Anteil", () => {

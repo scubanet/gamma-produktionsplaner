@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Dialog, Notice, Select, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { ERFASSEN_LEER, PRODUKTION, STATUS, erfassenAufruf, fehlerText, type Erfassen } from "@/lib/anlass";
-import { importGerichte, importZeilen, type BpEntwurf, type ImportZeile } from "@/lib/bp-import";
+import { importGerichte, importZeilen, type BpEntwurf, type BpMepKopf, type ImportZeile } from "@/lib/bp-import";
 import { ImportListe, PdfWahl, type KatalogEintrag } from "@/components/anlass/PdfImport";
 
 export type Vorlage = { id: string; name: string };
@@ -36,6 +36,8 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
   const [pdf, setPdf] = useState(false);
   const [datei, setDatei] = useState("");
   const [bemerkung, setBemerkung] = useState("");
+  // Kopf der Mep-Liste aus dem PDF (Abfahrt, Köche, Allergien …).
+  const [mepKopf, setMepKopf] = useState<BpMepKopf | null>(null);
   const [zeilen, setZeilen] = useState<ImportZeile[]>([]);
   const [katalog, setKatalog] = useState<KatalogEintrag[] | null>(null);
   const gaenge = [...new Set([...GAENGE, ...(katalog ?? []).map((k) => k.gang).filter((g): g is string => !!g)])];
@@ -65,6 +67,7 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
     const kat = katalog ?? (await katalogLaden());
     setDatei(name);
     setBemerkung(x.bemerkung);
+    setMepKopf(x.mep);
     setZeilen(importZeilen(x, kat, [...new Set([...GAENGE, ...kat.map((k) => k.gang).filter((g): g is string => !!g)])]));
     set({
       name: x.name || e.name,
@@ -89,6 +92,7 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
         p_kopf: {
           name: k.p_name, datum: k.p_datum, gaeste: k.p_gaeste, produktion: k.p_produktion, saison_id: k.p_saison ?? null,
           kunde: k.p_kunde ?? null, ort: k.p_ort ?? null, status: k.p_status, bemerkung: `${bemerkung}; Datei: ${datei}`,
+          ...(mepKopf ?? {}),
         },
         p_gerichte: g.gerichte,
       });

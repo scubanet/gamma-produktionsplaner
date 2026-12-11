@@ -190,6 +190,14 @@ export type Database = {
       }
       anlass: {
         Row: {
+          abfahrt: string | null
+          ablauf: string | null
+          allergien: string | null
+          eintreffen: string | null
+          koeche: string | null
+          kuechenleitung: string | null
+          personalessen: string | null
+          wichtig: string | null
           angebotsform: string | null
           bemerkung: string | null
           betrieb: string | null
@@ -211,6 +219,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abfahrt?: string | null
+          ablauf?: string | null
+          allergien?: string | null
+          eintreffen?: string | null
+          koeche?: string | null
+          kuechenleitung?: string | null
+          personalessen?: string | null
+          wichtig?: string | null
           angebotsform?: string | null
           bemerkung?: string | null
           betrieb?: string | null
@@ -231,6 +247,14 @@ export type Database = {
           vorlauf_tage?: number
         }
         Update: {
+          abfahrt?: string | null
+          ablauf?: string | null
+          allergien?: string | null
+          eintreffen?: string | null
+          koeche?: string | null
+          kuechenleitung?: string | null
+          personalessen?: string | null
+          wichtig?: string | null
           angebotsform?: string | null
           bemerkung?: string | null
           betrieb?: string | null
@@ -2821,6 +2845,87 @@ export type Database = {
           code?: string
           einheit?: string
           reihenfolge?: number
+        }
+        Relationships: []
+      }
+      mep_anlass: {
+        Row: {
+          anlass_id: string
+          notiz: string | null
+          kuerzel: string | null
+          geaendert_am: string
+          geaendert_von: string | null
+        }
+        Insert: {
+          anlass_id: string
+          notiz?: string | null
+          kuerzel?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+        }
+        Update: {
+          anlass_id?: string
+          notiz?: string | null
+          kuerzel?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+        }
+        Relationships: []
+      }
+      mep_gericht: {
+        Row: {
+          linie_gericht_id: string
+          geschirr: string | null
+          sauce: string | null
+          garnitur: string | null
+          notiz: string | null
+          kuerzel: string | null
+          geaendert_am: string
+          geaendert_von: string | null
+        }
+        Insert: {
+          linie_gericht_id: string
+          geschirr?: string | null
+          sauce?: string | null
+          garnitur?: string | null
+          notiz?: string | null
+          kuerzel?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+        }
+        Update: {
+          linie_gericht_id?: string
+          geschirr?: string | null
+          sauce?: string | null
+          garnitur?: string | null
+          notiz?: string | null
+          kuerzel?: string | null
+          geaendert_am?: string
+          geaendert_von?: string | null
+        }
+        Relationships: []
+      }
+      mep_haken: {
+        Row: {
+          service_id: string
+          linie_komponente_id: string
+          kuerzel: string | null
+          erledigt_am: string
+          erledigt_von: string | null
+        }
+        Insert: {
+          service_id: string
+          linie_komponente_id: string
+          kuerzel?: string | null
+          erledigt_am?: string
+          erledigt_von?: string | null
+        }
+        Update: {
+          service_id?: string
+          linie_komponente_id?: string
+          kuerzel?: string | null
+          erledigt_am?: string
+          erledigt_von?: string | null
         }
         Relationships: []
       }
@@ -5794,6 +5899,46 @@ export type Database = {
           wk_chf_pro_kg_schaetzung: number | null
         }
         ComputedFields: never
+        Relationships: []
+      }
+      mep_liste: {
+        Row: {
+          ab_lager: boolean | null
+          anlass_id: string | null
+          anteil: number | null
+          einheit: string | null
+          einheit_total: string | null
+          gaeste: number | null
+          gang: string | null
+          garnitur: string | null
+          gericht: string | null
+          gericht_id: string | null
+          gericht_reihenfolge: number | null
+          geschirr: string | null
+          herleitung: string | null
+          komponente: string | null
+          komponente_id: string | null
+          komponente_reihenfolge: number | null
+          linie_gericht_id: string | null
+          linie_komponente_id: string | null
+          menge: number | null
+          menge_pro_gast: number | null
+          mep_am: string | null
+          mep_kuerzel: string | null
+          notiz: string | null
+          notiz_am: string | null
+          notiz_kuerzel: string | null
+          posten: string | null
+          produziert_am: string | null
+          regeneration: string | null
+          sauce: string | null
+          service: string | null
+          service_datum: string | null
+          service_id: string | null
+          service_reihenfolge: number | null
+          stand: string | null
+          system: string[] | null
+        }
         Relationships: []
       }
       service_artikel_mit_preis: {
