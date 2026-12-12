@@ -40,7 +40,8 @@ async function stammLaden(): Promise<StammDaten> {
     supabase.from("saison").select("id, name").order("name"),
     supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
-    supabase.from("gericht_katalog").select("id, name, gang, kategorie, rezept_id").order("name"),
+    // Gerichtkatalog wächst gegen 1000 Zeilen: seitenweise.
+    alleSeiten((von, bis) => supabase.from("gericht_katalog").select("id, name, gang, kategorie, rezept_id").order("name").order("id").range(von, bis)).then((data) => ({ data, error: null })),
     supabase.from("kategorie").select("code").order("reihenfolge"),
   ]);
   for (const x of [s, b, a, g, kat]) if (x.error) throw x.error;

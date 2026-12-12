@@ -44,6 +44,7 @@ async function laden(slug: string): Promise<{ rezept: Rezept | null; offen: Punk
   if (g.error) throw g.error;
   const ids = g.data.length ? g.data.map((x) => x.id) : [LEER_UUID];
   const [z, s, o, ad] = await Promise.all([
+    // seiten: klein (Zutaten eines Rezepts)
     supabase.from("zutat").select("id, gruppe_id, bezeichnung, menge_g, annahme, notiz, ist_basis, reihenfolge").in("gruppe_id", ids),
     supabase.from("schritt").select("id, gruppe_id, text, reihenfolge, geraet_id, temperatur_c, aktiv_min, unbeaufsichtigt_min, haccp, annahme, ort, rolle, ruest_min, menge_pro_durchgang_g").in("gruppe_id", ids),
     supabase.from("offener_punkt").select("id, text").eq("rezept_id", r.data.id).eq("erledigt", false),

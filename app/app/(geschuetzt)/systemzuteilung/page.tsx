@@ -25,18 +25,19 @@ const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "
 const HALTBARKEIT_HINWEIS = "Annahme aus der Excel, noch mit Philipp und dem Küchenchef zu bestätigen.";
 
 async function laden(): Promise<Daten> {
-  const [z, h, s, r, k, ko] = await Promise.all([
-    supabase.from("komponente_zuteilung").select("*"),
-    supabase.from("komponente_pruefhinweis").select("*"),
+  // Über 800 Komponenten und wachsend: seitenweise laden, sonst fehlen ab 1000 still Zeilen.
+  const [zeilen, hinweise, s, r, k, ko] = await Promise.all([
+    alleSeiten<Zuteilung>((von, bis) => supabase.from("komponente_zuteilung").select("*").order("id").range(von, bis)),
+    alleSeiten<Hinweis>((von, bis) => supabase.from("komponente_pruefhinweis").select("*").order("komponente_id").order("code").order("text").range(von, bis)),
     supabase.from("produktionssystem").select("*").order("reihenfolge"),
     supabase.from("regenerationsart").select("*").order("reihenfolge"),
     supabase.from("kategorie").select("code").order("reihenfolge"),
     supabase.from("kollektion").select("name").order("stand", { ascending: false }).limit(1),
   ]);
-  for (const x of [z, h, s, r, k, ko]) if (x.error) throw x.error;
+  for (const x of [s, r, k, ko]) if (x.error) throw x.error;
   return {
-    zeilen: z.data ?? [],
-    hinweise: h.data ?? [],
+    zeilen,
+    hinweise,
     systeme: s.data ?? [],
     regenerationen: r.data ?? [],
     kategorien: (k.data ?? []).map((x) => x.code),
@@ -60,11 +61,11 @@ async function bedarfLaden(): Promise<{ saison: string; ids: Set<string> } | nul
 async function bedarfAnlassLaden(anlassId: string): Promise<{ saison: string; ids: Set<string> } | null> {
   const [a, p] = await Promise.all([
     supabase.from("anlass").select("name").eq("id", anlassId).maybeSingle(),
-    supabase.from("produktionsliste_anlass").select("komponente_id").eq("anlass_id", anlassId),
+    alleSeiten<{ komponente_id: string | null }>((von, bis) => supabase.from("produktionsliste_anlass").select("komponente_id").eq("anlass_id", anlassId).order("komponente_id").order("einheit_total").range(von, bis)),
   ]);
-  if (a.error || p.error) throw a.error ?? p.error;
+  if (a.error) throw a.error;
   if (!a.data) return null;
-  return { saison: `Kleinanlass ${a.data.name}`, ids: new Set((p.data ?? []).flatMap((x) => (x.komponente_id ? [x.komponente_id] : []))) };
+  return { saison: `Kleinanlass ${a.data.name}`, ids: new Set(p.flatMap((x) => (x.komponente_id ? [x.komponente_id] : []))) };
 }
 
 // Aus Küchenpass oder Produktionsliste «Kleinanlässe»: ?k=<komponente> öffnet diese Komponente gleich zum Bearbeiten.

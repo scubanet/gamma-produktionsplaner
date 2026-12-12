@@ -73,12 +73,19 @@ async function laden(): Promise<Daten> {
   const listeAnlassLaden: Promise<AnlassListe[] | null> = alleSeiten<AnlassListe>((von, bis) =>
     supabase.from("produktionsliste_anlass").select("*").in("anlass_id", anlassIds).order("anlass_id").order("komponente_id").order("einheit_total").range(von, bis),
   ).catch(() => null);
-  const [liste, bedarf, ...rest] = await Promise.all([
-    supabase.from("produktionsliste").select("*").eq("saison_id", anlass.saison_id),
-    supabase.from("anlass_komponente_bedarf").select("*").in("anlass_id", (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id).map((x) => x.id)),
-    ...WELLEN_ERWARTET.map(([tage]) => supabase.rpc("wellen_anzahl", { p_saison: anlass.saison_id!, p_haltbarkeit: tage })),
-  ]);
-  for (const r of [liste, bedarf, ...rest]) if (r.error) throw r.error;
+  // Produktionsliste und Bedarf je Anlass: der Bedarf der Saison hat über 1000 Zeilen (12.12.: 1596), darum seitenweise.
+  // Der Bedarf hat keinen eigenen Schlüssel: nach allen beschreibenden Spalten sortiert, damit keine Zeile doppelt oder gar nicht kommt.
+  const listeLaden = alleSeiten<ListeZeile>((von, bis) =>
+    supabase.from("produktionsliste").select("*").eq("saison_id", saisonId).order("komponente_id").order("einheit_total").range(von, bis),
+  );
+  const bedarfLaden = alleSeiten<BedarfZeile>((von, bis) =>
+    supabase.from("anlass_komponente_bedarf").select("*").in("anlass_id", anlassIds)
+      .order("anlass_id").order("menuelinie_id").order("gang").order("gericht").order("komponente_id").order("einheit").order("menge_pro_gast").order("anteil").order("gaeste")
+      .range(von, bis),
+  );
+  const rest = await Promise.all(WELLEN_ERWARTET.map(([tage]) => supabase.rpc("wellen_anzahl", { p_saison: saisonId, p_haltbarkeit: tage })));
+  for (const r of rest) if (r.error) throw r.error;
+  const [liste, bedarf] = await Promise.all([listeLaden, bedarfLaden]);
   const checkliste = await checklisteLaden;
   const proSpiel = await proSpielLaden;
   const listeAnlass = await listeAnlassLaden;
@@ -86,7 +93,7 @@ async function laden(): Promise<Daten> {
   const [zuteilung, rezepte, systeme, teile] = await Promise.all([zuteilungLaden, rezepteLaden, systemeLaden, teileLaden]);
   if (systeme.error) throw systeme.error;
   return {
-    anlass, anlaesse: (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id), listeAnlass, liste: liste.data ?? [], bedarf: bedarf.data ?? [], wellen, checkliste, proSpiel, zuteilung,
+    anlass, anlaesse: (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id), listeAnlass, liste, bedarf, wellen, checkliste, proSpiel, zuteilung,
     rezepte: new Map(rezepte.map((r) => [r.id, { slug: r.slug, status: r.status }])),
     systemName: new Map((systeme.data ?? []).map((s) => [s.code, s.name])),
     teile: new Map(teile.flatMap((t) => (t.komponente_id ? [[t.komponente_id, t] as const] : []))),
@@ -193,7 +200,8 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     setAktionsFehler(null);
     const [zu, hi, sy, re] = await Promise.all([
       supabase.from("komponente_zuteilung").select("*").eq("id", z.komponenteId).maybeSingle(),
-      supabase.from("komponente_pruefhinweis").select("*").eq("komponente_id", z.komponenteId),
+      // seiten: klein (Hinweise einer Komponente)
+    supabase.from("komponente_pruefhinweis").select("*").eq("komponente_id", z.komponenteId),
       stamm ? Promise.resolve({ data: stamm.systeme, error: null }) : supabase.from("produktionssystem").select("*").order("reihenfolge"),
       stamm ? Promise.resolve({ data: stamm.regenerationen, error: null }) : supabase.from("regenerationsart").select("*").order("reihenfolge"),
     ]);

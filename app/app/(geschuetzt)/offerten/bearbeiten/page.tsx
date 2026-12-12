@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type React
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, DataTable, Dialog, ItemList, KpiTile, Notice, Select, TextField, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { alleSeiten } from "@/lib/seiten";
 import { formatZahl } from "@/lib/format";
 import {
   anteilAus, anteilText, fehlerText, formatChf, kopfAus, kopfUpdate, nachGang,
@@ -31,7 +32,8 @@ async function stammLaden(): Promise<Stamm> {
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
     supabase.from("betrieb_mit_faktor").select("code, name, faktor_vk").order("name"),
     supabase.from("mengentyp").select("code").order("reihenfolge"),
-    supabase.from("gericht_katalog").select("id, name, gang, kategorie").order("name"),
+    // Gerichtkatalog wächst gegen 1000 Zeilen: seitenweise.
+    alleSeiten((von, bis) => supabase.from("gericht_katalog").select("id, name, gang, kategorie").order("name").order("id").range(von, bis)).then((data) => ({ data, error: null })),
   ]);
   for (const x of [s, a, b, m, g]) if (x.error) throw x.error;
   return { saisons: s.data ?? [], angebotsformen: a.data ?? [], betriebe: (b.data ?? []).map((x) => ({ code: x.code ?? "", name: x.name ?? "", faktor_vk: x.faktor_vk })), mengentypen: (m.data ?? []).map((x) => x.code), gerichte: g.data ?? [] };

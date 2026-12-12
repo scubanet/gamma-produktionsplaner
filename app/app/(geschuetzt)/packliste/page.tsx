@@ -36,6 +36,7 @@ async function ladeSpiel(id: string): Promise<Daten> {
     supabase.from("etikett_kiste").select("*").eq("service_id", id).order("laufnummer"),
     supabase.from("kiste_gewicht").select("*").eq("service_id", id),
     supabase.from("logistik_gewicht").select("*").eq("service_id", id).order("sortierung"),
+    // seiten: klein (Beutel in den Kisten eines Services)
     supabase.from("lagereinheit").select("id, seriennummer, menge, einheit, klaeren, kiste_id, charge(verbrauchen_bis), kiste!inner(service_id)").eq("kiste.service_id", id).eq("zustand", "in_kiste").order("seriennummer"),
   ]);
   return { zeilen: pruefen(zeilen), ohne: pruefen(ohne), kisten: pruefen(kisten), gewicht: pruefen(gewicht), logistik: pruefen(logistik), beutel: pruefen(beutel) as unknown as Beutel[] };

@@ -22,6 +22,7 @@ async function laden(id: string): Promise<Daten> {
   const [r, g, k] = await Promise.all([
     supabase.from("rezept").select("gebinde_id, verpackung, fuellmenge_g, service_min_pro_100, service_rolle, ergibt_g").eq("id", id).single(),
     supabase.from("zutatengruppe").select("id, reihenfolge").eq("rezept_id", id),
+    // seiten: klein (Komponenten eines Rezepts)
     supabase.from("komponente_zuteilung").select("*").eq("rezept_id", id).order("name"),
   ]);
   for (const x of [r, g, k]) if (x.error) throw x.error;
