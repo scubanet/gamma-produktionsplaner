@@ -17,7 +17,7 @@ import {
   MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepRubriken, mepServices, mepStand, mepWer,
   type MepGericht, type MepKopf, type MepZeile,
 } from "@/lib/mep";
-import { mitnehmenGruppen, type FreieZeile, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
+import { mitnehmenGruppen, type FreieZeile, type Lagerort, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
 import type { OhneEtikett, Zeile } from "@/lib/packliste";
 
 type Anlass = MepKopf & { id: string; name: string; datum: string | null; ort: string | null; gaeste: number | null };
@@ -64,7 +64,8 @@ async function laden(id: string): Promise<Daten> {
   return { anlass: a.data as Anlass | null, notiz: n.data, zeilen, fotos };
 }
 
-type MitDaten = { fuer: string; mit: Zeile[]; ohne: OhneEtikett[]; frei: FreieZeile[]; haken: MitnehmenHaken[]; ohneTabellen: boolean };
+type MitDaten = { fuer: string; mit: Zeile[]; ohne: OhneEtikett[]; frei: FreieZeile[]; haken: MitnehmenHaken[]; orte: Map<string, Lagerort>; ohneTabellen: boolean };
+type OrtZeile = { name: string; reihenfolge: number } | null;
 
 // Mitnehmen: Zeilen mit und ohne Etikett aus der Packliste, dazu freie Zeilen und Häkchen. Fehlen die neuen Tabellen
 // noch (Migration nicht eingespielt), zeigt die Seite trotzdem alles aus der Packliste.
@@ -77,12 +78,24 @@ async function ladeMitnehmen(serviceId: string): Promise<MitDaten> {
   ]);
   if (mit.error) throw mit.error;
   if (ohne.error) throw ohne.error;
+  // Lagerort pro Produkt (für Zeilen ohne Etikett über das Produkt der Komponente); ohne Ort sortiert die Zeile ans Ende.
+  const produkte = [...new Set((mit.data ?? []).map((z) => z.produkt_id).filter((x): x is string => !!x))];
+  const komponenten = [...new Set((ohne.data ?? []).map((z) => z.komponente_id).filter((x): x is string => !!x))];
+  const [po, ko] = await Promise.all([
+    supabase.from("produkt").select("id, kuehlstelle(name, reihenfolge)").in("id", produkte.length ? produkte : [LEER]),
+    supabase.from("komponente").select("id, produkt(kuehlstelle(name, reihenfolge))").in("id", komponenten.length ? komponenten : [LEER]),
+  ]);
+  const orte = new Map<string, Lagerort>();
+  for (const x of (po.error ? [] : po.data ?? []) as unknown as { id: string; kuehlstelle: OrtZeile }[]) if (x.kuehlstelle) orte.set(x.id, x.kuehlstelle);
+  for (const x of (ko.error ? [] : ko.data ?? []) as unknown as { id: string; produkt: { kuehlstelle: OrtZeile } | null }[])
+    if (x.produkt?.kuehlstelle) orte.set(x.id, x.produkt.kuehlstelle);
   return {
     fuer: serviceId,
     mit: mit.data ?? [],
     ohne: ohne.data ?? [],
     frei: frei.error ? [] : frei.data ?? [],
     haken: haken.error ? [] : haken.data ?? [],
+    orte,
     ohneTabellen: !!(frei.error || haken.error),
   };
 }
@@ -153,7 +166,7 @@ function Mep() {
   }, [serviceId, mitNeuLaden]);
 
   const gruppen = useMemo(
-    () => (mitDaten && mitDaten.fuer === serviceId ? mitnehmenGruppen(mitDaten.mit, mitDaten.ohne, mitDaten.frei, mitDaten.haken) : null),
+    () => (mitDaten && mitDaten.fuer === serviceId ? mitnehmenGruppen(mitDaten.mit, mitDaten.ohne, mitDaten.frei, mitDaten.haken, mitDaten.orte) : null),
     [mitDaten, serviceId],
   );
 
@@ -466,7 +479,7 @@ function Mep() {
                                 {z.herleitung ? <span className="pl-sub">{z.herleitung}</span> : null}
                               </td>
                               <td>
-                                {z.hinweis ?? ""}
+                                {[z.lagerort, z.hinweis].filter(Boolean).join(" · ")}
                                 {z.frei && schreiben ? (
                                   <span className="pl-print-hide"> <Button variant="dashed" onClick={() => setFForm({ id: z.frei!.id, was: z.frei!.was, menge: z.frei!.menge ?? "" })}>Ändern</Button></span>
                                 ) : null}
@@ -486,7 +499,7 @@ function Mep() {
                 </div>
               ) : null}
               <p className="pl-small">
-                Mit Etikett und ohne Etikett kommen aus der Packliste dieses Services (Menge = Bedarf, Stand aus der Scan-App). Das Kästchen «Dabei» ist freiwillig
+                Mit Etikett und ohne Etikett kommen aus der Packliste dieses Services (Menge = Bedarf, Stand aus der Scan-App), sortiert nach Lagerort; ohne Lagerort am Schluss. Das Kästchen «Dabei» ist freiwillig
                 und gilt nur für diesen Service. Eigene Zeilen für alles, was das System nicht kennt.
               </p>
             </section>

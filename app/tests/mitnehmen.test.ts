@@ -47,6 +47,18 @@ describe("Mitnehmen", () => {
     expect(g.zeilen[0].menge).toBe("[Menge] kg");
     expect(g.zeilen[0].stand).toBeNull();
   });
+  it("nach Lagerort sortiert, ohne Ort am Schluss, Ort als Hinweis", () => {
+    const orte = new Map([["p2", { name: "TK-Container 1", reihenfolge: 3 }], ["p3", { name: "Kühlraum Küche", reihenfolge: 1 }], ["k1", { name: "Economat", reihenfolge: 9 }]]);
+    const g = mitnehmenGruppen(
+      [mit({}), mit({ produkt: "Marronisuppe", produkt_id: "p2", kategorie: "Suppe" }), mit({ produkt: "Zander", produkt_id: "p3", kategorie: "Fisch" })],
+      [ohne({ komponente: "Mandeln", komponente_id: "k2" }), ohne({})],
+      [],
+      [],
+      orte,
+    );
+    expect(g[0].zeilen.map((z) => [z.name, z.lagerort])).toEqual([["Zander", "Kühlraum Küche"], ["Marronisuppe", "TK-Container 1"], ["Kalbsnierstück", null]]);
+    expect(g[1].zeilen.map((z) => z.name)).toEqual(["Zitrone", "Mandeln"]);
+  });
   it("unbekannter Grund bleibt stehen", () => {
     expect(grundText("Lagerware")).toBe("Lagerware");
     expect(grundText("Status offen")).toBe("System offen");

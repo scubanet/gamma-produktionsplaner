@@ -15,10 +15,14 @@ export type MitnehmenZeile = {
   menge: string;
   herleitung: string | null;
   hinweis: string | null;
+  lagerort: string | null;
   stand: { text: string; pill: "ok" | "info" | "warn" | "critical" | "neutral" } | null;
   frei: FreieZeile | null;
   haken: MitnehmenHaken | null;
 };
+
+/** Lagerort (Kühlstelle) eines Produkts, für die Sortierung: zuerst nach Ort, dann Kategorie und Name. */
+export type Lagerort = { name: string; reihenfolge: number };
 
 export type MitnehmenGruppe = { titel: string; erklaerung: string; zeilen: MitnehmenZeile[] };
 
@@ -41,14 +45,24 @@ function beutelText(z: Zeile): string | null {
   return `${formatZahl(b, 0)} Beutel${z.kisten ? ` in ${formatZahl(z.kisten, 0)} ${z.kisten === 1 ? "Kiste" : "Kisten"}` : ""}`;
 }
 
+const ortReihe = (o: Lagerort | undefined) => (o ? o.reihenfolge : Number.MAX_SAFE_INTEGER);
+
 /**
  * Drei Gruppen: mit Etikett (aus der Packliste), ohne Etikett (Zukauf, vor Ort, Lagerware, System offen) und frei erfasst.
- * Sortiert nach Kategorie und Name (später nach Lagerort). Leere Gruppen fallen weg.
+ * Sortiert nach Lagerort (Reihenfolge der Kühlstelle, ohne Ort am Schluss), dann Kategorie und Name, damit man jeden Ort
+ * nur einmal abläuft. orte: Produkt-ID bzw. Komponenten-ID → Lagerort. Leere Gruppen fallen weg.
  */
-export function mitnehmenGruppen(mit: Zeile[], ohne: OhneEtikett[], frei: FreieZeile[], haken: MitnehmenHaken[]): MitnehmenGruppe[] {
+export function mitnehmenGruppen(
+  mit: Zeile[],
+  ohne: OhneEtikett[],
+  frei: FreieZeile[],
+  haken: MitnehmenHaken[],
+  orte: Map<string, Lagerort> = new Map(),
+): MitnehmenGruppe[] {
   const h = new Map(haken.map((x) => [x.schluessel, x]));
+  const ort = (id: string | null) => (id ? orte.get(id) : undefined);
   const etikett: MitnehmenZeile[] = [...mit]
-    .sort((a, b) => vergleich(a.kategorie, b.kategorie) || vergleich(a.produkt, b.produkt))
+    .sort((a, b) => ortReihe(ort(a.produkt_id)) - ortReihe(ort(b.produkt_id)) || vergleich(a.kategorie, b.kategorie) || vergleich(a.produkt, b.produkt))
     .map((z) => {
       const schluessel = `p:${z.produkt_id ?? z.produkt ?? ""}:${z.einheit ?? ""}`;
       return {
@@ -58,13 +72,14 @@ export function mitnehmenGruppen(mit: Zeile[], ohne: OhneEtikett[], frei: FreieZ
         menge: z.soll === null ? `[Menge] ${z.einheit ?? ""}`.trim() : mepMenge(z.soll, z.einheit),
         herleitung: z.herleitung,
         hinweis: beutelText(z),
+        lagerort: ort(z.produkt_id)?.name ?? null,
         stand: z.status === "ohne_soll" ? null : standText(z.status),
         frei: null,
         haken: h.get(schluessel) ?? null,
       };
     });
   const ohneEtikett: MitnehmenZeile[] = [...ohne]
-    .sort((a, b) => vergleich(a.kategorie, b.kategorie) || vergleich(a.komponente, b.komponente))
+    .sort((a, b) => ortReihe(ort(a.komponente_id)) - ortReihe(ort(b.komponente_id)) || vergleich(a.kategorie, b.kategorie) || vergleich(a.komponente, b.komponente))
     .map((z) => {
       const schluessel = `k:${z.komponente_id ?? z.komponente ?? ""}:${z.einheit ?? ""}`;
       return {
@@ -73,6 +88,7 @@ export function mitnehmenGruppen(mit: Zeile[], ohne: OhneEtikett[], frei: FreieZ
         menge: mepMenge(z.menge, z.einheit),
         herleitung: null,
         hinweis: grundText(z.grund),
+        lagerort: ort(z.komponente_id)?.name ?? null,
         stand: null,
         frei: null,
         haken: h.get(schluessel) ?? null,
@@ -86,6 +102,7 @@ export function mitnehmenGruppen(mit: Zeile[], ohne: OhneEtikett[], frei: FreieZ
       menge: f.menge ?? "",
       herleitung: null,
       hinweis: f.kuerzel,
+      lagerort: null,
       stand: null,
       frei: f,
       haken: h.get(`f:${f.id}`) ?? null,
