@@ -39,6 +39,24 @@ async function tageslisteLaden(tag: string) {
   return r.error && istZeitlimit(r.error) ? supabase.rpc("tagesliste", { p_tag: tag }) : r;
 }
 
+type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: string } | null; summen: Map<string, BuendelSumme> };
+
+/**
+ * Tagesliste und Totale in einem Aufruf: tagesliste_mit_summen rechnet die Liste nur einmal (Migration 20261212155408,
+ * halbe Last gegenüber zwei Aufrufen). Fehlt die Funktion (älterer Datenbankstand), die zwei bisherigen Aufrufe.
+ */
+async function heuteLaden(tag: string): Promise<Geladen> {
+  let r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
+  if (r.error && istZeitlimit(r.error)) r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
+  if (r.error?.code === "PGRST202") {
+    const [z, summen] = await Promise.all([tageslisteLaden(tag), summenLaden(tag)]);
+    return { data: z.data, error: z.error, summen };
+  }
+  if (r.error) return { data: null, error: r.error, summen: new Map() };
+  const d = (r.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[] };
+  return { data: d.zeilen ?? [], error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])) };
+}
+
 function gruppierungStart(): Gruppierung {
   try {
     return window.localStorage.getItem(GRUPPIERUNG_SPEICHER) === "bereich" ? "bereich" : "person";
@@ -125,14 +143,14 @@ export default function Heute() {
 
   const laden = useCallback(
     (fuer: string) => {
-      void summenLaden(fuer).then(setSummen);
-      return tageslisteLaden(fuer).then((r) => {
+      return heuteLaden(fuer).then((r) => {
         if (r.error) return setFehler(fehlerText(r.error));
+        setSummen(r.summen);
         setFehler(null);
         // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
         // Häkchen, die ohne Netz gemerkt sind, überlagern den geladenen Stand, bis sie nachgesendet sind.
         const wartend = Warteschlange.lesen();
-        setZeilen((alt) => Warteschlange.ueberlagern(r.data.map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)), fuer, wartend));
+        setZeilen((alt) => Warteschlange.ueberlagern((r.data ?? []).map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)), fuer, wartend));
         setWartet(wartend.length);
       });
     },
@@ -141,9 +159,19 @@ export default function Heute() {
 
   useEffect(() => {
     void laden(tag);
-    // Häkchen anderer Geräte: jede Minute nachladen.
-    const t = window.setInterval(() => void laden(tag), 60_000);
-    return () => window.clearInterval(t);
+    // Häkchen anderer Geräte: jede Minute nachladen, aber nur, solange die Seite sichtbar ist
+    // (Gerät gesperrt oder anderer Tab: keine Last auf der Datenbank); beim Zurückkommen gleich nachladen.
+    const t = window.setInterval(() => {
+      if (!document.hidden) void laden(tag);
+    }, 60_000);
+    const sichtbar = () => {
+      if (!document.hidden) void laden(tag);
+    };
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", sichtbar);
+    };
   }, [tag, laden]);
 
   // Gemerkte Häkchen nachsenden: beim Öffnen, sobald das Netz zurück ist und jede Minute.
@@ -557,11 +585,11 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
     if ("fehler" in tage) return setFehler(tage.fehler);
     setLaedt(true);
     setFehler(null);
-    const [r, summen] = await Promise.all([Promise.all(tage.map(tageslisteLaden)), Promise.all(tage.map(summenLaden))]);
+    const r = await Promise.all(tage.map(heuteLaden));
     setLaedt(false);
     const f = r.find((x) => x.error);
     if (f?.error) return setFehler(fehlerText(f.error));
-    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [], summen: summen[i] })));
+    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [], summen: r[i].summen })));
   }
 
   return (

@@ -14204,6 +14204,10 @@ export type Database = {
           zeilen: number
         }[]
       }
+      tagesliste_mit_summen: {
+        Args: { p_tag?: string }
+        Returns: Json
+      }
       tagesliste_test: {
         Args: { p_tag?: string }
         Returns: {
