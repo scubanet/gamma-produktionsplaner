@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Dialog, Notice, Select, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { alleSeiten } from "@/lib/seiten";
 import { ERFASSEN_LEER, PRODUKTION, STATUS, erfassenAufruf, fehlerText, type Erfassen } from "@/lib/anlass";
 import { importGerichte, importZeilen, type BpEntwurf, type BpMepKopf, type ImportZeile } from "@/lib/bp-import";
 import { ImportListe, PdfWahl, type KatalogEintrag } from "@/components/anlass/PdfImport";
@@ -58,9 +59,10 @@ export function AnlassErfassen({ onClose, vorlagen, start }: {
   }
 
   async function katalogLaden(): Promise<KatalogEintrag[]> {
-    const r = await supabase.from("gericht_katalog").select("id, name, gang").order("name");
-    setKatalog(r.data ?? []);
-    return r.data ?? [];
+    // Gerichtkatalog wächst gegen 1000 Zeilen: seitenweise. Schlägt das Laden fehl, bleibt die Auswahl leer wie bisher.
+    const r = await alleSeiten<KatalogEintrag>((von, bis) => supabase.from("gericht_katalog").select("id, name, gang").order("name").order("id").range(von, bis)).catch(() => []);
+    setKatalog(r);
+    return r;
   }
 
   async function gelesen(x: BpEntwurf, name: string) {

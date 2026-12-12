@@ -61,6 +61,7 @@ async function skalieren(r: Rezept, wert: number): Promise<Skaliert> {
   const komponenten = (k.data ?? []) as KomponenteSkaliert[];
   const zeiten = new Map<string, Zeit>();
   if (komponenten.length) {
+    // seiten: klein (Zeiten der Komponenten eines Rezepts)
     const t = await supabase.from("rezept_zeit").select("rezept_id, aktiv_min, unbeaufsichtigt_min").in("rezept_id", komponenten.map((x) => x.komponente_id));
     if (t.error) throw t.error;
     for (const x of t.data) if (x.rezept_id) zeiten.set(x.rezept_id, x);

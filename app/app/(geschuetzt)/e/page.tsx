@@ -30,7 +30,8 @@ async function suchen(serie: string | null, kiste: string | null): Promise<Fund>
     const [k, g, b] = await Promise.all([
       supabase.from("etikett_kiste").select("*").eq("code", kiste).maybeSingle(),
       supabase.from("kiste_gewicht").select("*").eq("code", kiste).maybeSingle(),
-      supabase.from("lagereinheit").select("id, seriennummer, menge, einheit, zustand, klaeren, charge(verbrauchen_bis), kiste!inner(code)").eq("kiste.code", kiste).order("seriennummer"),
+      // seiten: klein (Beutel einer einzigen Kiste)
+    supabase.from("lagereinheit").select("id, seriennummer, menge, einheit, zustand, klaeren, charge(verbrauchen_bis), kiste!inner(code)").eq("kiste.code", kiste).order("seriennummer"),
     ]);
     if (k.error || g.error || b.error) throw k.error ?? g.error ?? b.error;
     return k.data ? { art: "kiste", kiste: k.data, gewicht: g.data, beutel: (b.data ?? []) as unknown as BeutelInKiste[] } : { art: "nichts" };

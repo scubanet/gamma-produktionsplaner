@@ -45,6 +45,7 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 async function nachladen(id: string) {
   const [z, h] = await Promise.all([
     supabase.from("komponente_zuteilung").select("*").eq("id", id).maybeSingle(),
+    // seiten: klein (Hinweise einer Komponente)
     supabase.from("komponente_pruefhinweis").select("*").eq("komponente_id", id),
   ]);
   if (z.error || h.error) return { fehler: fehlerText(z.error ?? h.error) };

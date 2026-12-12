@@ -11,6 +11,7 @@ import {
   type Gericht, type GerichtKomponente, type Quantum, type Warenkosten,
 } from "@/lib/katalog";
 import { fehlerText } from "@/lib/fehler";
+import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 
@@ -29,23 +30,24 @@ type Daten = {
 const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "warn", Zukauf: "info" };
 
 async function laden(preise: boolean): Promise<Daten> {
-  const [g, gk, z, w, q, a, m, k, ko] = await Promise.all([
-    supabase.from("gericht_katalog").select("id, code, name, kategorie, gang, mengentyp, quelle_zeile"),
-    supabase.from("gericht_komponente").select("gericht_id, reihenfolge, komponente_id, bezeichnung, verweis_kategorie, menge_pro_portion"),
-    supabase.from("komponente_zuteilung").select("*"),
-    preise ? supabase.from("gericht_warenkosten").select("*") : Promise.resolve({ data: [], error: null }),
+  // Gerichte, Verknüpfungen und Komponenten gehen gegen 1000 Zeilen (Grenze pro Abfrage): seitenweise laden.
+  const [gerichte, komponenten, zuteilung, warenkosten, q, a, m, k, ko] = await Promise.all([
+    alleSeiten((von, bis) => supabase.from("gericht_katalog").select("id, code, name, kategorie, gang, mengentyp, quelle_zeile").order("id").range(von, bis)),
+    alleSeiten((von, bis) => supabase.from("gericht_komponente").select("gericht_id, reihenfolge, komponente_id, bezeichnung, verweis_kategorie, menge_pro_portion").order("gericht_id").order("reihenfolge").range(von, bis)),
+    alleSeiten((von, bis) => supabase.from("komponente_zuteilung").select("*").order("id").range(von, bis)),
+    preise ? alleSeiten((von, bis) => supabase.from("gericht_warenkosten").select("*").order("gericht_id").range(von, bis)) : Promise.resolve([]),
     supabase.from("quantum").select("*"),
     supabase.from("angebotsform").select("code, name").order("reihenfolge"),
     supabase.from("mengentyp").select("code, einheit"),
     supabase.from("kategorie").select("code").order("reihenfolge"),
     supabase.from("kollektion").select("name").order("stand", { ascending: false }).limit(1),
   ]);
-  for (const x of [g, gk, z, w, q, a, m, k, ko]) if (x.error) throw x.error;
+  for (const x of [q, a, m, k, ko]) if (x.error) throw x.error;
   return {
-    gerichte: g.data ?? [],
-    komponenten: gk.data ?? [],
-    zuteilung: new Map((z.data ?? []).map((x) => [x.id ?? "", x])),
-    warenkosten: new Map((w.data ?? []).map((x) => [x.gericht_id ?? "", x])),
+    gerichte,
+    komponenten,
+    zuteilung: new Map(zuteilung.map((x) => [x.id ?? "", x])),
+    warenkosten: new Map(warenkosten.map((x) => [x.gericht_id ?? "", x])),
     quantum: q.data ?? [],
     angebotsformen: a.data ?? [],
     einheiten: new Map((m.data ?? []).map((x) => [x.code, x.einheit])),
