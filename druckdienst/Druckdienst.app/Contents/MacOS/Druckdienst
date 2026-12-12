@@ -1,0 +1,80 @@
+#!/bin/bash
+# App «Druckdienst»: ein Doppelklick prüft den Druckdienst, startet ihn wenn nötig und sagt, ob gedruckt werden kann.
+# Liegt im Ordner druckdienst; kann ins Dock gezogen werden.
+APP="$(cd "$(dirname "$0")/../.." && pwd)"
+ORDNER="$(dirname "$APP")"
+PLIST="$HOME/Library/LaunchAgents/ch.gamma.druckdienst.plist"
+# Wurde die App verschoben, den Ordner aus dem Autostart nehmen.
+if [ ! -f "$ORDNER/index.js" ] && [ -f "$PLIST" ]; then
+  ORDNER="$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$PLIST" 2>/dev/null)"
+fi
+NODE=""
+[ -f "$PLIST" ] && NODE="$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$PLIST" 2>/dev/null)"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+[ -x "$NODE" ] || NODE="$(command -v node)"
+export NODE
+LEBT="$ORDNER/druckdienst.lebt"
+
+meldung() { # Text, Symbol (note|caution|stop)
+  /usr/bin/osascript - "$1" "$2" <<'AS' >/dev/null 2>&1
+on run argv
+  set symbol to item 2 of argv
+  if symbol is "stop" then
+    display dialog (item 1 of argv) with title "Druckdienst" buttons {"OK"} default button 1 with icon stop
+  else if symbol is "caution" then
+    display dialog (item 1 of argv) with title "Druckdienst" buttons {"OK"} default button 1 with icon caution
+  else
+    display dialog (item 1 of argv) with title "Druckdienst" buttons {"OK"} default button 1 with icon note
+  end if
+end run
+AS
+}
+
+frisch() { # lebt-Datei jünger als $1 Sekunden?
+  [ -f "$LEBT" ] || return 1
+  [ $(( $(date +%s) - $(stat -f %m "$LEBT") )) -lt "$1" ]
+}
+
+if [ ! -f "$ORDNER/index.js" ]; then
+  meldung "Der Ordner des Druckdienstes wurde nicht gefunden. Die App muss im Ordner «druckdienst» liegen." stop
+  exit 1
+fi
+
+if frisch 45; then
+  STAND="Der Druckdienst läuft."
+else
+  # Läuft nicht oder hängt: einrichten bzw. neu starten.
+  if ! AUSGABE="$(bash "$ORDNER/einrichten-mac.sh" 2>&1)"; then
+    meldung "Der Druckdienst konnte nicht gestartet werden.
+
+$AUSGABE" stop
+    exit 1
+  fi
+  for _ in $(seq 1 20); do frisch 15 && break; sleep 1; done
+  if frisch 15; then
+    STAND="Der Druckdienst wurde gestartet und läuft."
+  else
+    LETZTE="$(tail -3 "$ORDNER/druckdienst.log" 2>/dev/null | cut -c 27-)"
+    meldung "Der Druckdienst wurde gestartet, meldet sich aber noch nicht.
+
+Letzte Einträge im Log:
+$LETZTE
+
+In einer Minute nochmals versuchen. Bleibt es so, Claude fragen." caution
+    exit 1
+  fi
+fi
+
+DRUCKER="$(cd "$ORDNER" && "$NODE" index.js --zustand 2>&1 | tail -1)"
+case "$DRUCKER" in
+  *": bereit"*) meldung "$STAND
+$DRUCKER. Etiketten werden gedruckt." note ;;
+  *"nicht erreichbar"*|*"antwortet nicht"*) meldung "$STAND
+
+Aber: $DRUCKER.
+Ist der Mac im Küchennetz und der Drucker eingeschaltet? Die Etiketten warten und kommen, sobald der Drucker erreichbar ist." caution ;;
+  *) meldung "$STAND
+
+Drucker meldet: $DRUCKER
+Die Etiketten warten und kommen, sobald der Drucker bereit ist." caution ;;
+esac

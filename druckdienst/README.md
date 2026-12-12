@@ -65,11 +65,13 @@ cd ~/Developer/Gamma/druckdienst
 bash einrichten-mac.sh
 ```
 
-Der Dienst startet bei der Anmeldung und nach einem Absturz neu. Gedruckt wird nur, solange der Mac wach und im Küchennetz ist; sonst bleiben die Aufträge offen und kommen, sobald er zurück ist. Nie Mac und PC gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Mac abmelden: `launchctl bootout gui/$(id -u)/ch.gamma.druckdienst`.
+Danach braucht es kein Terminal mehr. Der Dienst startet bei der Anmeldung, nach einem Absturz, nach dem Ruhezustand und wenn er hängt (keine Runde seit 3 Minuten) von selbst neu. Gedruckt wird nur, solange der Mac wach und im Küchennetz ist; sonst bleiben die Aufträge offen und kommen, sobald er zurück ist. Nie Mac und PC gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Mac abmelden: `launchctl bootout gui/$(id -u)/ch.gamma.druckdienst`.
+
+**App «Druckdienst»** (im Ordner, kann ins Dock gezogen werden): Doppelklick prüft, ob der Dienst läuft (Datei `druckdienst.lebt`, wird alle 20 s erneuert). Läuft er nicht oder hängt er, richtet sie ihn ein bzw. startet ihn neu. Zum Schluss sagt sie in einem Fenster, ob der Drucker bereit ist. Läuft der Dienst schon, startet sie nichts neu (kein Abbruch mitten im Druck).
 
 ### 4. Kontrolle
 
-- `druckdienst.log` im Ordner zeigt Start, Drucke und Hinweise.
+- `druckdienst.log` im Ordner zeigt Start, Drucke, Hinweise und Neustarts durch den Wächter («Neustart: …»).
 - In der Datenbank: `select * from druck_zustand;` – `erreichbar` ist `true`, `meldung` leer.
 - Beim ersten Start werden die offenen Aufträge gedruckt (Stand 03.12.2026: zwei Kisten-Etiketten vom 24.11. und 01.12.2026).
 

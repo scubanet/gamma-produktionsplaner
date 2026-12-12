@@ -146,3 +146,28 @@ test("Probeetikett ist gültiges ZPL ohne Steuerzeichen im Text", () => {
   assert.match(z, /\^XZ$/);
   assert.match(z, /\^BQN,2,4\^FDQA,/);
 });
+
+test("Wächter: meldet nichts, solange Runden fertig werden", async () => {
+  const { erstelleWaechter } = await import("../src/waechter.js");
+  let t = 0;
+  const w = erstelleWaechter({ jetzt: () => t });
+  for (let i = 0; i < 20; i++) { t += 15_000; w.runde(); assert.equal(w.pruefen(), null); }
+});
+
+test("Wächter: Neustart, wenn 3 Minuten keine Runde fertig wird", async () => {
+  const { erstelleWaechter } = await import("../src/waechter.js");
+  let t = 0;
+  const w = erstelleWaechter({ jetzt: () => t });
+  for (let i = 0; i < 12; i++) { t += 15_000; assert.equal(w.pruefen(), null); }
+  t += 15_000;
+  assert.match(w.pruefen(), /hängt/);
+});
+
+test("Wächter: Neustart nach dem Ruhezustand", async () => {
+  const { erstelleWaechter } = await import("../src/waechter.js");
+  let t = 0;
+  const w = erstelleWaechter({ jetzt: () => t });
+  t += 15_000; w.runde(); assert.equal(w.pruefen(), null);
+  t += 2 * 3600_000; // Deckel zu, zwei Stunden später
+  assert.equal(w.pruefen(), "Mac war im Ruhezustand");
+});
