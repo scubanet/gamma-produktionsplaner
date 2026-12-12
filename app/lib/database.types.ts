@@ -3668,6 +3668,78 @@ export type Database = {
           },
         ]
       }
+      mep_mitnehmen: {
+        Row: {
+          geaendert_am: string
+          geaendert_von: string | null
+          id: string
+          kuerzel: string | null
+          menge: string | null
+          service_id: string
+          was: string
+        }
+        ComputedFields: never
+        Insert: {
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          menge?: string | null
+          service_id: string
+          was: string
+        }
+        Update: {
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          menge?: string | null
+          service_id?: string
+          was?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mep_mitnehmen_haken: {
+        Row: {
+          erledigt_am: string
+          erledigt_von: string | null
+          kuerzel: string | null
+          schluessel: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          kuerzel?: string | null
+          schluessel: string
+          service_id: string
+        }
+        Update: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          kuerzel?: string | null
+          schluessel?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offener_punkt: {
         Row: {
           erledigt: boolean

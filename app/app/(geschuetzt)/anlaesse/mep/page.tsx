@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button, Dialog, Notice, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { Button, Dialog, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatZahl } from "@/lib/format";
@@ -17,6 +17,8 @@ import {
   MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepRubriken, mepServices, mepStand, mepWer,
   type MepGericht, type MepKopf, type MepZeile,
 } from "@/lib/mep";
+import { mitnehmenGruppen, type FreieZeile, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
+import type { OhneEtikett, Zeile } from "@/lib/packliste";
 
 type Anlass = MepKopf & { id: string; name: string; datum: string | null; ort: string | null; gaeste: number | null };
 type Notiz = { notiz: string | null; kuerzel: string | null; geaendert_am: string } | null;
@@ -62,6 +64,30 @@ async function laden(id: string): Promise<Daten> {
   return { anlass: a.data as Anlass | null, notiz: n.data, zeilen, fotos };
 }
 
+type MitDaten = { fuer: string; mit: Zeile[]; ohne: OhneEtikett[]; frei: FreieZeile[]; haken: MitnehmenHaken[]; ohneTabellen: boolean };
+
+// Mitnehmen: Zeilen mit und ohne Etikett aus der Packliste, dazu freie Zeilen und Häkchen. Fehlen die neuen Tabellen
+// noch (Migration nicht eingespielt), zeigt die Seite trotzdem alles aus der Packliste.
+async function ladeMitnehmen(serviceId: string): Promise<MitDaten> {
+  const [mit, ohne, frei, haken] = await Promise.all([
+    supabase.from("packliste").select("*").eq("service_id", serviceId).order("produkt").order("produkt_id").order("einheit"),
+    supabase.from("packliste_ohne_etikett").select("*").eq("service_id", serviceId).order("komponente").order("komponente_id"),
+    supabase.from("mep_mitnehmen").select("id, was, menge, kuerzel, geaendert_am").eq("service_id", serviceId),
+    supabase.from("mep_mitnehmen_haken").select("schluessel, kuerzel, erledigt_am").eq("service_id", serviceId),
+  ]);
+  if (mit.error) throw mit.error;
+  if (ohne.error) throw ohne.error;
+  return {
+    fuer: serviceId,
+    mit: mit.data ?? [],
+    ohne: ohne.data ?? [],
+    frei: frei.error ? [] : frei.data ?? [],
+    haken: haken.error ? [] : haken.data ?? [],
+    ohneTabellen: !!(frei.error || haken.error),
+  };
+}
+
+type FreiForm = { id: string | null; was: string; menge: string };
 type GerichtForm = { g: MepGericht; geschirr: string; sauce: string; garnitur: string; notiz: string };
 type KopfForm = Record<keyof MepKopf, string>;
 
@@ -82,6 +108,12 @@ function Mep() {
   const [speichert, setSpeichert] = useState(false);
   const [haken, setHaken] = useState<Set<string>>(new Set());
   const anfrage = useRef(0);
+  const teil = sp.get("teil") === "mitnehmen" ? "mitnehmen" : "mep";
+  const [beide, setBeide] = useState(false);
+  const [mitDaten, setMitDaten] = useState<MitDaten | null>(null);
+  const [mitHaken, setMitHaken] = useState<Set<string>>(new Set());
+  const [fForm, setFForm] = useState<FreiForm | null>(null);
+  const mitAnfrage = useRef(0);
 
   const neuLaden = useCallback(() => {
     const nr = ++anfrage.current;
@@ -103,6 +135,39 @@ function Mep() {
   const serviceId = services.some((s) => s.id === sp.get("service")) ? (sp.get("service") as string) : services[0]?.id ?? "";
   const service = services.find((s) => s.id === serviceId) ?? null;
   const rubriken = useMemo(() => mepRubriken(mepGerichte(daten?.zeilen ?? [], serviceId)), [daten, serviceId]);
+
+  const mitNeuLaden = useCallback((sid: string) => {
+    const nr = ++mitAnfrage.current;
+    return ladeMitnehmen(sid).then(
+      (d) => {
+        if (nr === mitAnfrage.current) setMitDaten(d);
+      },
+      (e: Error) => {
+        if (nr === mitAnfrage.current) setHinweis({ titel: "Mitnehmen nicht geladen", text: fehlerText(e) });
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (serviceId) mitNeuLaden(serviceId);
+  }, [serviceId, mitNeuLaden]);
+
+  const gruppen = useMemo(
+    () => (mitDaten && mitDaten.fuer === serviceId ? mitnehmenGruppen(mitDaten.mit, mitDaten.ohne, mitDaten.frei, mitDaten.haken) : null),
+    [mitDaten, serviceId],
+  );
+
+  // «Beides drucken»: Mep-Liste und Mitnehmen (auf neuem Blatt) zusammen, danach wieder nur der offene Reiter.
+  useEffect(() => {
+    if (!beide) return;
+    const fertig = () => setBeide(false);
+    window.addEventListener("afterprint", fertig, { once: true });
+    const t = window.setTimeout(() => window.print(), 50);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("afterprint", fertig);
+    };
+  }, [beide]);
 
   if (!id) return <Notice title="Kein Anlass gewählt">Bitte einen Anlass aus der Liste öffnen.</Notice>;
   if (daten && !daten.anlass) return <Notice title="Anlass nicht gefunden">Den Anlass gibt es nicht oder er wurde gelöscht.</Notice>;
@@ -127,6 +192,49 @@ function Mep() {
       n.delete(k.id);
       return n;
     });
+  }
+
+  async function mitAbhaken(z: MitnehmenZeile, an: boolean) {
+    if (!service) return;
+    setMitHaken((s) => new Set(s).add(z.schluessel));
+    const r = an
+      ? await supabase.from("mep_mitnehmen_haken").upsert({ service_id: service.id, schluessel: z.schluessel, kuerzel: kuerzel || null })
+      : await supabase.from("mep_mitnehmen_haken").delete().eq("service_id", service.id).eq("schluessel", z.schluessel);
+    if (r.error) fehler(`${z.name} nicht gespeichert`, r.error);
+    else setMeldung(an ? `${z.name}: eingepackt.` : `${z.name}: wieder offen.`);
+    await mitNeuLaden(service.id);
+    setMitHaken((s) => {
+      const n = new Set(s);
+      n.delete(z.schluessel);
+      return n;
+    });
+  }
+
+  async function freiSpeichern(f: FreiForm) {
+    if (!service) return;
+    const was = f.was.trim();
+    if (!was) return fehler("Nicht gespeichert", new Error("Bitte eintragen, was mit muss."));
+    setSpeichert(true);
+    const werte = { was, menge: f.menge.trim() || null, kuerzel: kuerzel || null };
+    const r = f.id
+      ? await supabase.from("mep_mitnehmen").update(werte).eq("id", f.id).select("id")
+      : await supabase.from("mep_mitnehmen").insert({ ...werte, service_id: service.id }).select("id");
+    setSpeichert(false);
+    if (r.error || !r.data?.length) return fehler("Nicht gespeichert", r.error ?? new Error("Keine Berechtigung"));
+    setFForm(null);
+    setMeldung(`${was} gespeichert.`);
+    await mitNeuLaden(service.id);
+  }
+
+  async function freiLoeschen(f: FreiForm) {
+    if (!service || !f.id) return;
+    setSpeichert(true);
+    const r = await supabase.from("mep_mitnehmen").delete().eq("id", f.id).select("id");
+    setSpeichert(false);
+    if (r.error || !r.data?.length) return fehler("Nicht gelöscht", r.error ?? new Error("Keine Berechtigung"));
+    setFForm(null);
+    setMeldung(`${f.was} gelöscht.`);
+    await mitNeuLaden(service.id);
   }
 
   async function gerichtSpeichern(f: GerichtForm) {
@@ -164,7 +272,10 @@ function Mep() {
     await neuLaden();
   }
 
-  const wahl = (v: string) => router.replace(`/anlaesse/mep/?id=${id}&service=${v}`);
+  const adresse = (service: string, t: string) => `/anlaesse/mep/?id=${id}&service=${service}${t === "mitnehmen" ? "&teil=mitnehmen" : ""}`;
+  const wahl = (v: string) => router.replace(adresse(v, teil));
+  const zeigeMep = teil === "mep" || beide;
+  const zeigeMit = teil === "mitnehmen" || beide;
   const gaesteText = service?.gaeste != null ? `${formatZahl(service.gaeste, 0)} Gäste` : "[Gäste]";
 
   return (
@@ -176,11 +287,12 @@ function Mep() {
           </div>
           <h1 className={a ? "pl-h1 pl-h1--name" : "pl-h1"}>{a?.name ?? "Mep-Liste"}</h1>
           <div className="pl-sub">
-            Mep-Liste{service ? ` · ${services.length > 1 ? `${service.name} · ` : ""}${formatDatum(service.datum ?? a?.datum ?? null)} · ${gaesteText}` : ""}
+            {teil === "mitnehmen" && !beide ? "Mitnehmen" : "Mep-Liste"}{service ? ` · ${services.length > 1 ? `${service.name} · ` : ""}${formatDatum(service.datum ?? a?.datum ?? null)} · ${gaesteText}` : ""}
           </div>
         </div>
         <div className="pl-actions pl-print-hide">
-          <Button variant="primary" onClick={() => window.print()}>Drucken (A4)</Button>
+          <Button variant="primary" onClick={() => window.print()} disabled={beide}>{teil === "mitnehmen" ? "Mitnehmen drucken" : "Drucken (A4)"}</Button>
+          <Button onClick={() => setBeide(true)} disabled={beide || !daten}>Beides drucken</Button>
           {schreiben && daten ? <Button onClick={() => setNForm(daten.notiz?.notiz ?? "")}>Notiz zum Anlass</Button> : null}
           {planen && a ? <Button onClick={() => setKForm(Object.fromEntries(MEP_KOPF.map((k) => [k.feld, a[k.feld] ?? ""])) as KopfForm)}>Kopf bearbeiten</Button> : null}
         </div>
@@ -191,6 +303,14 @@ function Mep() {
 
       {daten && a ? (
         <>
+          <div className="pl-print-hide">
+            <SegmentedControl
+              label="Teil der Liste"
+              value={teil}
+              onChange={(v) => router.replace(adresse(serviceId, v))}
+              options={[{ value: "mep", label: "Mep-Liste" }, { value: "mitnehmen", label: "Mitnehmen" }]}
+            />
+          </div>
           <div className="pl-grid-2 pl-print-hide">
             {services.length > 1 ? (
               <Select id="mep-service" label="Service" value={serviceId} onChange={wahl} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${formatDatum(s.datum)} · ${s.gaeste ?? "[Gäste]"} Gäste` }))} hint="Mengen und Häkchen gelten für diesen Service; Notizen, Geschirr, Sauce und Garnitur für alle Services derselben Menülinie." />
@@ -213,6 +333,8 @@ function Mep() {
             </p>
           ) : null}
 
+          {zeigeMep ? (
+          <>
           {rubriken.length === 0 ? <p className="pl-muted" role="status">Für diesen Anlass sind noch keine Gerichte erfasst.</p> : null}
           {rubriken.map((r, ri) => (
             <section key={`${r.rubrik}-${ri}`}>
@@ -299,12 +421,102 @@ function Mep() {
             Menge = Menge pro Gast × Gäste des Services × Anteil des Gerichts (Herleitung in der App unter jeder Menge). Stand aus dem Küchenpass; abgehakt wird die
             Produktion weiterhin dort. Das Kästchen «Mep» ist freiwillig und gilt nur für diesen Service. Platzhalter in eckigen Klammern sind noch nicht erfasst.
           </p>
+          </>
+          ) : null}
+
+          {zeigeMit ? (
+            <section className={beide ? "pl-print-umbruch" : undefined} aria-label="Mitnehmen">
+              {beide ? <h2 className="pl-mep-rubrik">Mitnehmen · {a.name}</h2> : null}
+              {mitDaten?.ohneTabellen ? (
+                <Notice title="Häkchen und eigene Zeilen noch nicht eingerichtet">Die Liste aus der Packliste stimmt; abhaken und eigene Zeilen gehen, sobald die Datenbank ergänzt ist.</Notice>
+              ) : null}
+              {!gruppen ? (
+                <Skeleton variant="zeile" label="Mitnehmen wird geladen" />
+              ) : gruppen.length === 0 ? (
+                <p className="pl-muted" role="status">Für diesen Service steht noch nichts auf der Packliste.</p>
+              ) : (
+                gruppen.map((g) => (
+                  <section key={g.titel}>
+                    <h2 className="pl-mep-rubrik">{g.titel} <span className="pl-mep-wer">{g.zeilen.length}</span></h2>
+                    <p className="pl-small pl-print-hide">{g.erklaerung}</p>
+                    <table className="pl-mep-tabelle">
+                      <thead>
+                        <tr><th className="pl-mep-haken-spalte">Dabei</th><th>Was</th><th className="pl-mep-zahl">Menge</th><th>Hinweis</th><th>Stand</th></tr>
+                      </thead>
+                      <tbody>
+                        {g.zeilen.map((z) => {
+                          const an = !!z.haken;
+                          return (
+                            <tr key={z.schluessel}>
+                              <td className="pl-mep-haken-spalte">
+                                <label className="pl-mep-haken" title={an ? `Eingepackt: ${mepWer(z.haken?.kuerzel ?? null, z.haken?.erledigt_am ?? null)}` : "Eingepackt"}>
+                                  <input
+                                    type="checkbox"
+                                    checked={an}
+                                    disabled={!schreiben || mitHaken.has(z.schluessel) || !!mitDaten?.ohneTabellen}
+                                    onChange={(e) => mitAbhaken(z, e.target.checked)}
+                                    aria-label={an ? `${z.name}: zurücknehmen` : `${z.name}: eingepackt`}
+                                  />
+                                </label>
+                                {an && z.haken?.kuerzel ? <span className="pl-small">{z.haken.kuerzel}</span> : null}
+                              </td>
+                              <td>{z.name}</td>
+                              <td className="pl-mep-zahl">
+                                {z.menge || <span className="pl-muted">–</span>}
+                                {z.herleitung ? <span className="pl-sub">{z.herleitung}</span> : null}
+                              </td>
+                              <td>
+                                {z.hinweis ?? ""}
+                                {z.frei && schreiben ? (
+                                  <span className="pl-print-hide"> <Button variant="dashed" onClick={() => setFForm({ id: z.frei!.id, was: z.frei!.was, menge: z.frei!.menge ?? "" })}>Ändern</Button></span>
+                                ) : null}
+                              </td>
+                              <td>{z.stand ? <StatusPill status={z.stand.pill}>{z.stand.text}</StatusPill> : null}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </section>
+                ))
+              )}
+              {schreiben && gruppen && !mitDaten?.ohneTabellen ? (
+                <div className="pl-actions pl-print-hide">
+                  <Button variant="dashed" onClick={() => setFForm({ id: null, was: "", menge: "" })}>Zeile hinzufügen</Button>
+                </div>
+              ) : null}
+              <p className="pl-small">
+                Mit Etikett und ohne Etikett kommen aus der Packliste dieses Services (Menge = Bedarf, Stand aus der Scan-App). Das Kästchen «Dabei» ist freiwillig
+                und gilt nur für diesen Service. Eigene Zeilen für alles, was das System nicht kennt.
+              </p>
+            </section>
+          ) : null}
         </>
       ) : hinweis ? (
         <p className="pl-muted" role="status">Keine Daten.</p>
       ) : (
         <Skeleton variant="zeile" label="Mep-Liste wird geladen" />
       )}
+
+      {fForm ? (
+        <Dialog
+          open
+          id="mep-mitnehmen"
+          title={fForm.id ? "Zeile ändern" : "Zeile hinzufügen"}
+          meta={service ? `Mitnehmen · ${service.name}` : "Mitnehmen"}
+          onClose={() => setFForm(null)}
+          actions={
+            <>
+              {fForm.id ? <Button onClick={() => freiLoeschen(fForm)} disabled={speichert}>Löschen</Button> : null}
+              <Button onClick={() => setFForm(null)} disabled={speichert}>Abbrechen</Button>
+              <Button variant="primary" onClick={() => freiSpeichern(fForm)} disabled={speichert}>{speichert ? "Wird gespeichert …" : "Speichern"}</Button>
+            </>
+          }
+        >
+          <TextField id="mep-mitnehmen-was" label="Was" value={fForm.was} onChange={(e) => setFForm({ ...fForm, was: wert(e) })} placeholder="z.B. Zitronen" />
+          <TextField id="mep-mitnehmen-menge" label="Menge" value={fForm.menge} onChange={(e) => setFForm({ ...fForm, menge: wert(e) })} placeholder="z.B. 2 kg" hint="Freier Text, wird nicht gerechnet." />
+        </Dialog>
+      ) : null}
 
       {gForm ? (
         <Dialog
