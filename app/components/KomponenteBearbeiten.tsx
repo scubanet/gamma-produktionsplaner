@@ -10,6 +10,8 @@ import {
 import { fehlerText } from "@/lib/fehler";
 import { istGeaendert } from "@/lib/ungespeichert";
 import { Ungespeichert } from "./Ungespeichert";
+import { useLagerorte } from "./useLagerorte";
+import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
 
 type Props = {
   zeile: Zuteilung;
@@ -53,6 +55,9 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
   const [offen, setOffen] = useState(true);
   const [basis, setBasis] = useState<{ zeile: Zuteilung; hinweise: Hinweis[] }>({ zeile, hinweise });
   const [f, setF] = useState<Formular>(() => formularAus(zeile));
+  // Lagerort gehört zum Produkt (produkt.lagerort_id), nicht zur Komponente: eigenes Feld neben dem Formular.
+  const [lagerort, setLagerort] = useState(zeile.lagerort_id ?? "");
+  const lagerorte = useLagerorte();
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [kategorienGeladen, setKategorienGeladen] = useState<string[]>([]);
@@ -73,7 +78,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
   const set = (teil: Partial<Formular>) => setF((alt) => ({ ...alt, ...teil }));
   const id = basis.zeile.id!;
 
-  const geaendert = istGeaendert(f, formularAus(basis.zeile));
+  const geaendert = istGeaendert(f, formularAus(basis.zeile)) || lagerort !== (basis.zeile.lagerort_id ?? "");
   useEffect(() => {
     onGeaendert?.(geaendert);
     return () => onGeaendert?.(false);
@@ -157,10 +162,25 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
 
     let q = supabase.from("komponente").update(r.update).eq("id", id);
     for (const b of sperreAus(basis.zeile)) q = b.op === "is" ? q.is(b.spalte, null) : q.filter(b.spalte, "eq", b.wert);
-    const u = await q.select("id");
+    const u = await q.select("id, produkt_id");
     if (u.error) {
       setSpeichert(false);
       return setFehler(fehlertext(u.error));
+    }
+    // Lagerort am Produkt, nur wenn die Komponente gespeichert ist und der Ort geändert wurde.
+    const produktId = u.data[0]?.produkt_id;
+    if (u.data.length && !produktId && lagerort !== (basis.zeile.lagerort_id ?? "")) {
+      setSpeichert(false);
+      onNeuLaden();
+      return setFehler("Komponente gespeichert, Lagerort nicht: Die Komponente hat noch kein Produkt im Lager.");
+    }
+    if (u.data.length && produktId && lagerort !== (basis.zeile.lagerort_id ?? "")) {
+      const l = await supabase.from("produkt").update({ lagerort_id: lagerort || null }).eq("id", produktId).select("id");
+      if (l.error || !l.data.length) {
+        setSpeichert(false);
+        onNeuLaden();
+        return setFehler(`Komponente gespeichert, Lagerort nicht: ${l.error ? fehlertext(l.error) : "Den Lagerort dürfen nur Planer und Admins ändern."}`);
+      }
     }
 
     const neu = await nachladen(id);
@@ -175,6 +195,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
       // Jemand anderes hat die Komponente inzwischen geändert: neuen Stand zeigen, Eingaben verwerfen.
       setBasis({ zeile: neu.zeile, hinweise: neu.hinweise });
       setF(formularAus(neu.zeile));
+      setLagerort(neu.zeile.lagerort_id ?? "");
       onAktualisiert(neu.zeile, neu.hinweise, false);
       return setFehler("Nicht gespeichert: Die Komponente wurde inzwischen von jemand anderem geändert. Der aktuelle Stand ist geladen, bitte die Änderung erneut eingeben.");
     }
@@ -183,6 +204,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
       // Die Spalte bleibt offen und zeigt den gespeicherten Stand, oder geht zur nächsten Zeile.
       setBasis({ zeile: neu.zeile, hinweise: neu.hinweise });
       setF(formularAus(neu.zeile));
+      setLagerort(neu.zeile.lagerort_id ?? "");
       if (danach && lebt.current) {
         onGeaendert?.(false);
         danach();
@@ -293,6 +315,14 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           onChange={(e) => set({ ab_lager: checked(e) })}
         />
         <TextField id="lager-tage" label="Lagerung Tage" numeric value={f.lager_tage} onChange={(e) => set({ lager_tage: wert(e) })} placeholder="leer = aus Produktion" />
+        <Select
+          id="komponente-lagerort"
+          label="Lagerort"
+          value={lagerort}
+          onChange={setLagerort}
+          hint="Wo das Produkt normalerweise steht. Gilt für das Produkt im Lager, steht nicht auf dem Etikett. Die Liste der Orte pflegst du unter Temperatur."
+          options={lagerortOptionen(lagerorte ?? [], passendeArten(f), lagerort || null)}
+        />
       </Fieldset>
 
       <Fieldset legend="Regeneration">

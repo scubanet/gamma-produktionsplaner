@@ -2197,6 +2197,7 @@ export type Database = {
       }
       kiste: {
         Row: {
+          lagerort_id: string | null
           auf_traeger_id: string | null
           beipack_zu_id: string | null
           bemerkung: string | null
@@ -2215,6 +2216,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          lagerort_id?: string | null
           auf_traeger_id?: string | null
           beipack_zu_id?: string | null
           bemerkung?: string | null
@@ -2232,6 +2234,7 @@ export type Database = {
           zustand?: string
         }
         Update: {
+          lagerort_id?: string | null
           auf_traeger_id?: string | null
           beipack_zu_id?: string | null
           bemerkung?: string | null
@@ -4327,6 +4330,7 @@ export type Database = {
       }
       produkt: {
         Row: {
+          lagerort_id: string | null
           erstellt_am: string
           id: string
           kategorie: string | null
@@ -4335,6 +4339,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          lagerort_id?: string | null
           erstellt_am?: string
           id?: string
           kategorie?: string | null
@@ -4342,6 +4347,7 @@ export type Database = {
           nr?: number
         }
         Update: {
+          lagerort_id?: string | null
           erstellt_am?: string
           id?: string
           kategorie?: string | null
@@ -9066,6 +9072,7 @@ export type Database = {
       }
       komponente_zuteilung: {
         Row: {
+          lagerort_id: string | null
           ab_lager: boolean | null
           bemerkung: string | null
           cf_stufe: number | null
@@ -9203,6 +9210,8 @@ export type Database = {
       }
       ladeliste: {
         Row: {
+          standort: string | null
+          standort_id: string | null
           abgehakt: string | null
           anlass: string | null
           anlass_id: string | null
@@ -9613,6 +9622,8 @@ export type Database = {
       }
       lager_bestand: {
         Row: {
+          lagerort: string | null
+          lagerort_id: string | null
           beutel: number | null
           beutel_abgelaufen: number | null
           einheit: string | null
@@ -9647,6 +9658,8 @@ export type Database = {
       }
       lager_einheit: {
         Row: {
+          lagerort: string | null
+          lagerort_id: string | null
           abgelaufen: boolean | null
           aufgetaut_am: string | null
           charge_id: string | null
@@ -13619,6 +13632,10 @@ export type Database = {
         Returns: string
       }
       kiste_abladen: { Args: { p_kiste: string }; Returns: Json }
+      kiste_standort_setzen: {
+        Args: { p_kiste: string; p_lagerort: string | null }
+        Returns: Json
+      }
       kiste_anlegen_intern: {
         Args: { p_benutzer: string; p_gebinde: string; p_service: string }
         Returns: {

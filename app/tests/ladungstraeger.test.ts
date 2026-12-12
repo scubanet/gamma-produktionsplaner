@@ -3,7 +3,7 @@ import { etikettStand, gewichtTraeger, istGemischt, istTraeger, kisteTitel, lade
 import { beutelVorpruefen, kisteVorpruefen, kistenOffen, type OffenerScan, type Vorrat } from "../lib/scan-offline";
 
 const lade = (x: Partial<Lade>): Lade => ({
-  abgehakt: null, anlass: "Spengler Cup", anlass_id: "a", auf_traeger_code: null, auf_traeger_titel: null, beipack_zu_code: null, beipack_zu_titel: null,
+  abgehakt: null, anlass: "Spengler Cup", anlass_id: "a", standort: null, standort_id: null, auf_traeger_code: null, auf_traeger_titel: null, beipack_zu_code: null, beipack_zu_titel: null,
   beutel: 0, brutto_kg: null, code: null, datum: "2026-12-26", eingerollt_am: null, fruehestes_datum: null, gebinde: null, gebinde_art: "ifco", herleitung: null,
   kiste_id: null, kisten_auf: null, kontrolliert_am: null, ladung_kg: null, lagerung: null, laufnummer: 1, menge_text: null, netto_kg: null, ort: "Davos",
   produkt: null, produkt_code: null, reihenfolge: 1, service: "Spiel 1", service_id: "s1", sicherheitskontrolle: false, tara_kg: null, titel: null,

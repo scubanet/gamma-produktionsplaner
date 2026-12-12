@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
+import { useLagerorte } from "@/components/useLagerorte";
+import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
@@ -40,12 +42,15 @@ export default function Lager() {
   const [suche, setSuche] = useState("");
   const [ablauf, setAblauf] = useState<Ablauf>("");
   const [lagerart, setLagerart] = useState("");
+  const [lagerortFilter, setLagerortFilter] = useState("");
+  const lagerorte = useLagerorte();
   // Gewähltes Produkt (mit Einheit): seine Beutel stehen unter der Bestandsliste.
   const [wahl, setWahl] = useState<{ produktId: string; einheit: string } | null>(null);
   const [spiel, setSpiel] = useState("");
   const [einlagern, setEinlagern] = useState(false);
   const [ausbuchen, setAusbuchen] = useState<Einheit | null>(null);
   const [kategorieAendern, setKategorieAendern] = useState<Bestand | null>(null);
+  const [lagerortAendern, setLagerortAendern] = useState<Bestand | null>(null);
 
   const neuLaden = useCallback(
     () =>
@@ -67,7 +72,7 @@ export default function Lager() {
     requestAnimationFrame(() => meldungRef.current?.focus());
   };
 
-  const zeilen = useMemo(() => bestandFiltern(daten?.bestand ?? [], { suche, ablauf, lagerart }), [daten, suche, ablauf, lagerart]);
+  const zeilen = useMemo(() => bestandFiltern(daten?.bestand ?? [], { suche, ablauf, lagerart, lagerort: lagerortFilter }), [daten, suche, ablauf, lagerart, lagerortFilter]);
   // Bestand nach Kategorie (Wunsch Dominik 08.12.2026); eine geänderte Kategorie zählt nach dem Nachladen.
   const gruppen = useMemo(() => bestandNachKategorie(zeilen, daten?.kategorien ?? []), [zeilen, daten]);
   const kpi = kennzahlen(daten?.bestand ?? []);
@@ -90,6 +95,7 @@ export default function Lager() {
       ),
     },
     { key: "lagerung", label: "Lagerung", render: (r) => (r.lagerung as string | null) ?? "[Lagerung]" },
+    { key: "lagerort", label: "Lagerort", render: (r) => (r.lagerort as string | null) ?? <span className="pl-muted">kein Lagerort</span> },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
     { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number, r.einheit as string) },
     {
@@ -169,7 +175,7 @@ export default function Lager() {
         <KpiTile label="Abgelaufen" value={daten ? formatZahl(kpi.abgelaufen) : warten} detail="Beutel im Lager nach dem Verbrauchsdatum; zählen nicht zum Bestand" />
       </div>
 
-      <div className="pl-grid-3 pl-print-hide">
+      <div className="pl-grid-4 pl-print-hide">
         <TextField id="lager-suche" type="search" label="Produkt suchen" value={suche} onChange={(e) => setSuche(wert(e))} placeholder="Name, Produktnummer oder Kategorie" />
         <div>
           <div className="pl-label">Ablauf</div>
@@ -186,6 +192,13 @@ export default function Lager() {
           value={lagerart}
           onChange={setLagerart}
           options={[{ value: "", label: "Alle Lagerarten" }, ...LAGERARTEN.map((l) => ({ value: l, label: l }))]}
+        />
+        <Select
+          id="lager-lagerort"
+          label="Lagerort"
+          value={lagerortFilter}
+          onChange={setLagerortFilter}
+          options={[{ value: "", label: "Alle Lagerorte" }, ...(lagerorte ?? []).map((o) => ({ value: o.id, label: o.name })), { value: "ohne", label: "Ohne Lagerort" }]}
         />
       </div>
 
@@ -205,7 +218,7 @@ export default function Lager() {
               ))}
             </div>
           ) : daten.bestand.length ? (
-            <EmptyState title="Kein Produkt für diese Filter" actionLabel="Filter zurücksetzen" onAction={() => { setSuche(""); setAblauf(""); setLagerart(""); }} />
+            <EmptyState title="Kein Produkt für diese Filter" actionLabel="Filter zurücksetzen" onAction={() => { setSuche(""); setAblauf(""); setLagerart(""); setLagerortFilter(""); }} />
           ) : (
             <EmptyState title="Das Lager ist leer" text="Bestand entsteht, wenn im Küchenpass Etiketten angelegt werden, oder mit «Produkt einlagern»." />
           )
@@ -222,6 +235,7 @@ export default function Lager() {
           meta={`${gewaehlt.produkt_code ?? ""} · ${formatZahl(beutel.length)} Beutel im Lager; die zuerst ablaufenden zuoberst`}
           actions={
             <>
+              <Button onClick={() => setLagerortAendern(gewaehlt)}>Lagerort ändern</Button>
               <Button onClick={() => setKategorieAendern(gewaehlt)}>Kategorie ändern</Button>
               <Button onClick={() => setWahl(null)}>Schliessen</Button>
             </>
@@ -272,6 +286,17 @@ export default function Lager() {
           bedarf={daten?.bedarf ?? []}
           onClose={() => setEinlagern(false)}
           onErstellt={(text) => {
+            melden(text);
+            neuLaden();
+          }}
+        />
+      ) : null}
+      {lagerortAendern ? (
+        <LagerortDialog
+          key={lagerortAendern.produkt_id}
+          zeile={lagerortAendern}
+          onClose={() => setLagerortAendern(null)}
+          onGeaendert={(text) => {
             melden(text);
             neuLaden();
           }}
@@ -528,6 +553,58 @@ function KategorieDialog({ zeile, onClose, onGeaendert }: { zeile: Bestand; onCl
         />
       ) : (
         <Skeleton variant="zeile" label="Kategorien werden geladen" />
+      )}
+    </Dialog>
+  );
+}
+
+function LagerortDialog({ zeile, onClose, onGeaendert }: { zeile: Bestand; onClose: () => void; onGeaendert: (text: string) => void }) {
+  const [offen, setOffen] = useState(true);
+  const orte = useLagerorte();
+  const [lagerort, setLagerort] = useState(zeile.lagerort_id ?? "");
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [speichert, setSpeichert] = useState(false);
+
+  async function speichern() {
+    if (lagerort === (zeile.lagerort_id ?? "")) return setOffen(false);
+    setSpeichert(true);
+    setFehler(null);
+    const r = await supabase.from("produkt").update({ lagerort_id: lagerort || null }).eq("id", zeile.produkt_id ?? "").select("id");
+    setSpeichert(false);
+    if (r.error) return setFehler(fehlerText(r.error));
+    if (!r.data.length) return setFehler("Nicht gespeichert: Den Lagerort dürfen nur Planer und Admins ändern.");
+    const name = orte?.find((o) => o.id === lagerort)?.name;
+    onGeaendert(`${zeile.produkt ?? "Produkt"}: ${name ? `Lagerort ist jetzt «${name}».` : "kein Lagerort mehr."}`);
+    setOffen(false);
+  }
+
+  return (
+    <Dialog
+      open={offen}
+      id="lagerort-aendern"
+      title="Lagerort ändern"
+      meta={`${zeile.produkt ?? "[Produkt]"} · ${zeile.produkt_code ?? "[Produkt]"}`}
+      onClose={onClose}
+      onCancel={(e) => speichert && e.preventDefault()}
+      actions={
+        <>
+          <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
+          <Button variant="primary" onClick={speichern} disabled={speichert || !orte}>{speichert ? "Wird gespeichert …" : "Speichern"}</Button>
+        </>
+      }
+    >
+      {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
+      {orte ? (
+        <Select
+          id="lager-lagerort-aendern"
+          label="Lagerort"
+          value={lagerort}
+          onChange={setLagerort}
+          hint="Wo das Produkt normalerweise steht. Gilt für alle Beutel des Produkts, auch in der Systemzuteilung; das Etikett bleibt gleich. Die Liste der Orte pflegst du unter Temperatur."
+          options={lagerortOptionen(orte, passendeArten(zeile.lagerung), lagerort || null)}
+        />
+      ) : (
+        <Skeleton variant="zeile" label="Lagerorte werden geladen" />
       )}
     </Dialog>
   );
