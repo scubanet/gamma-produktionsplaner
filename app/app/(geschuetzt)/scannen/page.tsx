@@ -469,7 +469,7 @@ export default function Scannen() {
 
   /** Standort der Kiste, Palette oder des Rollwagens setzen (leer = entfernen). Nur mit Netz. */
   async function standortSetzen(code: string, lagerort: string) {
-    const r = await supabase.rpc("kiste_standort_setzen", { p_kiste: code, p_lagerort: lagerort || null });
+    const r = await supabase.rpc("kiste_standort_setzen", { p_kiste: code, p_lagerort: (lagerort || null) as string });
     if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Das geht nur mit Netz." : fehlerText(r.error) });
     const a = r.data as unknown as Ergebnis;
     zeigen(a);

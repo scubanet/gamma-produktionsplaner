@@ -2197,7 +2197,6 @@ export type Database = {
       }
       kiste: {
         Row: {
-          lagerort_id: string | null
           auf_traeger_id: string | null
           beipack_zu_id: string | null
           bemerkung: string | null
@@ -2208,6 +2207,7 @@ export type Database = {
           erstellt_von: string | null
           gebinde_id: string | null
           id: string
+          lagerort_id: string | null
           laufnummer: number
           produkt_id: string | null
           service_id: string
@@ -2216,7 +2216,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          lagerort_id?: string | null
           auf_traeger_id?: string | null
           beipack_zu_id?: string | null
           bemerkung?: string | null
@@ -2227,6 +2226,7 @@ export type Database = {
           erstellt_von?: string | null
           gebinde_id?: string | null
           id?: string
+          lagerort_id?: string | null
           laufnummer: number
           produkt_id?: string | null
           service_id: string
@@ -2234,7 +2234,6 @@ export type Database = {
           zustand?: string
         }
         Update: {
-          lagerort_id?: string | null
           auf_traeger_id?: string | null
           beipack_zu_id?: string | null
           bemerkung?: string | null
@@ -2245,6 +2244,7 @@ export type Database = {
           erstellt_von?: string | null
           gebinde_id?: string | null
           id?: string
+          lagerort_id?: string | null
           laufnummer?: number
           produkt_id?: string | null
           service_id?: string
@@ -2328,6 +2328,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "gebinde"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
           },
           {
             foreignKeyName: "kiste_produkt_id_fkey"
@@ -3671,6 +3685,232 @@ export type Database = {
           },
         ]
       }
+      mep_mitnehmen: {
+        Row: {
+          geaendert_am: string
+          geaendert_von: string | null
+          id: string
+          kuerzel: string | null
+          menge: string | null
+          service_id: string
+          was: string
+        }
+        ComputedFields: never
+        Insert: {
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          menge?: string | null
+          service_id: string
+          was: string
+        }
+        Update: {
+          geaendert_am?: string
+          geaendert_von?: string | null
+          id?: string
+          kuerzel?: string | null
+          menge?: string | null
+          service_id?: string
+          was?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "mep_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+        ]
+      }
+      mep_mitnehmen_haken: {
+        Row: {
+          erledigt_am: string
+          erledigt_von: string | null
+          kuerzel: string | null
+          schluessel: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          kuerzel?: string | null
+          schluessel: string
+          service_id: string
+        }
+        Update: {
+          erledigt_am?: string
+          erledigt_von?: string | null
+          kuerzel?: string | null
+          schluessel?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "mep_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "mep_mitnehmen_haken_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+        ]
+      }
       offener_punkt: {
         Row: {
           erledigt: boolean
@@ -4330,27 +4570,27 @@ export type Database = {
       }
       produkt: {
         Row: {
-          lagerort_id: string | null
           erstellt_am: string
           id: string
           kategorie: string | null
+          lagerort_id: string | null
           name: string
           nr: number
         }
         ComputedFields: never
         Insert: {
-          lagerort_id?: string | null
           erstellt_am?: string
           id?: string
           kategorie?: string | null
+          lagerort_id?: string | null
           name: string
           nr?: number
         }
         Update: {
-          lagerort_id?: string | null
           erstellt_am?: string
           id?: string
           kategorie?: string | null
+          lagerort_id?: string | null
           name?: string
           nr?: number
         }
@@ -4368,6 +4608,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "kategorie_mit_preis"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
           },
         ]
       }
@@ -9072,7 +9326,6 @@ export type Database = {
       }
       komponente_zuteilung: {
         Row: {
-          lagerort_id: string | null
           ab_lager: boolean | null
           bemerkung: string | null
           cf_stufe: number | null
@@ -9086,6 +9339,7 @@ export type Database = {
           lager_tage: number | null
           lager_tk: boolean | null
           lager_trocken: boolean | null
+          lagerort_id: string | null
           name: string | null
           nur_vor_ort: boolean | null
           posten: string | null
@@ -9110,6 +9364,7 @@ export type Database = {
           lager_tage?: number | null
           lager_tk?: boolean | null
           lager_trocken?: boolean | null
+          lagerort_id?: never
           name?: string | null
           nur_vor_ort?: never
           posten?: string | null
@@ -9133,6 +9388,7 @@ export type Database = {
           lager_tage?: number | null
           lager_tk?: boolean | null
           lager_trocken?: boolean | null
+          lagerort_id?: never
           name?: string | null
           nur_vor_ort?: never
           posten?: string | null
@@ -9210,8 +9466,6 @@ export type Database = {
       }
       ladeliste: {
         Row: {
-          standort: string | null
-          standort_id: string | null
           abgehakt: string | null
           anlass: string | null
           anlass_id: string | null
@@ -9243,6 +9497,8 @@ export type Database = {
           service: string | null
           service_id: string | null
           sicherheitskontrolle: boolean | null
+          standort: string | null
+          standort_id: string | null
           tara_kg: number | null
           titel: string | null
           traeger: boolean | null
@@ -9622,13 +9878,13 @@ export type Database = {
       }
       lager_bestand: {
         Row: {
-          lagerort: string | null
-          lagerort_id: string | null
           beutel: number | null
           beutel_abgelaufen: number | null
           einheit: string | null
           fruehestes_datum: string | null
           kategorie: string | null
+          lagerort: string | null
+          lagerort_id: string | null
           lagerung: string | null
           menge: number | null
           menge_abgelaufen: number | null
@@ -9658,8 +9914,6 @@ export type Database = {
       }
       lager_einheit: {
         Row: {
-          lagerort: string | null
-          lagerort_id: string | null
           abgelaufen: boolean | null
           aufgetaut_am: string | null
           charge_id: string | null
@@ -9674,6 +9928,8 @@ export type Database = {
           kategorie: string | null
           komponente_id: string | null
           lagereinheit_id: string | null
+          lagerort: string | null
+          lagerort_id: string | null
           lagerung: string | null
           laufnummer: number | null
           menge: number | null
@@ -9781,6 +10037,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "kategorie_mit_preis"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
           },
         ]
       }
@@ -13632,10 +13902,6 @@ export type Database = {
         Returns: string
       }
       kiste_abladen: { Args: { p_kiste: string }; Returns: Json }
-      kiste_standort_setzen: {
-        Args: { p_kiste: string; p_lagerort: string | null }
-        Returns: Json
-      }
       kiste_anlegen_intern: {
         Args: { p_benutzer: string; p_gebinde: string; p_service: string }
         Returns: {
@@ -13649,6 +13915,7 @@ export type Database = {
           erstellt_von: string | null
           gebinde_id: string | null
           id: string
+          lagerort_id: string | null
           laufnummer: number
           produkt_id: string | null
           service_id: string
@@ -13672,6 +13939,10 @@ export type Database = {
         Returns: Json
       }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
+      kiste_standort_setzen: {
+        Args: { p_kiste: string; p_lagerort: string }
+        Returns: Json
+      }
       kiste_titel: {
         Args: { p_art: string; p_laufnummer: number }
         Returns: string
