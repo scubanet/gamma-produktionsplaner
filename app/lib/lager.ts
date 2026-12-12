@@ -2,6 +2,7 @@
 // (Views lager_bestand, lager_einheit, lager_bedarf); hier wird gefiltert, Text gebildet und die Eingabe geprüft.
 import type { Database } from "./database.types";
 import { formatDatum } from "./format";
+import { passtLagerort } from "./lagerort";
 
 type V = Database["public"]["Views"];
 export type Bestand = V["lager_bestand"]["Row"];
@@ -32,11 +33,12 @@ export function ablaufStatus(tage: number | null): "critical" | "warn" | "ok" | 
 /** «Welle 2» oder «ohne Welle eingelagert». */
 export const herkunftText = (e: Pick<Einheit, "welle_nr">): string => (e.welle_nr ? `Welle ${e.welle_nr}` : "ohne Welle eingelagert");
 
-export function bestandFiltern(zeilen: Bestand[], f: { suche: string; ablauf: Ablauf; lagerart?: string }): Bestand[] {
+export function bestandFiltern(zeilen: Bestand[], f: { suche: string; ablauf: Ablauf; lagerart?: string; lagerort?: string }): Bestand[] {
   const suche = f.suche.trim().toLocaleLowerCase("de-CH");
   return zeilen.filter((z) => {
-    if (suche && !`${z.produkt ?? ""} ${z.produkt_code ?? ""} ${z.kategorie ?? ""}`.toLocaleLowerCase("de-CH").includes(suche)) return false;
+    if (suche && !`${z.produkt ?? ""} ${z.produkt_code ?? ""} ${z.kategorie ?? ""} ${z.lagerort ?? ""}`.toLocaleLowerCase("de-CH").includes(suche)) return false;
     if (f.lagerart && !(z.lagerung ?? "").split(", ").includes(f.lagerart)) return false;
+    if (f.lagerort && !passtLagerort(z.lagerort_id, f.lagerort)) return false;
     if (f.ablauf === "abgelaufen" && !(z.beutel_abgelaufen ?? 0)) return false;
     if (f.ablauf === "bald" && !(z.tage_bis_ablauf !== null && z.tage_bis_ablauf <= BALD_TAGE)) return false;
     return true;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf } from "../lib/lager";
 
 const b = (p: Partial<Bestand>): Bestand => ({
-  beutel: 4, beutel_abgelaufen: 0, einheit: "kg", fruehestes_datum: "2026-12-29", kategorie: "Sauce", lagerung: "0–2 °C", menge: 8, menge_abgelaufen: 0,
+  beutel: 4, beutel_abgelaufen: 0, einheit: "kg", lagerort: null, lagerort_id: null, fruehestes_datum: "2026-12-29", kategorie: "Sauce", lagerung: "0–2 °C", menge: 8, menge_abgelaufen: 0,
   produkt: "Portweinjus", produkt_code: "P0123", produkt_id: "p1", produkt_nr: 123, tage_bis_ablauf: 9, ...p,
 });
 

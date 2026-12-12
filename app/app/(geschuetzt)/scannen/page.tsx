@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, Dialog, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import TransportMessen from "@/components/TransportMessen";
+import { useLagerorte } from "@/components/useLagerorte";
+import { lagerortOptionen } from "@/lib/lagerort";
 import PackStand from "@/components/packen/PackStand";
 import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
@@ -125,6 +127,9 @@ export default function Scannen() {
   const [traegerAktiv, setTraegerAktiv] = useState("");
   const [letzteKiste, setLetzteKiste] = useState<KisteStand | null>(null);
   const [oeffnenGrund, setOeffnenGrund] = useState<string | null>(null);
+  // Standort (Lagerort) der aktiven Kiste, Palette oder des Rollwagens: offene Auswahl oder null.
+  const [standortWahl, setStandortWahl] = useState<string | null>(null);
+  const lagerorte = useLagerorte();
   const [stichproben, setStichproben] = useState<Stichprobe[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const letzter = useRef<{ text: string; zeit: number } | null>(null);
@@ -462,6 +467,16 @@ export default function Scannen() {
     void standLaden(spielId);
   }
 
+  /** Standort der Kiste, Palette oder des Rollwagens setzen (leer = entfernen). Nur mit Netz. */
+  async function standortSetzen(code: string, lagerort: string) {
+    const r = await supabase.rpc("kiste_standort_setzen", { p_kiste: code, p_lagerort: (lagerort || null) as string });
+    if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Das geht nur mit Netz." : fehlerText(r.error) });
+    const a = r.data as unknown as Ergebnis;
+    zeigen(a);
+    if (a.farbe !== "rot") setStandortWahl(null);
+    void standLaden(spielId);
+  }
+
   /** Vorgemerkte Beutel ausbuchen (Grund «nicht produziert»), einen nach dem anderen. Was die Datenbank ablehnt, bleibt mit ihrer Meldung in der Liste. */
   async function etikettenLoeschen() {
     setLoescht(true);
@@ -517,6 +532,9 @@ export default function Scannen() {
   }
 
   const aktiveKiste = stand?.vorrat.kisten.find((k) => k.code === aktiv) ?? null;
+  // Kiste, Palette oder Rollwagen, deren Standort sich gerade setzen lässt (Packen: aktive Kiste, Aufladen: Ladungsträger).
+  const standortCode = modus === "packen" ? aktiveKiste?.code ?? null : modus === "aufladen" ? traegerAktiv || null : null;
+  const standortJetzt = standortCode ? stand?.lade.find((l) => l.code === standortCode) ?? null : null;
   const hervorPosition = stand?.positionen.find((p) => p.position === hervor) ?? null;
   const wartend = offen.filter((s) => s.art === "einpacken" && s.kiste === aktiv).length;
   const fehlend = useMemo(() => (stand && kistenStufe ? kistenOffen(stand.vorrat, offen, kistenStufe) : []), [stand, offen, kistenStufe]);
@@ -897,7 +915,7 @@ export default function Scannen() {
     modus === "packen"
       ? `${aktiveKiste ? `${kisteTitel(aktiveKiste)} · ${formatZahl(aktiveKiste.beutel + wartend)} Beutel` : "Keine Kiste"}${stand?.fortschritt ? ` · ${fortschrittText(stand.fortschritt)}` : ""}`
       : modus === "aufladen"
-        ? `${aktiverTraeger ? `${kisteTitel(aktiverTraeger)} · ${ladeInhalt(aktiverTraeger)} · ${gewichtTraeger(aktiverTraeger)}${aktiverTraeger.eingerollt_am ? " · eingerollt" : ""}` : "Kein Rollwagen, keine Palette"}${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
+        ? `${aktiverTraeger ? `${kisteTitel(aktiverTraeger)} · ${ladeInhalt(aktiverTraeger)} · ${gewichtTraeger(aktiverTraeger)}${aktiverTraeger.eingerollt_am ? " · eingerollt" : ""}${aktiverTraeger.standort ? ` · ${aktiverTraeger.standort}` : ""}` : "Kein Rollwagen, keine Palette"}${temperaturOffen ? ` · ${temperaturOffen}` : ""}`
       : kistenStufe && stand
         ? (() => {
             const alle = stand.vorrat.kisten.filter((k) => k.zustand !== "aufgeloest");
@@ -972,6 +990,7 @@ export default function Scannen() {
                   <Button variant="primary" onClick={() => void traegerAktion("einrollen")}>Eingerollt</Button>
                 )
               ) : null}
+              {standortCode ? <Button onClick={() => setStandortWahl((w) => (w === null ? standortJetzt?.standort_id ?? "" : null))}>Standort</Button> : null}
               <Button onClick={() => void traegerAnlegen("rollwagen")}>Neuer Rollwagen</Button>
               <Button onClick={() => void traegerAnlegen("palette")}>Neue Palette</Button>
             </>
@@ -984,6 +1003,9 @@ export default function Scannen() {
           {modus === "packen" ? <Button onClick={() => setNeueKiste((v) => !v)}>Neue Kiste</Button> : null}
           {modus === "packen" && aktiveKiste && !aktiveKiste.traeger && !aktiveKiste.beipack_zu_code && aktiveKiste.zustand === "offen" ? (
             <Button ariaLabel={`Beipack zu ${kisteTitel(aktiveKiste)} anlegen`} onClick={() => void beipackAnlegen()}>Beipack</Button>
+          ) : null}
+          {modus === "packen" && standortCode ? (
+            <Button ariaLabel={`Standort von ${aktiveKiste ? kisteTitel(aktiveKiste) : "Kiste"}`} onClick={() => setStandortWahl((w) => (w === null ? standortJetzt?.standort_id ?? "" : null))}>Standort</Button>
           ) : null}
           {scanModus || modus === "aufladen" ? (
             <Button onClick={() => { setAnsicht("fehlt"); void standLaden(spielId); }}>{modus === "packen" ? "Packliste" : "Liste"}</Button>
@@ -1023,6 +1045,22 @@ export default function Scannen() {
           <div className="pl-actions">
             <Button variant="primary" type="submit" disabled={!oeffnenGrund.trim()}>Öffnen</Button>
             <Button onClick={() => setOeffnenGrund(null)}>Abbrechen</Button>
+          </div>
+        </form>
+      ) : null}
+      {standortCode && standortWahl !== null ? (
+        <form className="pl-scan__eingabe pl-stack" onSubmit={(e) => { e.preventDefault(); void standortSetzen(standortCode, standortWahl); }}>
+          <Select
+            id="scannen-standort"
+            label={`Standort von ${standortJetzt ? kisteTitel(standortJetzt) : standortCode}`}
+            value={standortWahl}
+            onChange={setStandortWahl}
+            hint="Wo die Kiste, die Palette oder der Rollwagen jetzt steht. Freiwillig, kommt nicht aufs Etikett."
+            options={lagerortOptionen(lagerorte ?? [], [], standortWahl || null).map((o) => (o.value ? o : { ...o, label: "Kein Standort" }))}
+          />
+          <div className="pl-actions">
+            <Button variant="primary" type="submit">Speichern</Button>
+            <Button onClick={() => setStandortWahl(null)}>Abbrechen</Button>
           </div>
         </form>
       ) : null}

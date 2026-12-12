@@ -29,6 +29,7 @@ export default function PackStand({ lade, positionen, fortschritt, kontrolle, ak
   const spalten = [
     { key: "titel", label: "Kiste", subKey: "code", render: (r: Record<string, unknown>) => `${r.beipack_zu_titel ? "↳ " : ""}${kisteTitel(r as Lade)}${r.beipack_zu_titel ? ` (Beipack zu ${r.beipack_zu_titel})` : ""}` },
     { key: "inhalt", label: "Inhalt", render: (r: Record<string, unknown>) => ladeInhalt(r as Lade) },
+    { key: "standort", label: "Standort", render: (r: Record<string, unknown>) => (r.standort as string | null) ?? "–" },
     { key: "gewicht", label: "Gewicht", numeric: true, render: (r: Record<string, unknown>) => (r.brutto_kg === null ? "[Gewicht]" : `${formatZahl(r.brutto_kg as number, 2)} kg`) },
     kontrolle
       ? { key: "kontrolliert_am", label: "Kontrolle", render: (r: Record<string, unknown>) => (r.kontrolliert_am ? <StatusPill status="ok">kontrolliert</StatusPill> : <StatusPill status="info">fehlt noch</StatusPill>) }
