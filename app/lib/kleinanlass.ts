@@ -3,6 +3,7 @@
 // (View produktion_checkliste_anlass); hier wird nur gruppiert, gefiltert und Text gebildet.
 import type { Database } from "./database.types";
 import { formatDatum } from "./format";
+import { imArchiv } from "./leitstand";
 import type { PassFilter } from "./kueche";
 import { suchen } from "./suche";
 
@@ -39,13 +40,14 @@ export function heuteZuerich(jetzt = new Date()): string {
 
 /**
  * Kleinanlässe für den Pass: nach Produktionstag (ohne Datum zuletzt), Zeilen nach Kategorie und Name.
- * Vergangene Anlässe fallen NACHLAUF_TAGE nach dem Anlass weg; Anlässe ohne Datum bleiben stehen.
+ * Durchgeführte und abgerechnete Anlässe (Archiv) fallen sofort weg (Dominik, 13.12.2026); die übrigen
+ * NACHLAUF_TAGE nach dem Anlass. Anlässe ohne Datum bleiben stehen.
  * Bis dahin stehen sie hinter den kommenden, damit der Pass mit dem nächsten Anlass öffnet, nicht mit dem von gestern.
  */
 export function passAnlaesse(zeilen: AnlassZeile[], heute: string): PassAnlass[] {
   const m = new Map<string, PassAnlass>();
   for (const z of zeilen) {
-    if (!z.anlass_id || !z.komponente_id) continue;
+    if (!z.anlass_id || !z.komponente_id || imArchiv({ status: z.anlass_status ?? undefined })) continue;
     const a = m.get(z.anlass_id) ?? {
       anlassId: z.anlass_id,
       nummer: z.anlass_nummer,

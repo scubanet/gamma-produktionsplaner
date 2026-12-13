@@ -65,12 +65,13 @@ function Seite() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from("service_auswahl").select("*").order("datum", { nullsFirst: false }).order("reihenfolge"),
+      // Nur offene Anlässe (Option, Bestätigt): Durchgeführte sind abgeschlossen und erscheinen hier nicht mehr
+      // (Dominik, 13.12.2026). Rückschub und offene Kisten laufen weiter über Scannen.
+      supabase.from("service_auswahl").select("*").in("anlass_status", ["option", "bestaetigt"]).order("datum", { nullsFirst: false }).order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
     ]).then(
       ([s, g]) => {
         if (s.error || g.error) return setFehler(fehlerText(s.error ?? g.error));
-        // Ohne Offerten und ohne abgeschlossene Anlässe (View service_auswahl).
         setSpiele(auswahlAus(s.data ?? []));
         setGebinde(g.data ?? []);
       },
