@@ -8,7 +8,7 @@ import { useLagerorte } from "@/components/useLagerorte";
 import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import {
   ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, GRUENDE, herkunftText, heuteSchweiz, kennzahlen, produktCode, BALD_TAGE, LAGERARTEN,
   type Ablauf, type Bestand, type Einheit, type EinlagernFormular, type LagerBedarf,
@@ -97,7 +97,7 @@ export default function Lager() {
     { key: "lagerung", label: "Lagerung", render: (r) => (r.lagerung as string | null) ?? "[Lagerung]" },
     { key: "lagerort", label: "Lagerort", render: (r) => (r.lagerort as string | null) ?? <span className="pl-muted">kein Lagerort</span> },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
-    { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number, r.einheit as string) },
+    { key: "menge", label: "Menge", numeric: true, render: (r) => formatMengeLesbar(r.menge as number, r.einheit as string) },
     {
       key: "fruehestes_datum",
       label: "Frühestes Verbrauchsdatum",
@@ -115,13 +115,13 @@ export default function Lager() {
       key: "beutel_abgelaufen",
       label: "Davon abgelaufen",
       numeric: true,
-      render: (r) => ((r.beutel_abgelaufen as number) ? <StatusPill status="critical">{`${formatZahl(r.beutel_abgelaufen as number)} · ${formatMenge(r.menge_abgelaufen as number, r.einheit as string)}`}</StatusPill> : "–"),
+      render: (r) => ((r.beutel_abgelaufen as number) ? <StatusPill status="critical">{`${formatZahl(r.beutel_abgelaufen as number)} · ${formatMengeLesbar(r.menge_abgelaufen as number, r.einheit as string)}`}</StatusPill> : "–"),
     },
   ];
 
   const beutelSpalten: DataTableColumn[] = [
     { key: "seriennummer", label: "Seriennummer", render: (r) => <span className="pl-mono">{r.seriennummer as string}</span> },
-    { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number, r.einheit as string) },
+    { key: "menge", label: "Menge", numeric: true, render: (r) => formatMengeLesbar(r.menge as number, r.einheit as string) },
     { key: "produziert_am", label: "Produziert", numeric: true, render: (r) => <span className={r.datum_annahme ? "pl-assumed" : undefined}>{formatDatum(r.produziert_am as string)}</span> },
     {
       key: "verbrauchen_bis",
@@ -262,8 +262,8 @@ export default function Lager() {
               <DataTable
                 columns={[
                   { key: "produkt", label: "Produkt", subKey: "produkt_code" },
-                  { key: "bedarf", label: "Bedarf", numeric: true, render: (r) => (r.bedarf === null ? "[Menge]" : formatMenge(r.bedarf as number, r.einheit as string)) },
-                  { key: "menge_im_lager", label: "Im Lager", numeric: true, render: (r) => `${formatMenge(r.menge_im_lager as number, r.einheit as string)} · ${formatZahl(r.beutel_im_lager as number)} Beutel` },
+                  { key: "bedarf", label: "Bedarf", numeric: true, render: (r) => (r.bedarf === null ? "[Menge]" : formatMengeLesbar(r.bedarf as number, r.einheit as string)) },
+                  { key: "menge_im_lager", label: "Im Lager", numeric: true, render: (r) => `${formatMengeLesbar(r.menge_im_lager as number, r.einheit as string)} · ${formatZahl(r.beutel_im_lager as number)} Beutel` },
                   { key: "gedeckt", label: "Stand", render: (r) => (r.gedeckt === null ? "[Menge]" : <StatusPill status={r.gedeckt ? "ok" : "info"}>{r.gedeckt ? "gedeckt" : "fehlt noch"}</StatusPill>) },
                   { key: "herleitung", label: "Herleitung", detail: true, render: (r) => <span className="pl-small">{r.herleitung as string}</span> },
                 ]}
@@ -464,7 +464,7 @@ function AusbuchenDialog({ einheit, onClose, onAusgebucht }: { einheit: Einheit;
       open={offen}
       id="ausbuchen"
       title={`Beutel ${einheit.seriennummer} ausbuchen?`}
-      meta={`${einheit.produkt ?? "[Produkt]"} · ${formatMenge(einheit.menge, einheit.einheit)} · verbrauchen bis ${formatDatum(einheit.verbrauchen_bis)}`}
+      meta={`${einheit.produkt ?? "[Produkt]"} · ${formatMengeLesbar(einheit.menge, einheit.einheit)} · verbrauchen bis ${formatDatum(einheit.verbrauchen_bis)}`}
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={

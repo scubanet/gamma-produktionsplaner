@@ -6,7 +6,7 @@ import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, Segmented
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import { darf } from "@/lib/stufe";
 import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
@@ -145,8 +145,8 @@ function Seite() {
 
   const zeilenSpalten: DataTableColumn[] = [
     { key: "produkt", label: "Produkt", subKey: "produkt_code" },
-    { key: "soll", label: "Soll", numeric: true, render: (r) => (r.status === "zusaetzlich" ? "–" : formatMenge(r.soll as number | null, r.einheit as string)) },
-    { key: "ist", label: "Ist", numeric: true, render: (r) => formatMenge(r.ist as number, r.einheit as string) },
+    { key: "soll", label: "Soll", numeric: true, render: (r) => (r.status === "zusaetzlich" ? "–" : formatMengeLesbar(r.soll as number | null, r.einheit as string)) },
+    { key: "ist", label: "Ist", numeric: true, render: (r) => formatMengeLesbar(r.ist as number, r.einheit as string) },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
     { key: "kisten", label: "Kisten", numeric: true, render: (r) => formatZahl(r.kisten as number) },
     {
@@ -370,7 +370,7 @@ function Seite() {
                   <DataTable
                     columns={[
                       { key: "seriennummer", label: "Seriennummer", render: (r) => <span className="pl-mono">{r.seriennummer as string}</span> },
-                      { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number, r.einheit as string) },
+                      { key: "menge", label: "Menge", numeric: true, render: (r) => formatMengeLesbar(r.menge as number, r.einheit as string) },
                       { key: "bis", label: "Verbrauchen bis", numeric: true, render: (r) => formatDatum((r.charge as Beutel["charge"])?.verbrauchen_bis ?? null) },
                       { key: "klaeren", label: "Stand", render: (r) => (r.klaeren ? <StatusPill status="warn">zu klären</StatusPill> : "–") },
                       {
@@ -479,7 +479,7 @@ function Seite() {
                   <DataTable
                     columns={[
                       { key: "komponente", label: "Komponente", subKey: "kategorie" },
-                      { key: "menge", label: "Bedarf", numeric: true, render: (r) => formatMenge(r.menge as number | null, r.einheit as string) },
+                      { key: "menge", label: "Bedarf", numeric: true, render: (r) => formatMengeLesbar(r.menge as number | null, r.einheit as string) },
                       { key: "grund", label: "Grund" },
                     ]}
                     rows={d.ohne.map((x) => ({ ...x, id: `${x.komponente_id}-${x.einheit}` }))}

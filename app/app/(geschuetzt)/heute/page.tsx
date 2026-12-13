@@ -494,6 +494,7 @@ export default function Heute() {
           komponenteId={einplanen.z.komponente_id}
           komponente={einplanen.z.titel}
           einheit={einplanen.z.einheit}
+          zeileMenge={mengeVon(einplanen.z)}
           onClose={() => setEinplanen(null)}
           onGeaendert={() => void laden(tag)}
         />

@@ -5,7 +5,7 @@ import { Button, Checkbox, Dialog, Notice, Skeleton, TextField } from "@/lib/pla
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import type { EtikettGrundlage } from "@/lib/etikett";
-import { formatMenge } from "@/lib/format";
+import { formatMengeLesbar } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import {
   balkenBreite, erfassenArgumente, fertigVorschlag, teilMenge, teilZeile,
@@ -105,7 +105,7 @@ export function TeilproduktionDialog({ herkunft, komponenteId, komponente, einhe
     const r = await supabase.rpc("teilproduktion_erfassen", erfassenArgumente(herkunft, komponenteId, m, einheit, tag, heute, fertigWert));
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
-    setMeldung(`${formatMenge(m, einheit)} gespeichert${fertigWert ? `, ${komponente} ist abgehakt` : ""}. Etiketten für diese Teilmenge unten in der Liste.`);
+    setMeldung(`${formatMengeLesbar(m, einheit)} gespeichert${fertigWert ? `, ${komponente} ist abgehakt` : ""}. Etiketten für diese Teilmenge unten in der Liste.`);
     setMenge("");
     setFertig(null);
     await laden();
@@ -128,7 +128,7 @@ export function TeilproduktionDialog({ herkunft, komponenteId, komponente, einhe
       open={offen}
       id="teilproduktion"
       title={`Teilmengen: ${komponente}`}
-      meta={`${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · Bedarf ${formatMenge(stand?.bedarf ?? bedarf, einheit)}`}
+      meta={`${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · Bedarf ${formatMengeLesbar(stand?.bedarf ?? bedarf, einheit)}`}
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={
@@ -149,7 +149,7 @@ export function TeilproduktionDialog({ herkunft, komponenteId, komponente, einhe
         <>
           <div>
             <div className="pl-list-row">
-              <span className="pl-lead">{stand?.stand_text ?? `Noch nichts produziert, Bedarf ${formatMenge(bedarf, einheit)}`}</span>
+              <span className="pl-lead">{stand?.stand_text ?? `Noch nichts produziert, Bedarf ${formatMengeLesbar(bedarf, einheit)}`}</span>
             </div>
             <span className="pl-progress" role="progressbar" aria-label={`${komponente} produziert`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={balkenBreite(stand ?? undefined)}>
               <span className="pl-progress__bar" style={{ width: `${balkenBreite(stand ?? undefined)}%` }} />
