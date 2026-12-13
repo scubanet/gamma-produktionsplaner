@@ -2212,6 +2212,7 @@ export type Database = {
           produkt_id: string | null
           service_id: string
           traeger: boolean
+          voll_am: string | null
           zustand: string
         }
         ComputedFields: never
@@ -2231,6 +2232,7 @@ export type Database = {
           produkt_id?: string | null
           service_id: string
           traeger?: boolean
+          voll_am?: string | null
           zustand?: string
         }
         Update: {
@@ -2249,6 +2251,7 @@ export type Database = {
           produkt_id?: string | null
           service_id?: string
           traeger?: boolean
+          voll_am?: string | null
           zustand?: string
         }
         Relationships: [
@@ -13935,10 +13938,15 @@ export type Database = {
         Returns: Json
       }
       kiste_aufloesen: { Args: { p_kiste: string }; Returns: Json }
-      kiste_erstellen: {
-        Args: { p_gebinde?: string; p_service: string }
-        Returns: Json
-      }
+      kiste_erstellen:
+        | {
+            Args: { p_gebinde?: string; p_service: string }
+            Returns: Json
+          }
+        | {
+            Args: { p_gebinde: string; p_service: string; p_vorige: string }
+            Returns: Json
+          }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
       kiste_standort_setzen: {
         Args: { p_kiste: string; p_lagerort: string }
@@ -13947,6 +13955,10 @@ export type Database = {
       kiste_titel: {
         Args: { p_art: string; p_laufnummer: number }
         Returns: string
+      }
+      kiste_voll: {
+        Args: { p_kiste: string; p_nochmals?: boolean }
+        Returns: Json
       }
       koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
       komponente_artikel_vorschlag: {
@@ -14307,6 +14319,7 @@ export type Database = {
       zpl_datum: { Args: { p_datum: string }; Returns: string }
       zpl_feld: { Args: { p_max?: number; p_text: string }; Returns: string }
       zpl_kiste: { Args: { p_kiste: string }; Returns: string }
+      zpl_nummern: { Args: { p_nr: number[] }; Returns: string }
       zutat_artikel_loesen: {
         Args: { p_artikel: string; p_schluessel: string }
         Returns: number
