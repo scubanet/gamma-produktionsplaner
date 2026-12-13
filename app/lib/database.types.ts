@@ -13372,6 +13372,7 @@ export type Database = {
           komponente_id: string | null
           letzter_service: string | null
           menge: number | null
+          menge_bekannt: number | null
           nr: number | null
           produktion_am: string | null
           saison_id: string | null
@@ -14016,6 +14017,10 @@ export type Database = {
           bestellen_bis: string
           liefertermin: string
         }[]
+      }
+      menge_lesbar: {
+        Args: { p_einheit: string; p_menge: number }
+        Returns: string
       }
       menge_text: {
         Args: {

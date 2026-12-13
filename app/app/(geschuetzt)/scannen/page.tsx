@@ -14,7 +14,7 @@ import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { etikettenText, kurzText, loeschErgebnis, LOESCH_GRUND, proProdukt, vormerken, type Vorgemerkt } from "@/lib/etiketten-loeschen";
 import { fehlerArt, fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import {
   abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
   auswahlAus, auswahlZusatz, rueckschubStand, rueckschubText, serviceLabel, standText, startService, type AuswahlService,
@@ -687,7 +687,7 @@ export default function Scannen() {
                 columns={[
                   { key: "seriennummer", label: "Seriennummer", render: (r) => <span className="pl-mono">{r.seriennummer as string}</span> },
                   { key: "produkt", label: "Produkt", subKey: "fehler" },
-                  { key: "menge", label: "Menge", numeric: true, render: (r) => formatMenge(r.menge as number | null, r.einheit as string | null) },
+                  { key: "menge", label: "Menge", numeric: true, render: (r) => formatMengeLesbar(r.menge as number | null, r.einheit as string | null) },
                   { key: "verbrauchen_bis", label: "Verbrauchen bis", render: (r) => formatDatum(r.verbrauchen_bis as string | null) },
                   { key: "aktion", label: <span className="pl-sr">Aktionen</span>, render: (r) => <Button ariaLabel={`Beutel ${r.seriennummer as string} aus der Liste entfernen`} disabled={loescht} onClick={() => setLoeschListe((l) => l.filter((v) => v.seriennummer !== r.seriennummer))}>Entfernen</Button> },
                 ]}
@@ -836,7 +836,7 @@ export default function Scannen() {
               <h2 className="pl-section-title">{g.titel} · {g.total - g.offen} von {g.total}</h2>
               {g.positionen.map((p) => {
                 const klassen = ["pl-pass", p.erledigt ? "pl-pass--erledigt" : "", p.position === hervor ? "pl-pass--aktiv" : ""].filter(Boolean).join(" ");
-                const menge = p.art === "beutel" ? null : formatMenge(p.soll, p.einheit);
+                const menge = p.art === "beutel" ? null : formatMengeLesbar(p.soll, p.einheit);
                 return (
                   <div key={p.position} className={klassen} title={p.herleitung ?? undefined}>
                     <div className="pl-pass__haken">
@@ -932,8 +932,8 @@ export default function Scannen() {
             <DataTable
               columns={[
                 { key: "produkt", label: "Produkt", subKey: "produkt_code" },
-                { key: "soll", label: "Soll", numeric: true, render: (r) => formatMenge(r.soll as number | null, r.einheit as string) },
-                { key: "ist", label: "Ist", numeric: true, render: (r) => formatMenge(r.ist as number, r.einheit as string) },
+                { key: "soll", label: "Soll", numeric: true, render: (r) => formatMengeLesbar(r.soll as number | null, r.einheit as string) },
+                { key: "ist", label: "Ist", numeric: true, render: (r) => formatMengeLesbar(r.ist as number, r.einheit as string) },
                 { key: "status", label: "Stand", render: (r) => (r.status === "ohne_soll" ? "[Menge]" : <StatusPill status="info">{standText(r.status as string).text}</StatusPill>) },
               ]}
               rows={offeneProdukte.map((z) => ({ ...z, id: `${z.produkt_id}-${z.einheit}` }))}

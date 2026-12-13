@@ -5,7 +5,7 @@ import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, Tex
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
+import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import { passKonservierung, standText, type PassFilter } from "@/lib/kueche";
 import type { ZuteilungKurz } from "@/lib/produktionsliste";
 import {
@@ -262,7 +262,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                           ) : null}
                         </span>
                         <span className="pl-pass__menge">
-                          {z.menge === null ? `[Menge]${z.zeilen_ohne_menge ? ` (${z.zeilen_ohne_menge} ohne Menge)` : ""}` : formatMenge(z.menge, z.einheit_total)}
+                          {z.menge === null ? `[Menge]${z.zeilen_ohne_menge ? ` (${z.zeilen_ohne_menge} ohne Menge)` : ""}` : formatMengeLesbar(z.menge, z.einheit_total)}
                         </span>
                       </div>
                       {(!fertig || teil) && z.einheit_total && (z.art === "ok" || z.art === "offen") ? (
@@ -319,6 +319,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
           komponenteId={einplanen.komponente_id}
           komponente={einplanen.komponente ?? "[Komponente]"}
           einheit={einplanen.einheit_total}
+          zeileMenge={formatMengeLesbar(einplanen.menge, einplanen.einheit_total)}
           onClose={() => setEinplanen(null)}
         />
       ) : null}

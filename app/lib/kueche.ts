@@ -7,7 +7,7 @@ import { konservierungText, lagerart, type ZuteilungKurz } from "./produktionsli
 import { suchen } from "./suche";
 
 /** Eine Zeile des Küchenpasses: Komponente in einer Welle (nr ≥ 1) oder ohne Welle (nr 0: noch ohne Systemzuteilung, nur vor Ort). */
-export type PassZeile = { komponenteId: string; komponente: string; kategorie: string; menge: number | null; einheit: string | null; nr: number; haltbarBis: string | null; datum?: string | null };
+export type PassZeile = { komponenteId: string; komponente: string; kategorie: string; menge: number | null; mengeBekannt?: number | null; einheit: string | null; nr: number; haltbarBis: string | null; datum?: string | null };
 /** Komponente ohne Welle aus der Produktionsliste der Saison (View produktionsliste). */
 export type OhneWelle = { komponente_id: string | null; komponente: string | null; kategorie: string | null; status: string | null; menge_total: number | null; einheit_total: string | null };
 export type PassWelle = { nr: number; datum: string | null; zeilen: PassZeile[] };
@@ -20,7 +20,7 @@ export function passWellen(vorschlag: Vorschlag[]): PassWelle[] {
     if (!v.komponente_id || v.nr === null) continue;
     const w = m.get(v.nr) ?? { nr: v.nr, datum: null, zeilen: [] };
     if (v.produktion_am && (w.datum === null || v.produktion_am < w.datum)) w.datum = v.produktion_am;
-    w.zeilen.push({ komponenteId: v.komponente_id, komponente: v.komponente ?? "[Komponente]", kategorie: v.kategorie ?? "[Kategorie]", menge: v.menge, einheit: v.einheit_total, nr: v.nr, haltbarBis: v.haltbar_bis });
+    w.zeilen.push({ komponenteId: v.komponente_id, komponente: v.komponente ?? "[Komponente]", kategorie: v.kategorie ?? "[Kategorie]", menge: v.menge, mengeBekannt: v.menge_bekannt ?? null, einheit: v.einheit_total, nr: v.nr, haltbarBis: v.haltbar_bis });
     m.set(v.nr, w);
   }
   return [...m.values()]

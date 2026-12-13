@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, Notice, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMenge } from "@/lib/format";
+import { formatDatum, formatMengeLesbar } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { naechsterArbeitstag, schonEingeplant, terminZeile, type Termin } from "@/lib/termin";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
@@ -13,8 +13,10 @@ type Props = {
   herkunft: TeilHerkunft;
   komponenteId: string;
   komponente: string;
-  /** Einheit der Zeile; eine eingeplante Menge hat dieselbe. Ohne Einheit nur «ganze Menge». */
+  /** Einheit der Zeile; eine eingeplante Menge hat dieselbe. Ohne Einheit nur die ganze Zeile. */
   einheit: string | null;
+  /** Menge der ganzen Zeile zum Anzeigen (z. B. «38.25 kg»), für Termine ohne eigene Menge (Wunsch Dominik 13.12.2026: nie «ganze Menge»). */
+  zeileMenge?: string | null;
   onClose: () => void;
   /** Nach Einplanen oder Löschen: die Seite lädt neu. */
   onGeaendert?: () => void;
@@ -26,7 +28,8 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
  * Produktion einer Zeile auf einen bestimmten Tag einplanen (z. B. nachproduzieren), optional mit Menge.
  * Der Termin erscheint an diesem Tag in «Heute»; abhaken erfasst die Menge als Teilmenge.
  */
-export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, onClose, onGeaendert }: Props) {
+export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, zeileMenge, onClose, onGeaendert }: Props) {
+  const alles = zeileMenge && zeileMenge !== "[Menge]" ? `alles (${zeileMenge})` : "alles";
   const [offen, setOffen] = useState(true);
   const heute = heuteZuerich();
   const [termine, setTermine] = useState<Termin[] | undefined>(undefined);
@@ -76,7 +79,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
       laeuft.current = false;
       return setFehler(fehlerText(r.error));
     }
-    setMeldung(`${komponente} ist auf ${formatDatum(tag)} eingeplant${zeile.menge !== null ? ` (${formatMenge(zeile.menge ?? null, einheit ?? "")})` : ""}.`);
+    setMeldung(`${komponente} ist auf ${formatDatum(tag)} eingeplant${zeile.menge !== null ? ` (${formatMengeLesbar(zeile.menge ?? null, einheit ?? "")})` : ""}.`);
     setMenge("");
     setBemerkung("");
     uebernehmen(await abfragen());
@@ -125,7 +128,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
               {termine.map((t) => (
                 <div key={t.id} className="pl-list-row">
                   <span className="pl-list-row__titel">
-                    {formatDatum(t.tag)} · {t.menge !== null ? formatMenge(t.menge, t.einheit ?? "") : "ganze Menge"}
+                    {formatDatum(t.tag)} · {t.menge !== null ? formatMengeLesbar(t.menge, t.einheit ?? "") : alles}
                     {t.bemerkung ? ` · ${t.bemerkung}` : ""}
                     {t.erledigt_am ? " · erledigt" : ""}
                   </span>
@@ -157,7 +160,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, o
                 numeric
                 value={menge}
                 onChange={(e) => setMenge(wert(e))}
-                hint={einheit ? "leer = ganze Menge der Zeile" : "ohne Einheit nur ganze Menge"}
+                hint={einheit ? `leer = ${alles}` : `ohne Einheit nur ${alles}`}
               />
             </div>
             <TextField id="termin-bemerkung" label="Bemerkung" value={bemerkung} onChange={(e) => setBemerkung(wert(e))} placeholder="z. B. Nachproduktion" />

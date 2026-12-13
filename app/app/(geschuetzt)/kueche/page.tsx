@@ -5,7 +5,7 @@ import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } fro
 import { supabase } from "@/lib/supabase";
 import { saisonAktuell } from "@/lib/saison";
 import { alleSeiten } from "@/lib/seiten";
-import { formatMenge, formatZahl } from "@/lib/format";
+import { formatWellenMenge, formatZahl } from "@/lib/format";
 import { aufgabenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
@@ -351,7 +351,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                             </span>
                           ) : null}
                         </span>
-                        <span className="pl-pass__menge">{formatMenge(z.menge, z.einheit)}</span>
+                        <span className="pl-pass__menge">{formatWellenMenge(z.menge, z.mengeBekannt, z.einheit)}</span>
                       </div>
                       {/* Teilmengen und Termine gibt es nur in einer Welle (Datenbank: welle_nr > 0). */}
                       {(!fertig || teil) && z.einheit && z.nr > 0 ? (
@@ -413,6 +413,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
           komponenteId={einplanen.komponenteId}
           komponente={einplanen.komponente}
           einheit={einplanen.einheit}
+          zeileMenge={formatWellenMenge(einplanen.menge, einplanen.mengeBekannt, einplanen.einheit)}
           onClose={() => setEinplanen(null)}
         />
       ) : null}

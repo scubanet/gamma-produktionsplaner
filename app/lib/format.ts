@@ -19,6 +19,30 @@ export function formatMenge(wert: number | null, einheit: string | null): string
   return `${formatZahl(wert, einheit === "Stk" ? 0 : 2)} ${einheit}`;
 }
 
+/**
+ * Menge zum Lesen in der Küche (Wunsch Dominik 13.12.2026: «Kilo und Gramm oder Liter»), wie menge_lesbar() in der Datenbank:
+ * unter 1 kg in g («450 g»), unter 1 l in dl («4.5 dl»), sonst kg bzw. l mit 2 Stellen; Stück ganzzahlig.
+ */
+export function formatMengeLesbar(wert: number | null, einheit: string | null): string {
+  if (wert === null || einheit === null) return "[Menge]";
+  const b = Math.abs(wert);
+  if (einheit === "kg" && b < 1) return `${zahlDeCh(wert * 1000, { maximumFractionDigits: b < 0.01 ? 1 : 0 })} g`;
+  if (einheit === "l" && b < 1) return `${zahlDeCh(wert * 10, { maximumFractionDigits: b < 0.1 ? 2 : 1 })} dl`;
+  if (einheit === "g" && b >= 1000) return `${formatZahl(wert / 1000, 2)} kg`;
+  if (einheit === "ml" && b >= 1000) return `${formatZahl(wert / 1000, 2)} l`;
+  if (einheit === "g" || einheit === "ml") return `${formatZahl(Math.round(wert))} ${einheit}`;
+  return formatMenge(wert, einheit);
+}
+
+/**
+ * Menge einer Welle: ganz bekannt, sonst der bekannte Teil plus Platzhalter («60.50 kg + [Menge]»), wenn einzelne Services
+ * noch keine Menge haben (wellen_vorschlag.menge_bekannt).
+ */
+export function formatWellenMenge(menge: number | null, bekannt: number | null | undefined, einheit: string | null): string {
+  if (menge !== null || !bekannt) return formatMengeLesbar(menge, einheit);
+  return `${formatMengeLesbar(bekannt, einheit)} + [Menge]`;
+}
+
 /** ISO-Datum (JJJJ-MM-TT) als TT.MM.JJJJ. */
 export function formatDatum(iso: string | null): string {
   if (!iso) return "–";

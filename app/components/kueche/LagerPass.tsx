@@ -5,7 +5,7 @@ import { Button, Dialog, Meldezeile, Notice, SegmentedControl, Select, Skeleton,
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
-import { formatMenge, formatZahl } from "@/lib/format";
+import { formatMengeLesbar, formatZahl } from "@/lib/format";
 import { standText, type PassFilter } from "@/lib/kueche";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
@@ -170,7 +170,7 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
                         <span className="pl-small">{lagerUnterzeile(z, fertig)}</span>
                         {z.bemerkung ? <span className="pl-small">{z.bemerkung}</span> : null}
                       </span>
-                      <span className="pl-pass__menge">{formatMenge(z.menge, z.einheit)}</span>
+                      <span className="pl-pass__menge">{formatMengeLesbar(z.menge, z.einheit)}</span>
                     </div>
                     {fertig && z.erledigt_am && z.produkt_id ? (
                       <button type="button" className="pl-pass__rezept" onClick={() => setEtiketten(z)} aria-label={`Etiketten für ${z.komponente}`}>Etiketten</button>
@@ -232,7 +232,7 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
       {etiketten && etiketten.id && etiketten.komponente_id ? (
         <EtikettenDialog
           key={etiketten.id}
-          herkunft={{ art: "lager", lagerproduktionId: etiketten.id, label: `Lagerproduktion · ${formatMenge(etiketten.menge, etiketten.einheit)}` }}
+          herkunft={{ art: "lager", lagerproduktionId: etiketten.id, label: `Lagerproduktion · ${formatMengeLesbar(etiketten.menge, etiketten.einheit)}` }}
           komponenteId={etiketten.komponente_id}
           komponente={etiketten.komponente ?? "[Produkt]"}
           einheit={etiketten.einheit}
@@ -305,7 +305,7 @@ function LagerDialog({ zeile, heute, onClose, onGespeichert }: { zeile: LagerZei
     if (r.error) return setFehler(fehlerText(r.error));
     if (!r.data?.length) return setFehler("Nicht gespeichert: keine Berechtigung.");
     const name = produkte?.find((k) => k.id === a.komponente_id)?.name ?? "Produkt";
-    onGespeichert(`${name}: ${formatMenge(a.menge, a.einheit)} ${zeile ? "geändert" : "eingeplant"}.`);
+    onGespeichert(`${name}: ${formatMengeLesbar(a.menge, a.einheit)} ${zeile ? "geändert" : "eingeplant"}.`);
   }
 
   return (
@@ -370,7 +370,7 @@ function LoeschenDialog({ zeile, onClose, onGeloescht }: { zeile: LagerZeile; on
       open={offen}
       id="lagerproduktion-loeschen"
       title="Lagerproduktion löschen?"
-      meta={`${zeile.komponente} · ${formatMenge(zeile.menge, zeile.einheit)}`}
+      meta={`${zeile.komponente} · ${formatMengeLesbar(zeile.menge, zeile.einheit)}`}
       onClose={onClose}
       onCancel={(e) => laeuft && e.preventDefault()}
       actions={
