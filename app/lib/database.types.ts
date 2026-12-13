@@ -11592,6 +11592,7 @@ export type Database = {
           anlass_datum: string | null
           anlass_id: string | null
           anlass_nummer: string | null
+          anlass_status: string | null
           art: string | null
           einheit_total: string | null
           erledigt_am: string | null

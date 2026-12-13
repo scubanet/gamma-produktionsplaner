@@ -6,7 +6,7 @@ import {
 
 const z = (p: Partial<AnlassZeile>): AnlassZeile =>
   ({
-    anlass_id: "a1", anlass_nummer: null, anlass: "Leidessen Roffi", anlass_datum: "2026-12-05", services_ohne_datum: 0, produktion_am: "2026-12-04",
+    anlass_id: "a1", anlass_nummer: null, anlass_status: "bestaetigt", anlass: "Leidessen Roffi", anlass_datum: "2026-12-05", services_ohne_datum: 0, produktion_am: "2026-12-04",
     kategorie: "Vorspeise", komponente_id: "k1", komponente: "Rindscarpaccio", menge: 0.99, einheit_total: "kg", zeilen_ohne_menge: 0, art: "ok",
     haltbarkeit_tage: 3, rezept_id: null, zustaendig: null, erledigt_am: null, erledigt_von: null, produziert_am: null, haltbar_bis: "2026-12-07",
     haltbar_grundlage: "geplant", ...p,
@@ -32,6 +32,14 @@ describe("Küchenpass Kleinanlässe", () => {
     expect(passAnlaesse(zeilen, "2026-11-30").map((x) => x.name)).toContain("Vorbei");
     expect(passAnlaesse(zeilen, "2026-12-01").map((x) => x.name)).not.toContain("Vorbei");
     expect(passAnlaesse([z({ anlass_datum: null, produktion_am: null })], "2027-06-01")).toHaveLength(1);
+  });
+
+  it("blendet durchgeführte und abgerechnete Anlässe sofort aus", () => {
+    const r = passAnlaesse(
+      [z({ anlass_status: "durchgefuehrt" }), z({ anlass_id: "a3", anlass: "Abgerechnet", anlass_status: "abgerechnet" }), z({ anlass_id: "a2", anlass: "Apéro Gemeinde", anlass_status: "bestaetigt" })],
+      "2026-12-01",
+    );
+    expect(r.map((x) => x.name)).toEqual(["Apéro Gemeinde"]);
   });
 
   it("stellt vergangene Anlässe hinter die kommenden, damit der Pass mit dem nächsten öffnet", () => {
