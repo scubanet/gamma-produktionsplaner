@@ -13925,6 +13925,7 @@ export type Database = {
           produkt_id: string | null
           service_id: string
           traeger: boolean
+          voll_am: string | null
           zustand: string
         }
         SetofOptions: {
@@ -13940,10 +13941,7 @@ export type Database = {
       }
       kiste_aufloesen: { Args: { p_kiste: string }; Returns: Json }
       kiste_erstellen:
-        | {
-            Args: { p_gebinde?: string; p_service: string }
-            Returns: Json
-          }
+        | { Args: { p_gebinde?: string; p_service: string }; Returns: Json }
         | {
             Args: { p_gebinde: string; p_service: string; p_vorige: string }
             Returns: Json
@@ -13959,6 +13957,10 @@ export type Database = {
       }
       kiste_voll: {
         Args: { p_kiste: string; p_nochmals?: boolean }
+        Returns: Json
+      }
+      kiste_voll_intern: {
+        Args: { p_benutzer: string; p_kiste: string; p_nochmals?: boolean }
         Returns: Json
       }
       koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
@@ -14222,10 +14224,7 @@ export type Database = {
           zeilen: number
         }[]
       }
-      tagesliste_mit_summen: {
-        Args: { p_tag?: string }
-        Returns: Json
-      }
+      tagesliste_mit_summen: { Args: { p_tag?: string }; Returns: Json }
       tagesliste_test: {
         Args: { p_tag?: string }
         Returns: {
