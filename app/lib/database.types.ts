@@ -13937,10 +13937,15 @@ export type Database = {
         Returns: Json
       }
       kiste_aufloesen: { Args: { p_kiste: string }; Returns: Json }
-      kiste_erstellen: {
-        Args: { p_gebinde?: string; p_service: string; p_vorige?: string }
-        Returns: Json
-      }
+      kiste_erstellen:
+        | {
+            Args: { p_gebinde?: string; p_service: string }
+            Returns: Json
+          }
+        | {
+            Args: { p_gebinde: string; p_service: string; p_vorige: string }
+            Returns: Json
+          }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
       kiste_standort_setzen: {
         Args: { p_kiste: string; p_lagerort: string }

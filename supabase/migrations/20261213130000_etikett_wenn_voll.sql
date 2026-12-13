@@ -151,8 +151,9 @@ revoke execute on function public.kiste_voll(text, boolean) from public, anon;
 grant execute on function public.kiste_voll(text, boolean) to authenticated;
 
 -- 4. Anlegen meldet die vorige voll ----------------------------------------------------------------------------------
-drop function public.kiste_erstellen(uuid, uuid);
-create function public.kiste_erstellen(p_service uuid, p_gebinde uuid default null, p_vorige text default null)
+-- Neue Fassung mit drei Argumenten neben der bisherigen (service, gebinde), die bleibt: ohne Default bei p_vorige
+-- sind die beiden eindeutig (zwei Argumente → bisherige, drei → neue). Kein DROP, damit ältere Apps weiterlaufen.
+create function public.kiste_erstellen(p_service uuid, p_gebinde uuid, p_vorige text)
 returns jsonb
 language plpgsql
 security definer
