@@ -208,6 +208,19 @@ function Seite() {
         return (
           <div className="pl-actions">
             {k.zustand === "offen" ? <Button ariaLabel={`${kisteTitel(k)} zum Einpacken wählen`} onClick={() => { setAktiv(k.code ?? ""); setModus("ein"); zumFeld(); }}>Wählen</Button> : null}
+            {k.zustand !== "aufgeloest" && k.gebinde_art !== "rollwagen" ? (
+              <Button
+                ariaLabel={`Etikett ${kisteTitel(k)} mit aktuellem Inhalt drucken`}
+                onClick={async () => {
+                  const a = await supabase.rpc("kiste_voll", { p_kiste: k.code ?? "", p_nochmals: true });
+                  if (a.error) return setFehler(fehlerText(a.error));
+                  melden((a.data as unknown as { meldung?: string })?.meldung ?? "Etikett geht an den Drucker.");
+                  await neuLaden();
+                }}
+              >
+                Etikett drucken
+              </Button>
+            ) : null}
             {pfad ? <Button href={pfad} ariaLabel={`${kisteTitel(k)} nachschlagen`}>Ansehen</Button> : null}
             {k.zustand === "offen" || k.zustand === "angekommen" ? (
               <Button
@@ -485,6 +498,7 @@ function Seite() {
         <KisteAnlegen
           spiel={spiel}
           gebinde={gebinde}
+          vorige={aktiveKiste?.code ?? null}
           onClose={() => setAnlegen(false)}
           onAngelegt={async (code, text) => {
             await neuLaden();
@@ -513,7 +527,7 @@ function Seite() {
 }
 
 /** Kiste für den Service (Spiel oder Anlass) anlegen; das Gebinde (IFCO in einer Höhe oder Kühlbox) wird hier gewählt und liefert die Tara. */
-function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; gebinde: Gebinde[]; onClose: () => void; onAngelegt: (code: string, text: string) => void }) {
+function KisteAnlegen({ spiel, gebinde, vorige, onClose, onAngelegt }: { spiel: Spiel; gebinde: Gebinde[]; vorige: string | null; onClose: () => void; onAngelegt: (code: string, text: string) => void }) {
   const [offen, setOffen] = useState(true);
   const [wahl, setWahl] = useState(gebinde.length === 1 ? gebinde[0].id : "");
   const [fehler, setFehler] = useState<string | null>(null);
@@ -523,11 +537,17 @@ function KisteAnlegen({ spiel, gebinde, onClose, onAngelegt }: { spiel: Spiel; g
     if (!wahl) return setFehler("Bitte das Gebinde der Kiste wählen.");
     setSpeichert(true);
     setFehler(null);
-    const r = await supabase.rpc("kiste_erstellen", { p_service: spiel.id, p_gebinde: wahl });
+    // Die Kiste, in die bis jetzt gepackt wurde, ist damit voll und bekommt ihr Etikett.
+    const r = await supabase.rpc("kiste_erstellen", { p_service: spiel.id, p_gebinde: wahl, ...(vorige ? { p_vorige: vorige } : {}) });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
-    const k = r.data as unknown as { code: string; laufnummer: number; gebinde: string };
-    onAngelegt(k.code, `${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: gebinde.find((g) => g.id === wahl)?.art })} angelegt (${k.code}, ${k.gebinde}). Das Etikett steht in den Druckaufträgen.`);
+    const k = r.data as unknown as { code: string; laufnummer: number; gebinde: string; vorige?: { farbe?: string; meldung?: string } | null };
+    const art = gebinde.find((g) => g.id === wahl)?.art;
+    const davor = k.vorige?.farbe === "gruen" && k.vorige.meldung ? `${k.vorige.meldung} ` : "";
+    onAngelegt(
+      k.code,
+      `${davor}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}, ${k.gebinde}). ${art === "rollwagen" ? "Das Etikett steht in den Druckaufträgen." : "Das Etikett kommt, wenn die Kiste voll ist."}`,
+    );
     setOffen(false);
   }
 
