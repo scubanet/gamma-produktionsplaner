@@ -12,13 +12,13 @@ export type ScanInhalt = { art: "einpacken"; seriennummer: string; kiste: string
 export type OffenerScan = { id: string; service: string; zeitpunkt: string; fehler?: string } & ScanInhalt;
 
 /**
- * gebinde_art «kuehlbox», «rollwagen» oder ein Beipack: nicht sortenrein, die Prüfung «anderes Produkt» entfällt (wie in
+ * gebinde_art «kuehlbox», «rollwagen», ein Beipack oder gemischt (IFCO auf «gemischt»): nicht sortenrein, die Prüfung «anderes Produkt» entfällt (wie in
  * der Datenbank). «palette»: nimmt keine Beutel. traeger: Rollwagen oder Palette; auf_traeger: Code des Ladungsträgers,
  * auf dem die Kiste steht.
  */
 export type VorratKiste = {
   code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number; gebinde_art?: string | null;
-  traeger?: boolean; auf_traeger?: string | null; beipack_zu_code?: string | null; kontrolliert?: boolean;
+  traeger?: boolean; auf_traeger?: string | null; beipack_zu_code?: string | null; kontrolliert?: boolean; gemischt?: boolean;
 };
 export type VorratBeutel = { seriennummer: string; zustand: string; kiste: string | null; produkt_id: string; produkt: string };
 /** Stand des Spiels beim Öffnen: seine Kisten, die Produkte im Soll und alle Beutel im Lager oder in einer Kiste. */

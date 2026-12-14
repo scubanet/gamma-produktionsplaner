@@ -57,6 +57,7 @@ describe("Packliste", () => {
   it("nennt den Inhalt einer Kiste oder Kühlbox", () => {
     expect(kisteInhalt(k({ produkt: "Beeren", produkt_code: "P0003", produkte: 1 }))).toBe("Beeren · P0003");
     expect(kisteInhalt(k({ produkt: "Beeren, Cornichons", produkt_code: null, produkte: 2, gebinde_art: "kuehlbox" }))).toBe("2 Produkte: Beeren, Cornichons");
+    expect(kisteInhalt(k({ produkt: null, produkt_code: null, gemischt: true }))).toBe("leer, gemischt");
     expect(kisteInhalt(k({ produkt: null, produkt_code: null, produkte: 0 }))).toBe("leer");
   });
   it("Abschluss: nur Kisten mit Inhalt ohne Ankunfts-Scan brauchen einen Entscheid; zurück ins Lager nur für offene", () => {

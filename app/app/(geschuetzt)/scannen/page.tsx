@@ -16,7 +16,7 @@ import { etikettenText, kurzText, loeschErgebnis, LOESCH_GRUND, proProdukt, vorm
 import { fehlerArt, fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import {
-  abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
+  abteilungen, fortschrittBreite, fortschrittText, gewichtTraeger, istTraeger, kannMischenWaehlen, kisteTitel, kistenZustand, ladeInhalt, offenKurz, positionText, positionZuProdukt,
   auswahlAus, auswahlZusatz, rueckschubStand, rueckschubText, serviceLabel, standText, startService, type AuswahlService,
   type Fortschritt, type Lade, type Position, type RueckPosition, type ScanAntwort, type Zeile,
   begriff,
@@ -54,7 +54,7 @@ type Stand = { vorrat: Vorrat; zeilen: Zeile[]; positionen: Position[]; fortschr
 /** Packliste (auch als Einkaufsliste) und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
 async function vorratLaden(service: string): Promise<Stand> {
   const [kisten, zeilen, beutel, positionen, fortschritt, ladeRoh] = await Promise.all([
-    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art, traeger, auf_traeger_code, beipack_zu_code").eq("service_id", service).order("laufnummer"),
+    supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art, traeger, auf_traeger_code, beipack_zu_code, gemischt").eq("service_id", service).order("laufnummer"),
     supabase.from("packliste").select("*").eq("service_id", service).order("produkt").order("produkt_id").order("einheit"),
     alleSeiten<{ seriennummer: string; zustand: string; kiste: { code: string } | null; charge: { produkt_id: string; produkt: { name: string } | null } | null }>((von, bis) =>
       supabase.from("lagereinheit").select("seriennummer, zustand, kiste(code), charge(produkt_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
@@ -82,6 +82,7 @@ async function vorratLaden(service: string): Promise<Stand> {
       kisten: (kisten.data ?? []).map((k) => ({
         code: k.code ?? "", laufnummer: k.laufnummer ?? 0, zustand: k.zustand ?? "", produkt_id: k.produkt_id, produkt: k.produkt, beutel: k.beutel ?? 0, gebinde_art: k.gebinde_art,
         traeger: !!k.traeger, auf_traeger: k.auf_traeger_code, beipack_zu_code: k.beipack_zu_code, kontrolliert: kontrolliert.has(k.code),
+        gemischt: !!k.gemischt,
       })),
       soll: (zeilen.data ?? []).filter((z) => z.status !== "zusaetzlich" && z.produkt_id).map((z) => z.produkt_id as string),
       beutel: beutel.map((b) => ({ seriennummer: b.seriennummer, zustand: b.zustand, kiste: b.zustand === "in_kiste" ? b.kiste?.code ?? null : null, produkt_id: b.charge?.produkt_id ?? "", produkt: b.charge?.produkt?.name ?? "[Produkt]" })),
@@ -468,6 +469,14 @@ export default function Scannen() {
     zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: `${vorigeText(k.vorige)}Beipack ${kisteTitel({ laufnummer: k.laufnummer })} zu ${k.beipack_zu} angelegt (${k.code}). Kleinteile scannen oder abhaken; das Etikett kommt, wenn der Beipack voll ist.` });
   }
 
+  /** IFCO-Kiste zwischen sortenrein und gemischt umstellen. Nur mit Netz; sortenrein nur mit höchstens einem Produkt drin. */
+  async function mischenUmschalten(code: string, gemischt: boolean) {
+    const r = await supabase.rpc("kiste_gemischt_setzen", { p_kiste: code, p_gemischt: gemischt });
+    if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Umstellen geht nur mit Netz." : fehlerText(r.error) });
+    await standLaden(spielId);
+    zeigen({ ergebnis: "kiste", farbe: "gruen", meldung: gemischt ? "Kiste ist gemischt: verschiedene Produkte erlaubt." : "Kiste ist sortenrein: nur ein Produkt." });
+  }
+
   /** Palette einrollen, öffnen (mit Grund) oder eine Kiste wieder abladen. Nur mit Netz. */
   async function traegerAktion(art: "einrollen" | "oeffnen" | "abladen") {
     const r =
@@ -520,7 +529,7 @@ export default function Scannen() {
     // Neue Kiste heisst: die bisher beladene Kiste ist voll, ihr Etikett wird gedruckt.
     const r = await supabase.rpc("kiste_erstellen", { p_service: spielId, p_gebinde: wahl, ...(aktiv ? { p_vorige: aktiv } : {}) });
     if (r.error) return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Kisten lassen sich nur mit Netz anlegen." : fehlerText(r.error) });
-    const k = r.data as unknown as { code: string; laufnummer: number; vorige?: Ergebnis | null };
+    const k = r.data as unknown as { code: string; laufnummer: number; gemischt?: boolean; vorige?: Ergebnis | null };
     const art = gebinde.find((g) => g.id === wahl)?.art;
     await standLaden(spielId);
     setAktiv(k.code);
@@ -528,7 +537,7 @@ export default function Scannen() {
     zeigen({
       ergebnis: "kiste",
       farbe: "gruen",
-      meldung: `${vorigeText(k.vorige)}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}). ${art === "rollwagen" ? "Etikett aufkleben, dann Beutel scannen." : "Beutel scannen; das Etikett kommt, wenn die Kiste voll ist."}`,
+      meldung: `${vorigeText(k.vorige)}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}${k.gemischt ? ", gemischt" : ""}). ${art === "rollwagen" ? "Etikett aufkleben, dann Beutel scannen." : "Beutel scannen; das Etikett kommt, wenn die Kiste voll ist."}`,
     });
   }
 
@@ -1003,6 +1012,7 @@ export default function Scannen() {
       text={
         <>
           {aktiveKiste?.produkt && modus === "packen" ? <span>In der Kiste: {aktiveKiste.produkt}. </span> : null}
+          {modus === "packen" && aktiveKiste && kannMischenWaehlen(aktiveKiste) ? <span>{aktiveKiste.gemischt ? "Gemischt: verschiedene Produkte erlaubt. " : "Sortenrein: nur ein Produkt. "}</span> : null}
           {modus === "packen" && aktiveLade && istTraeger(aktiveLade) ? <span>{kisteTitel(aktiveLade)}: {gewichtTraeger(aktiveLade)}. </span> : null}
           {modus === "packen" && hervorPosition ? <span>{hervorPosition.name}: {positionText(hervorPosition)}. </span> : null}
           {(modus === "packen" || modus === "aufladen") && stand ? <span>{offenKurz(stand.positionen)} </span> : null}
@@ -1056,6 +1066,11 @@ export default function Scannen() {
             <Button ariaLabel={`${kisteTitel(aktiveKiste)} voll, Etikett drucken`} onClick={() => void voll(aktiveKiste.code)}>Kiste voll</Button>
           ) : null}
           {modus === "packen" && offeneKisten.length ? <Button onClick={() => setWahlOffen((v) => !v)}>Kiste wählen</Button> : null}
+          {modus === "packen" && aktiveKiste && kannMischenWaehlen(aktiveKiste) ? (
+            <Button ariaLabel={aktiveKiste.gemischt ? `${kisteTitel(aktiveKiste)} sortenrein machen` : `${kisteTitel(aktiveKiste)} gemischt packen`} onClick={() => void mischenUmschalten(aktiveKiste.code, !aktiveKiste.gemischt)}>
+              {aktiveKiste.gemischt ? "Sortenrein" : "Gemischt"}
+            </Button>
+          ) : null}
           {modus === "packen" && aktiveKiste && !aktiveKiste.traeger && !aktiveKiste.beipack_zu_code && aktiveKiste.zustand === "offen" ? (
             <Button ariaLabel={`Beipack zu ${kisteTitel(aktiveKiste)} anlegen`} onClick={() => void beipackAnlegen()}>Beipack</Button>
           ) : null}

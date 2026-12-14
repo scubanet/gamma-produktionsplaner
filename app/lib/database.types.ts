@@ -2206,6 +2206,7 @@ export type Database = {
           erstellt_am: string
           erstellt_von: string | null
           gebinde_id: string | null
+          gemischt: boolean
           id: string
           lagerort_id: string | null
           laufnummer: number
@@ -2226,6 +2227,7 @@ export type Database = {
           erstellt_am?: string
           erstellt_von?: string | null
           gebinde_id?: string | null
+          gemischt?: boolean
           id?: string
           lagerort_id?: string | null
           laufnummer: number
@@ -2245,6 +2247,7 @@ export type Database = {
           erstellt_am?: string
           erstellt_von?: string | null
           gebinde_id?: string | null
+          gemischt?: boolean
           id?: string
           lagerort_id?: string | null
           laufnummer?: number
@@ -8296,6 +8299,7 @@ export type Database = {
           gebinde: string | null
           gebinde_art: string | null
           gebinde_id: string | null
+          gemischt: boolean | null
           kiste_id: string | null
           kisten_auf: number | null
           kisten_im_spiel: number | null
@@ -13919,6 +13923,7 @@ export type Database = {
           erstellt_am: string
           erstellt_von: string | null
           gebinde_id: string | null
+          gemischt: boolean
           id: string
           lagerort_id: string | null
           laufnummer: number
@@ -13946,6 +13951,10 @@ export type Database = {
             Args: { p_gebinde: string; p_service: string; p_vorige: string }
             Returns: Json
           }
+      kiste_gemischt_setzen: {
+        Args: { p_gemischt: boolean; p_kiste: string }
+        Returns: Json
+      }
       kiste_stand: { Args: { p_kiste: string }; Returns: Json }
       kiste_standort_setzen: {
         Args: { p_kiste: string; p_lagerort: string }

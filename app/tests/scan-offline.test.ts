@@ -49,6 +49,11 @@ describe("Scannen ohne Netz: Beutel einpacken", () => {
     const offen = [ein("SPECK222", "K-EEEEEE")];
     expect(kurz(beutelVorpruefen(mitKuehlbox, offen, "JUSJUS22", "K-EEEEEE"))).toEqual(["gruen", "ok", true]);
   });
+  it("eine gemischte IFCO-Kiste nimmt verschiedene Produkte, auch ohne Netz", () => {
+    const mitGemischt: Vorrat = { ...vorrat, kisten: [...vorrat.kisten, { code: "K-FFFFFF", laufnummer: 6, zustand: "offen", produkt_id: null, produkt: null, beutel: 0, gebinde_art: "ifco", gemischt: true }] };
+    const offen = [ein("SPECK222", "K-FFFFFF")];
+    expect(kurz(beutelVorpruefen(mitGemischt, offen, "JUSJUS22", "K-FFFFFF"))).toEqual(["gruen", "ok", true]);
+  });
   it("bucht gelb, was erst die Datenbank beurteilen kann", () => {
     expect(kurz(beutelVorpruefen(vorrat, [], "NEUNEU22", "K-BBBBBB"))).toEqual(["gelb", "unbekannt_vorlaeufig", true]);
     expect(kurz(beutelVorpruefen(vorrat, [], "BUTTER22", "K-BBBBBB"))).toEqual(["gelb", "nicht_im_bedarf", true]);
