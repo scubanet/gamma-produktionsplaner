@@ -80,10 +80,12 @@ function Rezeptbibliothek() {
   const gespeichert = parameter.get("gespeichert") === "1";
   // Aus dem Küchenpass geöffnet (gleiches Fenster): Rückweg zur selben Welle.
   const welleZurueck = parameter.get("von") === "kueche" ? Number(parameter.get("welle")) : NaN;
-  // Rückweg in den Küchenpass «Kleinanlässe» oder «Lager».
+  // Rückweg in den Küchenpass «Alle», einen Kleinanlass oder «Lager».
   const passAnsicht = parameter.get("von") === "kueche" ? parameter.get("ansicht") : null;
-  const anlaesseZurueck = passAnsicht === "anlaesse" || passAnsicht === "lager" ? passAnsicht : null;
-  const zurueckHref = Number.isInteger(welleZurueck) && welleZurueck > 0 ? `/kueche/?welle=${welleZurueck}` : anlaesseZurueck ? `/kueche/?ansicht=${anlaesseZurueck}` : null;
+  const passAnlass = parameter.get("anlass");
+  const anlaesseZurueck =
+    passAnsicht === "alle" ? "/kueche/" : passAnsicht === "lager" ? "/kueche/?ansicht=lager" : passAnsicht === "anlaesse" ? `/kueche/?ansicht=anlaesse${passAnlass ? `&anlass=${encodeURIComponent(passAnlass)}` : ""}` : null;
+  const zurueckHref = Number.isInteger(welleZurueck) && welleZurueck > 0 ? `/kueche/?welle=${welleZurueck}` : anlaesseZurueck;
   const [rezepte, setRezepte] = useState<Rezept[] | null>(null);
   const [listenFehler, setListenFehler] = useState<string | null>(null);
   const [suche, setSuche] = useState("");

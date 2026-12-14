@@ -2,18 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
-import { supabase } from "@/lib/supabase";
-import { saisonAktuell } from "@/lib/saison";
-import { alleSeiten } from "@/lib/seiten";
 import { formatWellenMenge, formatZahl } from "@/lib/format";
-import { aufgabenAus, schluessel, type Aufgabe, type ChecklisteZeile } from "@/lib/checkliste";
+import { aufgabenAus, schluessel, type Aufgabe } from "@/lib/checkliste";
 import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
-import { istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type OhneWelle, type PassFilter, type PassZeile } from "@/lib/kueche";
-import type { Vorschlag } from "@/lib/wellen";
-import type { ZuteilungKurz } from "@/lib/produktionsliste";
+import { istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
 import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
 import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
@@ -21,85 +16,43 @@ import { LagerPass } from "@/components/kueche/LagerPass";
 import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { EtikettGrundlage } from "@/lib/etikett";
-import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type TeilStand } from "@/lib/teilproduktion";
-import { ansichtLesen, type PassAnsicht } from "@/lib/kleinanlass";
+import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil } from "@/lib/teilproduktion";
+import { wahlAdresse, wahlAnlass, wahlAusAdresse, type PassWahl } from "@/lib/kuechenpass-alle";
+import { AllePass, WahlFilter, useAlleDaten } from "@/components/kueche/AllePass";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
-
-type Daten = { saisonId: string; saison: string; vorschlag: Vorschlag[]; checkliste: ChecklisteZeile[]; teile: TeilStand[]; ohneWelle: OhneWelle[] };
-
-async function laden(): Promise<Daten | null> {
-  // Aktuelle Saison nach der Regel der Datenbank (saison_aktuell): die des nächsten Anlasses.
-  const id = await saisonAktuell();
-  if (!id) return null;
-  const u = await supabase.from("wellen_uebersicht").select("saison_id, saison").eq("saison_id", id).maybeSingle();
-  if (u.error) throw u.error;
-  if (!u.data?.saison_id) return null;
-  const s = u.data.saison_id;
-  const [vorschlag, checkliste, teile, ohneWelle] = await Promise.all([
-    alleSeiten<Vorschlag>((von, bis) => supabase.from("wellen_vorschlag").select("*").eq("saison_id", s).order("produktion_am").order("komponente_id").range(von, bis)),
-    alleSeiten<ChecklisteZeile>((von, bis) => supabase.from("produktion_checkliste").select("*").eq("saison_id", s).gte("welle_nr", 0).order("komponente_id").order("welle_nr").range(von, bis)),
-    // Teilmengen (Migration 20261201170000). Fehlt die View noch, läuft der Pass ohne Teilmengen.
-    supabase.from("teilproduktion_stand").select("*").eq("saison_id", s).then((r) => (r.error ? [] : (r.data ?? []))),
-    // Name, Kategorie und Menge der Komponenten ohne Welle (Checkliste welle_nr 0) stehen nicht im Wellen-Vorschlag.
-    alleSeiten<OhneWelle>((von, bis) => supabase.from("produktionsliste").select("komponente_id, komponente, kategorie, status, menge_total, einheit_total").eq("saison_id", s).order("komponente_id").order("einheit_total").range(von, bis)),
-  ]);
-  return { saisonId: s, saison: u.data.saison ?? "[Saison]", vorschlag, checkliste, teile, ohneWelle };
-}
-
-type Stamm = { zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string> };
-
-/** Konservierung, Lagerart und Rezept je Komponente: ändert sich selten, darum nur einmal geladen (nicht jede Minute). */
-async function stammLaden(): Promise<Stamm> {
-  const [zuteilung, rezepte] = await Promise.all([
-    alleSeiten<ZuteilungKurz>((von, bis) => supabase.from("komponente_zuteilung").select("id, produktion, lager_0_2, lager_tk, lager_trocken, rezept_id").order("id").range(von, bis)),
-    alleSeiten<{ id: string; slug: string }>((von, bis) => supabase.from("rezept").select("id, slug").order("id").range(von, bis)),
-  ]);
-  return { zuteilung: new Map(zuteilung.flatMap((z) => (z.id ? [[z.id, z] as const] : []))), slug: new Map(rezepte.map((r) => [r.id, r.slug])) };
-}
+import { laden, stammLaden, type Daten, type Stamm } from "@/components/kueche/laden";
 
 /** Meldung am unteren Rand: nach dem Abhaken mit «Rückgängig», nach einem Fehler mit «Nochmals versuchen». */
 type Melde = { art: "ok" | "fehler"; text: string; z: PassZeile; an: boolean };
 const MELDE_DAUER = 6000;
 
-const ANSICHT_SPEICHER = "gamma.kuechenpass.ansicht";
-
-/** Ansicht beim Öffnen: aus der Adresse (Rückweg von der Rezeptkarte), sonst wie zuletzt auf diesem Gerät, sonst die Saison. */
-function ansichtStart(): PassAnsicht {
-  if (typeof window === "undefined") return "saison";
-  const p = new URLSearchParams(window.location.search);
-  if (p.get("welle")) return "saison";
-  if (p.get("ansicht")) return ansichtLesen(p.get("ansicht"));
-  try {
-    return ansichtLesen(window.localStorage.getItem(ANSICHT_SPEICHER));
-  } catch {
-    return "saison";
-  }
+/** Was beim Öffnen gezeigt wird: aus der Adresse (Rückweg von Rezeptkarte, Leitstand, Heute), sonst alles (Dominik 14.12.2026). */
+function wahlStart(): PassWahl {
+  return typeof window === "undefined" ? "alle" : wahlAusAdresse(window.location.search);
 }
 
-/** Küchenpass: oben die Wahl «Saison» (Wellen), «Kleinanlässe» (Produktion pro Anlass) oder «Lager» (ohne Anlass). Die Wahl bleibt pro Gerät. */
+/**
+ * Küchenpass: beim Öffnen alles in einer Liste (Saison, Kleinanlässe, Lager), oben ein Filter nach Anlass
+ * (Wunsch Dominik 14.12.2026). Ein einzelner Anlass, die Saison oder das Lager zeigen ihre eigene Ansicht mit Fortschritt.
+ */
 export default function Kuechenpass() {
-  // Wie die Wahl der Welle: direkt aus Adresse und Gerät (der geschützte Bereich rendert erst nach der Anmeldung im Browser).
-  const [ansicht, setAnsicht] = useState<PassAnsicht>(ansichtStart);
+  const [wahl, setWahl] = useState<PassWahl>(wahlStart);
+  const alle = useAlleDaten(wahl === "alle");
   const umschalter = (
-    <SegmentedControl
-      label="Produktion"
-      value={ansicht}
-      onChange={(v) => {
-        const a = ansichtLesen(v);
-        setAnsicht(a);
-        try {
-          window.localStorage.setItem(ANSICHT_SPEICHER, a);
-        } catch {
-          // Ohne Speicher (privates Fenster) gilt die Wahl bis zum Neuladen.
-        }
-        window.history.replaceState(null, "", a === "saison" ? "/kueche/" : `/kueche/?ansicht=${a}`);
+    <WahlFilter
+      wahl={wahl}
+      daten={alle.daten}
+      onWahl={(w) => {
+        setWahl(w);
+        window.history.replaceState(null, "", wahlAdresse(w));
       }}
-      options={[{ value: "saison", label: "Saison" }, { value: "anlaesse", label: "Kleinanlässe" }, { value: "lager", label: "Lager" }]}
     />
   );
-  if (ansicht === "lager") return <LagerPass umschalter={umschalter} />;
-  return ansicht === "anlaesse" ? <KleinanlaessePass umschalter={umschalter} /> : <KuechenpassSaison umschalter={umschalter} />;
+  if (wahl === "alle") return <AllePass umschalter={umschalter} l={alle} />;
+  if (wahl === "lager") return <LagerPass umschalter={umschalter} />;
+  if (wahl === "saison") return <KuechenpassSaison umschalter={umschalter} />;
+  return <KleinanlaessePass key={wahl} umschalter={umschalter} fest={wahlAnlass(wahl)} />;
 }
 
 function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
