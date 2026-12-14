@@ -128,13 +128,15 @@ export function lagerungText(z: Pick<Zuteilung, "lager_0_2" | "lager_tk" | "lage
 
 export type Filter = { kategorie: string; status: string; posten?: "" | Posten; hinweis: "" | "mit" | "rot" | "gelb" | "ohne"; suche: string; bedarf?: boolean };
 
-/** Filter aus der Adresse, z.B. vom Leitstand: /systemzuteilung/?status=offen, ?hinweis=mit, ?bedarf=1. Unbekannte Werte fallen weg. */
+/** Filter aus der Adresse, z.B. vom Leitstand: /systemzuteilung/?status=offen, ?hinweis=mit, ?bedarf=1, ?suche=Annahme. Unbekannte Werte fallen weg. */
 export function filterAusAdresse(search: string): Partial<Filter> {
   const p = new URLSearchParams(search);
   const status = p.get("status");
   const hinweis = p.get("hinweis");
   const posten = p.get("posten");
+  const suche = p.get("suche")?.trim();
   return {
+    ...(suche ? { suche } : {}),
     ...(posten && (POSTEN as readonly string[]).includes(posten) ? { posten: posten as Posten } : {}),
     ...(status && ["ok", "offen", "Zukauf"].includes(status) ? { status } : {}),
     ...(hinweis && ["mit", "rot", "gelb", "ohne"].includes(hinweis) ? { hinweis: hinweis as Filter["hinweis"] } : {}),
@@ -154,7 +156,8 @@ export function filtern(zeilen: Zuteilung[], hinweise: Map<string, Hinweis[]>, f
     if (f.hinweis === "ohne" && h.length) return false;
     if (f.hinweis === "mit" && !h.length) return false;
     if ((f.hinweis === "rot" || f.hinweis === "gelb") && !h.some((x) => x.farbe === f.hinweis)) return false;
-    if (suche && !(z.name ?? "").toLocaleLowerCase("de-CH").includes(suche)) return false;
+    // Suche in Name und Bemerkung, z.B. «Annahme» findet alle angenommenen Zuteilungen.
+    if (suche && ![z.name, z.bemerkung].some((t) => (t ?? "").toLocaleLowerCase("de-CH").includes(suche))) return false;
     return true;
   });
 }

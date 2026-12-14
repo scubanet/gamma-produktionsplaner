@@ -276,7 +276,7 @@ export default function Systemzuteilung() {
       </div>
 
       <div className="pl-grid-4">
-        <TextField id="suche" type="search" label="Komponente suchen" value={filter.suche} onChange={(e) => set({ suche: (e as { target: HTMLInputElement }).target.value })} />
+        <TextField id="suche" type="search" label="Name oder Bemerkung suchen" value={filter.suche} onChange={(e) => set({ suche: (e as { target: HTMLInputElement }).target.value })} />
         <Select
           id="filter-kategorie"
           label="Kategorie"
