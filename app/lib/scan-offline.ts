@@ -20,17 +20,62 @@ export type VorratKiste = {
   code: string; laufnummer: number; zustand: string; produkt_id: string | null; produkt: string | null; beutel: number; gebinde_art?: string | null;
   traeger?: boolean; auf_traeger?: string | null; beipack_zu_code?: string | null; kontrolliert?: boolean; gemischt?: boolean;
 };
-export type VorratBeutel = { seriennummer: string; zustand: string; kiste: string | null; produkt_id: string; produkt: string };
-/** Stand des Spiels beim Öffnen: seine Kisten, die Produkte im Soll und alle Beutel im Lager oder in einer Kiste. */
-export type Vorrat = { kisten: VorratKiste[]; soll: string[]; beutel: VorratBeutel[] };
+/**
+ * Ein Beutel im Lager oder in einer Kiste. Für die FIFO-Warnung: charge (id), bis (Verbrauchen-bis, auch ein neues nach dem
+ * Auftauen), produziert (Produktionstag der Charge), anlass (Charge für einen bestimmten Anlass produziert, sonst null).
+ */
+export type VorratBeutel = {
+  seriennummer: string; zustand: string; kiste: string | null; produkt_id: string; produkt: string;
+  charge?: string | null; bis?: string | null; produziert?: string | null; anlass?: string | null;
+};
+/**
+ * Stand des Spiels beim Öffnen: seine Kisten, die Produkte im Soll und alle Beutel im Lager oder in einer Kiste.
+ * datum und anlass: Datum und Anlass des Services (für die FIFO-Warnung).
+ */
+export type Vorrat = { kisten: VorratKiste[]; soll: string[]; beutel: VorratBeutel[]; datum?: string | null; anlass?: string | null };
 
 export type Vorpruefung = ScanAntwort & { buchen: boolean };
 
 const antwort = (farbe: ScanAntwort["farbe"], ergebnis: string, meldung: string, buchen: boolean): Vorpruefung => ({ farbe, ergebnis, meldung, buchen });
 const WARTET = " Noch nicht gesendet.";
 
-/** Vorläufige Prüfung eines Beutels, der ohne Netz in eine Kiste gescannt wird. offen: Scans, die noch nicht gesendet sind. */
-export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennummer: string, kisteCode: string): Vorpruefung {
+const tagText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+/**
+ * FIFO (wie beutel_einpacken in der Datenbank, Migration 20261214150000): ältere Beutel desselben Produkts, die frei im Lager
+ * liegen. Älter heisst früheres Verbrauchen-bis, bei gleichem Datum früher produziert. Zählen nicht: Beutel derselben Charge,
+ * Beutel einer Charge für einen anderen Anlass, Beutel, die vor dem Service ablaufen, und Beutel, die ohne Netz schon in eine
+ * Kiste gescannt sind. Ergebnis: der älteste zuerst.
+ */
+export function aeltereBeutel(vorrat: Vorrat, offen: OffenerScan[], beutel: VorratBeutel, heute: string): VorratBeutel[] {
+  if (!beutel.bis) return [];
+  const bis = beutel.bis;
+  const gepackt = new Set(offen.filter((s) => s.art === "einpacken").map((s) => (s as { seriennummer: string }).seriennummer));
+  const ab = vorrat.datum && vorrat.datum > heute ? vorrat.datum : heute;
+  return vorrat.beutel
+    .filter((b) =>
+      b.produkt_id === beutel.produkt_id && b.zustand === "im_lager" && b.seriennummer !== beutel.seriennummer && !gepackt.has(b.seriennummer)
+      && (!b.charge || b.charge !== beutel.charge) && (!b.anlass || b.anlass === vorrat.anlass)
+      && !!b.bis && b.bis >= ab
+      && (b.bis < bis || (b.bis === bis && !!b.produziert && !!beutel.produziert && b.produziert < beutel.produziert)))
+    .sort((x, y) => (x.bis as string).localeCompare(y.bis as string) || (x.produziert ?? "").localeCompare(y.produziert ?? "") || x.seriennummer.localeCompare(y.seriennummer));
+}
+
+/** Text der FIFO-Warnung, gleich wie in der Datenbank. */
+export function fifoText(aeltere: VorratBeutel[], beutel: VorratBeutel): string {
+  const a = aeltere[0];
+  const wer = aeltere.length > 1 ? `${aeltere.length} ältere Beutel im Lager, der älteste ` : "Älterer Beutel im Lager: ";
+  return `${wer}${a.seriennummer}, verbrauchen bis ${tagText(a.bis as string)} (dieser bis ${tagText(beutel.bis as string)}).`;
+}
+
+/** Heutiges Datum in Zürich als JJJJ-MM-TT. */
+export const heuteZuerich = (jetzt = new Date()) => jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+
+/**
+ * Vorläufige Prüfung eines Beutels, der ohne Netz in eine Kiste gescannt wird. offen: Scans, die noch nicht gesendet sind.
+ * bestaetigt: «Trotzdem einpacken» nach der FIFO-Warnung. heute: JJJJ-MM-TT (für Tests).
+ */
+export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennummer: string, kisteCode: string, bestaetigt = false, heute = heuteZuerich()): Vorpruefung {
   const kiste = vorrat.kisten.find((k) => k.code === kisteCode);
   if (!kiste) return antwort("rot", "unbekannt", "Unbekannte Kiste.", false);
   if (kiste.zustand !== "offen") return antwort("rot", "kiste_nicht_offen", "Kiste ist schon verladen.", false);
@@ -47,6 +92,11 @@ export function beutelVorpruefen(vorrat: Vorrat, offen: OffenerScan[], seriennum
   const erster = wartend.find((s) => s.kiste === kisteCode);
   const inKiste = kiste.produkt_id ?? (erster ? vorrat.beutel.find((b) => b.seriennummer === erster.seriennummer)?.produkt_id ?? null : null);
   if (!istGemischt(kiste) && inKiste && inKiste !== beutel.produkt_id) return antwort("rot", "anderes_produkt", `Anderes Produkt als in der Kiste (${kiste.produkt ?? "siehe Kiste"}).`, false);
+  // FIFO: gelb mit «Trotzdem einpacken», sperrt nicht. Bestätigt, geht es weiter wie ohne Warnung.
+  if (!bestaetigt) {
+    const aeltere = aeltereBeutel(vorrat, offen, beutel, heute);
+    if (aeltere.length) return { ...antwort("gelb", "aelterer_beutel", `${fifoText(aeltere, beutel)} Trotzdem einpacken?`, false), bestaetigung: true };
+  }
   if (!vorrat.soll.includes(beutel.produkt_id)) return antwort("gelb", "nicht_im_bedarf", `${beutel.produkt} steht nicht im Bedarf: wird beim Abgleich geklärt.${WARTET}`, true);
   return antwort("gruen", "ok", `${beutel.produkt} eingepackt.${WARTET}`, true);
 }
