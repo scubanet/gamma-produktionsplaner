@@ -91,7 +91,7 @@ describe("Filter und Sortierung", () => {
   const zeilen = [
     z({ id: "a", name: "Zander", kategorie: "Fisch", quelle_zeile: 9 }),
     z({ id: "b", name: "Apfelstrudel", kategorie: "Dessert", status: "Zukauf", quelle_zeile: 3 }),
-    z({ id: "c", name: "Rindsentrecote", kategorie: "Fleisch", status: "offen", quelle_zeile: 2 }),
+    z({ id: "c", name: "Rindsentrecote", kategorie: "Fleisch", status: "offen", quelle_zeile: 2, bemerkung: "Annahme Systemzuteilung" }),
   ];
   const hw = hinweiseNachKomponente([h({ komponente_id: "a", farbe: "rot" }), h({ komponente_id: "c" })]);
   const leer = { kategorie: "", status: "", hinweis: "" as const, suche: "" };
@@ -107,6 +107,8 @@ describe("Filter und Sortierung", () => {
     expect(filterAusAdresse("?status=kaputt&hinweis=x")).toEqual({});
     expect(filtern(zeilen, hw, { ...leer, status: "Zukauf" }).map((x) => x.id)).toEqual(["b"]);
     expect(filtern(zeilen, hw, { ...leer, suche: "APFEL" }).map((x) => x.id)).toEqual(["b"]);
+    expect(filtern(zeilen, hw, { ...leer, suche: "annahme" }).map((x) => x.id)).toEqual(["c"]);
+    expect(filterAusAdresse("?status=ok&suche=Annahme")).toEqual({ status: "ok", suche: "Annahme" });
     expect(filtern(zeilen, hw, { ...leer, kategorie: "Fisch" }).map((x) => x.id)).toEqual(["a"]);
   });
 
