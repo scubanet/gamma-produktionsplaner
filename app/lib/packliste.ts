@@ -136,16 +136,23 @@ export const kisteTitel = (k: { laufnummer: number | null; kisten_im_spiel?: num
 /** Ladungsträger: Rollwagen oder Palette. Kisten werden auf ihn geladen; ein Scan beim Verladen nimmt sie mit. */
 export const istTraeger = (k: { gebinde_art?: string | null }): boolean => k.gebinde_art === "rollwagen" || k.gebinde_art === "palette";
 
-/** Nicht sortenrein: Kühlbox, Rollwagen und Beipack dürfen verschiedene Produkte enthalten (wie in der Datenbank). */
-export const istGemischt = (k: { gebinde_art?: string | null; beipack_zu_code?: string | null }): boolean =>
-  k.gebinde_art === "kuehlbox" || k.gebinde_art === "rollwagen" || !!k.beipack_zu_code;
+/**
+ * Nicht sortenrein: Kühlbox, Rollwagen, Beipack und eine IFCO-Kiste, die auf «gemischt» steht, dürfen verschiedene
+ * Produkte enthalten (wie in der Datenbank, Migration 20261214090000).
+ */
+export const istGemischt = (k: { gebinde_art?: string | null; beipack_zu_code?: string | null; gemischt?: boolean | null }): boolean =>
+  k.gebinde_art === "kuehlbox" || k.gebinde_art === "rollwagen" || !!k.beipack_zu_code || !!k.gemischt;
+
+/** Nur eine offene IFCO-Kiste ohne Beipack-Bezug wechselt zwischen sortenrein und gemischt. */
+export const kannMischenWaehlen = (k: { gebinde_art?: string | null; beipack_zu_code?: string | null; traeger?: boolean | null; zustand?: string | null }): boolean =>
+  (k.gebinde_art ?? "ifco") === "ifco" && !k.beipack_zu_code && !k.traeger && k.zustand === "offen";
 
 /** Eine Kühlbox ist nicht sortenrein: verschiedene Produkte dürfen hinein (Datenbank, Migration 20261201160000). */
 export const istKuehlbox = (k: { gebinde_art?: string | null }): boolean => k.gebinde_art === "kuehlbox";
 
-/** Inhalt für Liste und Etikett: «Beeren · P0003», bei einer Kühlbox mit mehreren Produkten «3 Produkte: …», sonst «leer». */
-export function kisteInhalt(k: Pick<Kiste, "produkt" | "produkt_code"> & { produkte?: number | null }): string {
-  if (!k.produkt) return "leer";
+/** Inhalt für Liste und Etikett: «Beeren · P0003», gemischt mit mehreren Produkten «3 Produkte: …», sonst «leer» (gemischte IFCO: «leer, gemischt»). */
+export function kisteInhalt(k: Pick<Kiste, "produkt" | "produkt_code"> & { produkte?: number | null; gemischt?: boolean | null }): string {
+  if (!k.produkt) return k.gemischt ? "leer, gemischt" : "leer";
   if ((k.produkte ?? 0) > 1) return `${k.produkte} Produkte: ${k.produkt}`;
   return k.produkt_code ? `${k.produkt} · ${k.produkt_code}` : k.produkt;
 }

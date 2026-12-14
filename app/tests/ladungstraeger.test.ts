@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etikettStand, gewichtTraeger, istGemischt, istTraeger, kisteTitel, ladeGruppen, ladeInhalt, naechsterMontag, offenKurz, plusTage, type Lade, type Position } from "../lib/packliste";
+import { etikettStand, gewichtTraeger, istGemischt, istTraeger, kannMischenWaehlen, kisteTitel, ladeGruppen, ladeInhalt, naechsterMontag, offenKurz, plusTage, type Lade, type Position } from "../lib/packliste";
 import { beutelVorpruefen, kisteVorpruefen, kistenOffen, type OffenerScan, type Vorrat } from "../lib/scan-offline";
 
 const lade = (x: Partial<Lade>): Lade => ({
@@ -22,6 +22,14 @@ describe("Ladungsträger: Titel und Art", () => {
     expect(istGemischt({ gebinde_art: "rollwagen" })).toBe(true);
     expect(istGemischt({ gebinde_art: "ifco", beipack_zu_code: "K-AAAAAA" })).toBe(true);
     expect(istGemischt({ gebinde_art: "ifco" })).toBe(false);
+    expect(istGemischt({ gebinde_art: "ifco", gemischt: true })).toBe(true);
+  });
+  it("lässt nur bei einer offenen IFCO-Kiste ohne Beipack-Bezug zwischen sortenrein und gemischt wählen", () => {
+    expect(kannMischenWaehlen({ gebinde_art: "ifco", zustand: "offen" })).toBe(true);
+    expect(kannMischenWaehlen({ gebinde_art: "ifco", zustand: "verladen" })).toBe(false);
+    expect(kannMischenWaehlen({ gebinde_art: "ifco", zustand: "offen", beipack_zu_code: "K-AAAAAA" })).toBe(false);
+    expect(kannMischenWaehlen({ gebinde_art: "kuehlbox", zustand: "offen" })).toBe(false);
+    expect(kannMischenWaehlen({ gebinde_art: "rollwagen", zustand: "offen", traeger: true })).toBe(false);
   });
 });
 
