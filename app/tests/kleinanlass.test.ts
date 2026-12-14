@@ -115,3 +115,23 @@ describe("Kleinanlässe: Suche", () => {
     expect(anlassTreffer(anlaesse, "kartoffel", "a1")).toEqual([{ anlassId: "a2", name: "Weihnachtsessen", treffer: 1 }]);
   });
 });
+
+describe("Lager im Anlass anrechnen", () => {
+  it("bietet die Herkunft nur für Zeilen an, die auf Lager geprüft werden", async () => {
+    const { quelleWahl, quelleWert } = await import("../lib/kleinanlass");
+    expect(quelleWahl({ lager_herleitung: null, lager_wahl: null })).toBeNull();
+    expect(quelleWahl({ lager_herleitung: "Bedarf 1 kg", lager_wahl: null })).toBe("auto");
+    expect(quelleWahl({ lager_herleitung: "Bedarf 1 kg", lager_wahl: "frisch" })).toBe("frisch");
+    expect([quelleWert("auto"), quelleWert("lager"), quelleWert("frisch")]).toEqual([null, "lager", "frisch"]);
+  });
+
+  it("beschreibt «teilweise aus dem Lager» mit Menge und Bedarf", async () => {
+    const { lagerText } = await import("../lib/kleinanlass");
+    const m = (w: number | null, e: string) => `${w} ${e}`;
+    expect(lagerText({ lager_ergebnis: "teilweise", menge_aus_lager: 6.888, menge_bedarf: 9.18, einheit_total: "kg" }, m)).toBe(
+      "6.888 kg von 9.18 kg aus dem Lager, Rest produzieren",
+    );
+    expect(lagerText({ lager_ergebnis: "lager", menge_aus_lager: 1, menge_bedarf: 1, einheit_total: "kg" }, m)).toBeNull();
+    expect(lagerText({ lager_ergebnis: "frisch", menge_aus_lager: 0, menge_bedarf: 1, einheit_total: "kg" }, m)).toBe("von Hand: frisch produzieren");
+  });
+});

@@ -123,6 +123,37 @@ export function artText(art: string | null): string | null {
   return null;
 }
 
+/** Woher eine Zeile kommt (Tabelle anlass_quelle): automatisch nach Lagerbestand oder von Hand übersteuert. */
+export type QuelleWahl = "auto" | "lager" | "frisch";
+
+export const QUELLE_OPTIONEN: { value: QuelleWahl; label: string }[] = [
+  { value: "auto", label: "Automatisch (Lager prüfen)" },
+  { value: "lager", label: "Aus dem Lager" },
+  { value: "frisch", label: "Frisch produzieren" },
+];
+
+/** Wahl der Zeile für das Auswahlfeld; nur Zeilen, die die Datenbank auf Lager prüft, haben eine (sonst null). */
+export function quelleWahl(z: Pick<AnlassZeile, "lager_herleitung" | "lager_wahl">): QuelleWahl | null {
+  if (z.lager_herleitung == null) return null;
+  return z.lager_wahl === "lager" || z.lager_wahl === "frisch" ? z.lager_wahl : "auto";
+}
+
+/** Wert für anlass_quelle.quelle: «automatisch» = leer. */
+export function quelleWert(w: QuelleWahl): "lager" | "frisch" | null {
+  return w === "auto" ? null : w;
+}
+
+/** Kurztext zur Lager-Anrechnung, z. B. «6.89 kg aus dem Lager, Rest produzieren»; nichts, wenn nicht angerechnet. */
+export function lagerText(
+  z: Pick<AnlassZeile, "lager_ergebnis" | "menge_aus_lager" | "menge_bedarf" | "einheit_total">,
+  menge: (wert: number | null, einheit: string) => string,
+): string | null {
+  const e = z.einheit_total ?? "";
+  if (z.lager_ergebnis === "teilweise") return `${menge(z.menge_aus_lager, e)} von ${menge(z.menge_bedarf, e)} aus dem Lager, Rest produzieren`;
+  if (z.lager_ergebnis === "frisch") return "von Hand: frisch produzieren";
+  return null;
+}
+
 /** «Haltbar bis» einer Zeile, wie die Datenbank es rechnet (ab Tag des Abhakens, sonst ab Produktionstag). */
 export function anlassHaltbar(z: Pick<AnlassZeile, "haltbarkeit_tage" | "haltbar_bis" | "haltbar_grundlage" | "produziert_am">): string {
   if (z.haltbarkeit_tage == null) return "haltbar bis [Haltbarkeit]";

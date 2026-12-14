@@ -663,6 +663,30 @@ export type Database = {
           },
         ]
       }
+      anlass_quelle: {
+        Row: {
+          anlass_id: string
+          geaendert_am: string
+          geaendert_von: string | null
+          komponente_id: string
+          quelle: string | null
+        }
+        Insert: {
+          anlass_id: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          komponente_id: string
+          quelle?: string | null
+        }
+        Update: {
+          anlass_id?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          komponente_id?: string
+          quelle?: string | null
+        }
+        Relationships: []
+      }
       anlass_personal: {
         Row: {
           anlass_id: string
@@ -6927,6 +6951,24 @@ export type Database = {
       }
     }
     Views: {
+      anlass_lager_anrechnung: {
+        Row: {
+          anlass_id: string | null
+          einheit: string | null
+          ergebnis: string | null
+          herleitung: string | null
+          komponente_id: string | null
+          menge_aus_lager: number | null
+          menge_bedarf: number | null
+          menge_frei: number | null
+          menge_im_lager: number | null
+          menge_rest: number | null
+          menge_verplant: number | null
+          produkt_id: string | null
+          wahl: string | null
+        }
+        Relationships: []
+      }
       anlass_deckungsbeitrag: {
         Row: {
           datum: string | null
@@ -11610,7 +11652,12 @@ export type Database = {
           kategorie: string | null
           komponente: string | null
           komponente_id: string | null
+          lager_ergebnis: string | null
+          lager_herleitung: string | null
+          lager_wahl: string | null
           menge: number | null
+          menge_aus_lager: number | null
+          menge_bedarf: number | null
           produktion_am: string | null
           produziert_am: string | null
           rezept_id: string | null
