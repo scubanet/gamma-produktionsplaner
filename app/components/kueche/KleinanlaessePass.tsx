@@ -55,7 +55,7 @@ type Melde = { art: "ok" | "fehler"; text: string; z: AnlassZeile; an: boolean }
  * Küchenpass «Kleinanlässe»: pro Anlass die Komponenten zum Abhaken und Etikettieren, kurz vor dem Anlass.
  * Häkchen speichert produktion_aufgabe_anlass; Zeitpunkt, Person und Produktionstag setzt die Datenbank.
  */
-export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
+export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode; fest?: string | null }) {
   const [daten, setDaten] = useState<Daten | undefined>(undefined);
   // Systemzuteilung: Link nur, wo die Seite für diese Stufe offen ist.
   const stufe = useStufe();
@@ -69,7 +69,8 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const [filter, setFilter] = useState<PassFilter>("offen");
   const [suche, setSuche] = useState("");
   // Aus dem Leitstand: /kueche/?ansicht=anlaesse&anlass=<id> öffnet diesen Anlass.
-  const [wahl, setWahl] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass")));
+  // Im Küchenpass wählt der Filter oben den Anlass (fest); dann gibt es hier keine eigene Auswahl.
+  const [wahl, setWahl] = useState<string | null>(() => fest ?? (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass")));
   const [melde, setMelde] = useState<Melde | null>(null);
   const [etiketten, setEtiketten] = useState<AnlassZeile | null>(null);
   const [teilZeile, setTeilZeile] = useState<AnlassZeile | null>(null);
@@ -117,7 +118,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
   const anlass = anlaesse.find((a) => a.anlassId === wahl) ?? anlaesse[0] ?? null;
   const kopf = anlass ? daten?.koepfe.get(anlass.anlassId) : undefined;
   const stand = anlass ? anlassStand(anlass, haken) : { erledigt: 0, total: 0 };
-  const treffer = anlassTreffer(anlaesse, suche, anlass?.anlassId ?? null);
+  const treffer = fest ? [] : anlassTreffer(anlaesse, suche, anlass?.anlassId ?? null);
   const gruppen = anlass ? anlassNachKategorie(anlassSuchen(anlass.zeilen, haken, filter, suche)) : [];
 
   async function abhaken(z: AnlassZeile, an: boolean) {
@@ -170,7 +171,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
 
       {anlass ? (
         <>
-          {anlaesse.length > 1 ? (
+          {!fest && anlaesse.length > 1 ? (
             <SegmentedControl
               label="Anlass"
               value={anlass.anlassId}
@@ -280,7 +281,7 @@ export function KleinanlaessePass({ umschalter }: { umschalter: ReactNode }) {
                         <a className="pl-pass__rezept" href={zuteilungHref(z.komponente_id, z.anlass_id, "kueche")} aria-label={`Systemzuteilung ${z.komponente} erfassen`}>Zuteilen</a>
                       ) : null}
                       {slug ? (
-                        <a className="pl-pass__rezept" href={anlassRezeptHref(slug)} aria-label={`Rezept ${z.komponente}`}>Rezept</a>
+                        <a className="pl-pass__rezept" href={anlassRezeptHref(slug, anlass.anlassId)} aria-label={`Rezept ${z.komponente}`}>Rezept</a>
                       ) : null}
                     </div>
                   );

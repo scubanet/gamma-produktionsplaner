@@ -147,8 +147,8 @@ export function ansichtLesen(text: string | null): PassAnsicht {
 }
 
 /** Sprung zur Rezeptkarte mit Rückweg zu den Kleinanlässen. */
-export function anlassRezeptHref(slug: string): string {
-  return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&ansicht=anlaesse`;
+export function anlassRezeptHref(slug: string, anlassId?: string): string {
+  return `/rezepte/?r=${encodeURIComponent(slug)}&von=kueche&ansicht=anlaesse${anlassId ? `&anlass=${encodeURIComponent(anlassId)}` : ""}`;
 }
 
 /** Braucht die Zeile noch die Systemzuteilung? Status offen, oder ok ohne Haltbarkeit (dann keine Etiketten). */
