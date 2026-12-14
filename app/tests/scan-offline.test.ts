@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beutelVorpruefen, istWiederholung, kisteVorpruefen, kistenOffen, nachgesendet, wartetText, type OffenerScan, type Vorrat } from "../lib/scan-offline";
+import { aeltereBeutel, beutelVorpruefen, istWiederholung, kisteVorpruefen, kistenOffen, nachgesendet, wartetText, type OffenerScan, type Vorrat } from "../lib/scan-offline";
 import { kameraFehler } from "../lib/scan-kamera";
 
 const vorrat: Vorrat = {
@@ -57,6 +57,53 @@ describe("Scannen ohne Netz: Beutel einpacken", () => {
   it("bucht gelb, was erst die Datenbank beurteilen kann", () => {
     expect(kurz(beutelVorpruefen(vorrat, [], "NEUNEU22", "K-BBBBBB"))).toEqual(["gelb", "unbekannt_vorlaeufig", true]);
     expect(kurz(beutelVorpruefen(vorrat, [], "BUTTER22", "K-BBBBBB"))).toEqual(["gelb", "nicht_im_bedarf", true]);
+  });
+});
+
+describe("Scannen ohne Netz: FIFO-Warnung", () => {
+  // Service am 24.12., heute 20.12. Speck: Charge A bis 26.12. (produziert 10.12.), Charge B bis 28.12., Charge C bis 28.12.
+  // (früher produziert), Charge D bis 22.12. (läuft vor dem Service ab), Charge E für einen anderen Anlass.
+  const s = (seriennummer: string, charge: string, bis: string, produziert: string, extra: Partial<Vorrat["beutel"][number]> = {}) =>
+    ({ seriennummer, zustand: "im_lager", kiste: null, produkt_id: "speck", produkt: "Speck", charge, bis, produziert, anlass: null, ...extra });
+  const fifo: Vorrat = {
+    kisten: [{ code: "K-AAAAAA", laufnummer: 1, zustand: "offen", produkt_id: null, produkt: null, beutel: 0 }],
+    soll: ["speck"],
+    datum: "2026-12-24",
+    anlass: "spengler",
+    beutel: [
+      s("SPECKA01", "A", "2026-12-26", "2026-12-10"),
+      s("SPECKA02", "A", "2026-12-26", "2026-12-10"),
+      s("SPECKB01", "B", "2026-12-28", "2026-12-14"),
+      s("SPECKC01", "C", "2026-12-28", "2026-12-12"),
+      s("SPECKD01", "D", "2026-12-22", "2026-12-05"),
+      s("SPECKE01", "E", "2026-12-25", "2026-12-09", { anlass: "wef" }),
+    ],
+  };
+  const HEUTE = "2026-12-20";
+  it("warnt gelb mit Trotzdem einpacken, wenn ein älterer Beutel frei im Lager liegt", () => {
+    const v = beutelVorpruefen(fifo, [], "SPECKB01", "K-AAAAAA", false, HEUTE);
+    expect(kurz(v)).toEqual(["gelb", "aelterer_beutel", false]);
+    expect(v.bestaetigung).toBe(true);
+    expect(v.meldung).toBe("3 ältere Beutel im Lager, der älteste SPECKA01, verbrauchen bis 26.12.2026 (dieser bis 28.12.2026). Trotzdem einpacken?");
+  });
+  it("lässt den neueren Beutel nach Bestätigung zu", () => {
+    expect(kurz(beutelVorpruefen(fifo, [], "SPECKB01", "K-AAAAAA", true, HEUTE))).toEqual(["gruen", "ok", true]);
+  });
+  it("keine Warnung für den ältesten Beutel und für Beutel derselben Charge", () => {
+    expect(kurz(beutelVorpruefen(fifo, [], "SPECKA02", "K-AAAAAA", false, HEUTE))).toEqual(["gruen", "ok", true]);
+  });
+  it("älter heisst früheres Verbrauchen-bis, bei Gleichstand früher produziert", () => {
+    const b = fifo.beutel.find((x) => x.seriennummer === "SPECKB01")!;
+    expect(aeltereBeutel(fifo, [], b, HEUTE).map((x) => x.seriennummer)).toEqual(["SPECKA01", "SPECKA02", "SPECKC01"]);
+    const c = fifo.beutel.find((x) => x.seriennummer === "SPECKC01")!;
+    expect(aeltereBeutel(fifo, [], c, HEUTE).map((x) => x.seriennummer)).toEqual(["SPECKA01", "SPECKA02"]);
+  });
+  it("zählt nicht: vor dem Service ablaufend, Charge eines anderen Anlasses, schon ohne Netz gepackt", () => {
+    const offen = [ein("SPECKA01", "K-AAAAAA"), ein("SPECKA02", "K-AAAAAA")];
+    expect(kurz(beutelVorpruefen(fifo, offen, "SPECKC01", "K-AAAAAA", false, HEUTE))).toEqual(["gruen", "ok", true]);
+  });
+  it("ohne Datum am Beutel keine Warnung", () => {
+    expect(kurz(beutelVorpruefen({ ...fifo, beutel: [...fifo.beutel, s("SPECKX01", "X", "", "")] }, [], "SPECKX01", "K-AAAAAA", false, HEUTE))).toEqual(["gruen", "ok", true]);
   });
 });
 

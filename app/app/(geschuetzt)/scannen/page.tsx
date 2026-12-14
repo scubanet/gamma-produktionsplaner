@@ -53,15 +53,20 @@ type Stand = { vorrat: Vorrat; zeilen: Zeile[]; positionen: Position[]; fortschr
 
 /** Packliste (auch als Einkaufsliste) und Lagerbestand des Spiels, wie sie die vorläufige Prüfung ohne Netz braucht. */
 async function vorratLaden(service: string): Promise<Stand> {
-  const [kisten, zeilen, beutel, positionen, fortschritt, ladeRoh] = await Promise.all([
+  const [kisten, zeilen, beutel, positionen, fortschritt, ladeRoh, dienst] = await Promise.all([
     supabase.from("etikett_kiste").select("code, laufnummer, zustand, produkt_id, produkt, beutel, gebinde_art, traeger, auf_traeger_code, beipack_zu_code, gemischt").eq("service_id", service).order("laufnummer"),
     supabase.from("packliste").select("*").eq("service_id", service).order("produkt").order("produkt_id").order("einheit"),
-    alleSeiten<{ seriennummer: string; zustand: string; kiste: { code: string } | null; charge: { produkt_id: string; produkt: { name: string } | null } | null }>((von, bis) =>
-      supabase.from("lagereinheit").select("seriennummer, zustand, kiste(code), charge(produkt_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
+    alleSeiten<{
+      seriennummer: string; zustand: string; verbrauchen_bis_neu: string | null; kiste: { code: string } | null;
+      charge: { id: string; produkt_id: string; verbrauchen_bis: string | null; produziert_am: string | null; anlass_id: string | null; produkt: { name: string } | null } | null;
+    }>((von, bis) =>
+      supabase.from("lagereinheit").select("seriennummer, zustand, verbrauchen_bis_neu, kiste(code), charge(id, produkt_id, verbrauchen_bis, produziert_am, anlass_id, produkt(name))").in("zustand", ["im_lager", "in_kiste"]).order("seriennummer").range(von, bis) as never,
     ),
     supabase.from("packliste_position").select("*").eq("service_id", service).order("abteilung_sortierung").order("name"),
     supabase.from("packliste_fortschritt").select("*").eq("service_id", service).maybeSingle(),
     supabase.from("ladeliste").select("*").eq("service_id", service).order("laufnummer"),
+    // Datum und Anlass des Services für die FIFO-Warnung ohne Netz. Fehlt es, warnt die Seite ohne Netz gegen heute.
+    supabase.from("service").select("datum, anlass_id").eq("id", service).maybeSingle(),
   ]);
   if (kisten.error || zeilen.error) throw kisten.error ?? zeilen.error;
   // Eine Palette kann zu einem anderen Service desselben Anlasses gehören: sie trotzdem zeigen, samt Gewicht.
@@ -85,7 +90,12 @@ async function vorratLaden(service: string): Promise<Stand> {
         gemischt: !!k.gemischt,
       })),
       soll: (zeilen.data ?? []).filter((z) => z.status !== "zusaetzlich" && z.produkt_id).map((z) => z.produkt_id as string),
-      beutel: beutel.map((b) => ({ seriennummer: b.seriennummer, zustand: b.zustand, kiste: b.zustand === "in_kiste" ? b.kiste?.code ?? null : null, produkt_id: b.charge?.produkt_id ?? "", produkt: b.charge?.produkt?.name ?? "[Produkt]" })),
+      beutel: beutel.map((b) => ({
+        seriennummer: b.seriennummer, zustand: b.zustand, kiste: b.zustand === "in_kiste" ? b.kiste?.code ?? null : null, produkt_id: b.charge?.produkt_id ?? "", produkt: b.charge?.produkt?.name ?? "[Produkt]",
+        charge: b.charge?.id ?? null, bis: b.verbrauchen_bis_neu ?? b.charge?.verbrauchen_bis ?? null, produziert: b.charge?.produziert_am ?? null, anlass: b.charge?.anlass_id ?? null,
+      })),
+      datum: dienst.data?.datum ?? null,
+      anlass: dienst.data?.anlass_id ?? null,
     },
   };
 }
@@ -257,15 +267,16 @@ export default function Scannen() {
 
   /** Ohne Netz: vorläufig prüfen und, wenn es passt, in die Warteschlange legen. */
   const ohneNetz = useCallback(
-    async (scan: ScanInhalt) => {
+    async (scan: ScanInhalt, bestaetigt = false) => {
       if (!stand) return zeigen({ ergebnis: "ohne_stand", farbe: "rot", meldung: "Ohne Netz und ohne geladene Packliste lässt sich nicht scannen." });
-      const v = scan.art === "einpacken" ? beutelVorpruefen(stand.vorrat, offen, scan.seriennummer, scan.kiste) : kisteVorpruefen(stand.vorrat, offen, scan.code, scan.stufe);
+      const v = scan.art === "einpacken" ? beutelVorpruefen(stand.vorrat, offen, scan.seriennummer, scan.kiste, bestaetigt) : kisteVorpruefen(stand.vorrat, offen, scan.code, scan.stufe);
       if (v.buchen) {
         const neu = { ...scan, id: crypto.randomUUID(), zeitpunkt: new Date().toISOString(), service: spielId } as OffenerScan;
         await offenSpeichern(neu);
         setOffen(await offeneLesen());
       }
-      zeigen(v);
+      // Die Seriennummer braucht der Knopf «Trotzdem einpacken» (FIFO-Warnung ohne Netz).
+      zeigen(scan.art === "einpacken" ? { ...v, seriennummer: scan.seriennummer } : v);
     },
     [stand, offen, spielId, zeigen],
   );
@@ -311,7 +322,7 @@ export default function Scannen() {
           if (!aktiv) return zeigen({ ergebnis: "keine_kiste", farbe: "rot", meldung: "Zuerst das Etikett einer Kiste scannen oder eine Kiste anlegen." });
           const r = await supabase.rpc("beutel_einpacken", { p_seriennummer: c.seriennummer, p_kiste: aktiv, p_bestaetigt: bestaetigt });
           if (r.error) {
-            if (fehlerArt(r.error) === "verbindung") return await ohneNetz({ art: "einpacken", seriennummer: c.seriennummer, kiste: aktiv });
+            if (fehlerArt(r.error) === "verbindung") return await ohneNetz({ art: "einpacken", seriennummer: c.seriennummer, kiste: aktiv }, bestaetigt);
             return zeigen({ ergebnis: "fehler", farbe: "rot", meldung: fehlerText(r.error) });
           }
           zeigen({ ...(r.data as unknown as ScanAntwort), seriennummer: c.seriennummer });
