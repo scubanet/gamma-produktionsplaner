@@ -111,3 +111,38 @@ export function katalogTreffer(artikel: KatalogArtikel[], suche: string, n = 6):
     .slice(0, n)
     .map(({ a }) => a);
 }
+
+// Abhaken beim Bestellen (Dominik 15.12.2026): Wer im Webshop bestellt, hakt jede Position ab, sobald sie im Warenkorb
+// ist. Die Häkchen gelten nur auf diesem Gerät (localStorage), damit sie beim Wechsel in die Shop-App und zurück nicht
+// verloren gehen. Erst «Bestellt» schreibt in die Datenbank.
+const ABGEHAKT_SPEICHER = "gamma.bestellen.abgehakt";
+
+export function abgehaktLesen(): Set<string> {
+  try {
+    const g = JSON.parse(window.localStorage.getItem(ABGEHAKT_SPEICHER) ?? "[]") as unknown;
+    return new Set(Array.isArray(g) ? g.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function abgehaktMerken(ids: Set<string>) {
+  try {
+    if (ids.size) window.localStorage.setItem(ABGEHAKT_SPEICHER, JSON.stringify([...ids]));
+    else window.localStorage.removeItem(ABGEHAKT_SPEICHER);
+  } catch {
+    // Ohne Speicher gelten die Häkchen bis zum Neuladen.
+  }
+}
+
+/** Nur Häkchen von Positionen, die noch offen auf der Liste stehen (bestellte oder entfernte fallen weg). */
+export function abgehaktBereinigen(abgehakt: Set<string>, offen: Pick<Position, "id">[]): Set<string> {
+  const ids = new Set(offen.map((p) => p.id));
+  return new Set([...abgehakt].filter((id) => ids.has(id)));
+}
+
+/** Was «Bestellt» markiert: die abgehakten Positionen der Gruppe, oder alle, wenn keine abgehakt ist. */
+export function zuBestellen(positionen: Position[], abgehakt: Set<string>): { positionen: Position[]; nurAbgehakt: boolean } {
+  const haken = positionen.filter((p) => abgehakt.has(p.id));
+  return haken.length ? { positionen: haken, nurAbgehakt: true } : { positionen, nurAbgehakt: false };
+}

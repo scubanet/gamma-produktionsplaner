@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bestellschlussHinweis, bestellwegLabel, katalogTreffer, kopierText, leeresFormular, mailLink, mengeLesen, mengeText, nachLieferant, positionDaten, shopLink,
+  abgehaktBereinigen, zuBestellen, bestellschlussHinweis, bestellwegLabel, katalogTreffer, kopierText, leeresFormular, mailLink, mengeLesen, mengeText, nachLieferant, positionDaten, shopLink,
   type BestellLieferant, type KatalogArtikel, type Position,
 } from "../lib/bestellen";
 
@@ -87,5 +87,18 @@ describe("Bestellen", () => {
   it("benennt den Bestellweg, unbekannt als Platzhalter", () => {
     expect(bestellwegLabel("webshop")).toBe("Webshop");
     expect(bestellwegLabel(null)).toBe("[Bestellweg]");
+  });
+});
+
+describe("Abhaken beim Bestellen", () => {
+  it("bestellt nur die abgehakten, ohne Häkchen alle", () => {
+    const ps = [pos("a"), pos("b"), pos("c")];
+    expect(zuBestellen(ps, new Set(["b"]))).toEqual({ positionen: [ps[1]], nurAbgehakt: true });
+    expect(zuBestellen(ps, new Set())).toEqual({ positionen: ps, nurAbgehakt: false });
+    // Häkchen einer anderen Gruppe zählt hier nicht.
+    expect(zuBestellen(ps, new Set(["x"]))).toEqual({ positionen: ps, nurAbgehakt: false });
+  });
+  it("vergisst Häkchen von Positionen, die nicht mehr offen sind", () => {
+    expect([...abgehaktBereinigen(new Set(["a", "weg"]), [pos("a"), pos("b")])]).toEqual(["a"]);
   });
 });
