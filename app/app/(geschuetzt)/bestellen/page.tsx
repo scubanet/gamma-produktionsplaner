@@ -11,7 +11,7 @@ import { kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import {
-  bestellschlussHinweis, bestellwegLabel, katalogTreffer, kopierText, leeresFormular, mailLink, mengeLesen, mengeText, nachLieferant, positionDaten, shopLink,
+  abgehaktBereinigen, abgehaktLesen, abgehaktMerken, zuBestellen, bestellschlussHinweis, bestellwegLabel, katalogTreffer, kopierText, leeresFormular, mailLink, mengeLesen, mengeText, nachLieferant, positionDaten, shopLink,
   type BestellLieferant, type Bestellung, type KatalogArtikel, type Position, type PositionFormular,
 } from "@/lib/bestellen";
 
@@ -66,6 +66,17 @@ export default function Bestellen() {
   const [speichert, setSpeichert] = useState(false);
   const [bearbeiten, setBearbeiten] = useState<Position | null>(null);
   const [fragen, rueckfrage] = useBestaetigen();
+  const [abgehakt, setAbgehakt] = useState<Set<string>>(() => (typeof window === "undefined" ? new Set() : abgehaktLesen()));
+
+  function abhaken(id: string, an: boolean) {
+    setAbgehakt((alt) => {
+      const neu = new Set(alt);
+      if (an) neu.add(id);
+      else neu.delete(id);
+      abgehaktMerken(neu);
+      return neu;
+    });
+  }
 
   const neuLaden = useCallback(
     () =>
@@ -73,6 +84,13 @@ export default function Bestellen() {
         (d) => {
           setDaten(d);
           setFehler(null);
+          // Häkchen von Positionen, die inzwischen bestellt oder entfernt sind, fallen weg.
+          setAbgehakt((alt) => {
+            const neu = abgehaktBereinigen(alt, d.offen);
+            if (neu.size === alt.size) return alt;
+            abgehaktMerken(neu);
+            return neu;
+          });
         },
         (e: Error) => setFehler(fehlerText(e)),
       ),
@@ -142,9 +160,17 @@ export default function Bestellen() {
 
   function zeile(p: Position, mitAendern: boolean) {
     const info = [p.artikelnummer ? `Art. ${p.artikelnummer}` : null, p.bemerkung, wer(p) || null].filter(Boolean) as string[];
+    // Abhaken nur auf der offenen Liste und für alle, die bestellen dürfen.
+    const hakbar = mitAendern && darf;
+    const haken = hakbar && abgehakt.has(p.id);
     return (
-      <div key={p.id} className="pl-pass">
+      <div key={p.id} className={haken ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
         <div className="pl-pass__haken">
+          {hakbar ? (
+            <label className="pl-pass__kaestchen">
+              <input type="checkbox" checked={haken} onChange={(e) => abhaken(p.id, e.target.checked)} aria-label={haken ? `${p.bezeichnung}: Häkchen entfernen` : `${p.bezeichnung}: abhaken`} />
+            </label>
+          ) : null}
           <span className="pl-pass__text">
             <span className="pl-pass__name">{p.bezeichnung}</span>
             {info.length ? <span className="pl-pass__lager">{info.map((t, i) => <span key={i}>{t}</span>)}</span> : null}
@@ -235,11 +261,13 @@ export default function Bestellen() {
           const shop = shopLink(l?.shop_url);
           const mail = l ? mailLink(l, g.positionen, heute) : null;
           const hinweis = l ? bestellschlussHinweis(l, new Date()) : null;
+          const auswahl = zuBestellen(g.positionen, abgehakt);
+          const rest = g.positionen.length - auswahl.positionen.length;
           return (
             <Card
               key={l?.id ?? "ohne"}
               title={name}
-              meta={[l ? bestellwegLabel(l.bestellweg) : "Lieferant noch offen: bei der Position «Ändern»", hinweis, anzahl(g.positionen.length)].filter(Boolean).join(" · ")}
+              meta={[l ? bestellwegLabel(l.bestellweg) : "Lieferant noch offen: bei der Position «Ändern»", hinweis, anzahl(g.positionen.length), auswahl.nurAbgehakt ? `${auswahl.positionen.length} abgehakt` : null].filter(Boolean).join(" · ")}
               actions={
                 <span className="pl-actions">
                   <Button onClick={() => void kopieren(g.positionen, name)}>Kopieren</Button>
@@ -252,13 +280,15 @@ export default function Bestellen() {
                       onClick={() =>
                         fragen({
                           titel: `Bei ${name} bestellt?`,
-                          text: `${anzahl(g.positionen.length)} gehen von der Liste in die Historie. Verklickt: heute noch «Zurücknehmen».`,
+                          text: auswahl.nurAbgehakt
+                            ? `Die ${anzahl(auswahl.positionen.length)} mit Häkchen gehen in die Historie. ${rest === 1 ? "1 Position ohne Häkchen bleibt" : `${rest} Positionen ohne Häkchen bleiben`} auf der Liste. Verklickt: heute noch «Zurücknehmen».`
+                            : `Alle ${anzahl(g.positionen.length)} gehen von der Liste in die Historie. Nur einen Teil bestellt: vorher die bestellten abhaken. Verklickt: heute noch «Zurücknehmen».`,
                           bestaetigen: "Bestellt",
-                          aktion: () => bestellen(l, g.positionen),
+                          aktion: () => bestellen(l, auswahl.positionen),
                         })
                       }
                     >
-                      Bestellt
+                      {auswahl.nurAbgehakt ? `Bestellt (${auswahl.positionen.length})` : "Bestellt"}
                     </Button>
                   ) : null}
                 </span>
@@ -268,6 +298,7 @@ export default function Bestellen() {
             </Card>
           );
         })}
+        {daten && gruppen.length && darf ? <p className="pl-small">Beim Bestellen im Shop jede Position abhaken, sobald sie im Warenkorb ist. «Bestellt» nimmt dann nur die abgehakten von der Liste; ohne Häkchen alle. Die Häkchen gelten auf diesem Gerät.</p> : null}
         {daten && gruppen.length && !darf ? <p className="pl-small">Bestellen (Knopf «Bestellt») dürfen Admins und freigeschaltete Personen. Auflisten und Ändern dürfen alle.</p> : null}
       </section>
 
