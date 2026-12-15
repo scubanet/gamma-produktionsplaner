@@ -21,6 +21,10 @@ export type StandZeile = {
   saison_id?: string | null;
   einplanen_welle?: number | null;
   eingeplant_am?: string | null;
+  system?: string[] | null;
+  lagerung?: string | null;
+  haltbarkeit_tage?: number | null;
+  haltbarkeit_herleitung?: string | null;
 };
 
 export type StandSumme = {
@@ -131,4 +135,18 @@ export function einplanenHerkunft(
 /** «eingeplant am 12.12.2026»; nur für noch nicht Produziertes mit offenem Termin. */
 export function eingeplantText(z: StandZeile, datum: (iso: string) => string): string | null {
   return z.eingeplant_am && (z.stand === "offen" || z.stand === "teilweise") ? `eingeplant am ${datum(z.eingeplant_am)}` : null;
+}
+
+/**
+ * Konservierung und Haltbarkeit aus der Systemzuteilung (Wunsch Dominik 15.12.2026): «SV · 0–2 °C · 21 Tage haltbar».
+ * «TK» gibt es als System und als Lagerart, darum ohne Doppel. Haltbarkeit nur für Eigenproduktion (nicht Zukauf, nicht
+ * vor Ort); fehlt sie dort, Platzhalter «[Haltbarkeit]». Ohne jede Angabe null.
+ */
+export function haltbarkeitText(z: StandZeile): string | null {
+  const lager = (z.lagerung ?? "").split(", ").filter(Boolean);
+  const teile = [...new Set([...(z.system ?? []), ...lager])];
+  const eigen = z.stand !== "zukauf" && z.stand !== "vor_ort";
+  if (z.haltbarkeit_tage) teile.push(`${z.haltbarkeit_tage} ${z.haltbarkeit_tage === 1 ? "Tag" : "Tage"} haltbar`);
+  else if (eigen && teile.length) teile.push("[Haltbarkeit]");
+  return teile.length ? teile.join(" · ") : null;
 }
