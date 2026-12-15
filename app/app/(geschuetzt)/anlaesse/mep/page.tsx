@@ -14,7 +14,7 @@ import { kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { FOTO_BUCKET } from "@/lib/anrichtefoto";
 import {
-  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepRubriken, mepServices, mepStand, mepWer,
+  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, mepWer,
   type MepGericht, type MepKopf, type MepZeile,
 } from "@/lib/mep";
 import { mitnehmenGruppen, type FreieZeile, type Lagerort, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
@@ -121,7 +121,8 @@ function Mep() {
   const [speichert, setSpeichert] = useState(false);
   const [haken, setHaken] = useState<Set<string>>(new Set());
   const anfrage = useRef(0);
-  const teil = sp.get("teil") === "mitnehmen" ? "mitnehmen" : "mep";
+  const teilWert = sp.get("teil");
+  const teil = teilWert === "mitnehmen" || teilWert === "patisserie" ? teilWert : "mep";
   const [beide, setBeide] = useState(false);
   const [mitDaten, setMitDaten] = useState<MitDaten | null>(null);
   const [mitHaken, setMitHaken] = useState<Set<string>>(new Set());
@@ -147,7 +148,10 @@ function Mep() {
   const services = useMemo(() => mepServices(daten?.zeilen ?? []), [daten]);
   const serviceId = services.some((s) => s.id === sp.get("service")) ? (sp.get("service") as string) : services[0]?.id ?? "";
   const service = services.find((s) => s.id === serviceId) ?? null;
-  const rubriken = useMemo(() => mepRubriken(mepGerichte(daten?.zeilen ?? [], serviceId)), [daten, serviceId]);
+  const rubriken = useMemo(() => {
+    const g = mepGerichte(daten?.zeilen ?? [], serviceId);
+    return mepRubriken(teil === "patisserie" && !beide ? mepNurPatisserie(g) : g);
+  }, [daten, serviceId, teil, beide]);
 
   const mitNeuLaden = useCallback((sid: string) => {
     const nr = ++mitAnfrage.current;
@@ -285,9 +289,10 @@ function Mep() {
     await neuLaden();
   }
 
-  const adresse = (service: string, t: string) => `/anlaesse/mep/?id=${id}&service=${service}${t === "mitnehmen" ? "&teil=mitnehmen" : ""}`;
+  const adresse = (service: string, t: string) => `/anlaesse/mep/?id=${id}&service=${service}${t === "mep" ? "" : `&teil=${t}`}`;
   const wahl = (v: string) => router.replace(adresse(v, teil));
-  const zeigeMep = teil === "mep" || beide;
+  const zeigeMep = teil === "mep" || teil === "patisserie" || beide;
+  const patisserie = teil === "patisserie" && !beide;
   const zeigeMit = teil === "mitnehmen" || beide;
   const gaesteText = service?.gaeste != null ? `${formatZahl(service.gaeste, 0)} Gäste` : "[Gäste]";
 
@@ -300,11 +305,11 @@ function Mep() {
           </div>
           <h1 className={a ? "pl-h1 pl-h1--name" : "pl-h1"}>{a?.name ?? "Mep-Liste"}</h1>
           <div className="pl-sub">
-            {teil === "mitnehmen" && !beide ? "Mitnehmen" : "Mep-Liste"}{service ? ` · ${services.length > 1 ? `${service.name} · ` : ""}${formatDatum(service.datum ?? a?.datum ?? null)} · ${gaesteText}` : ""}
+            {teil === "mitnehmen" && !beide ? "Mitnehmen" : patisserie ? "Mep-Liste Patisserie" : "Mep-Liste"}{service ? ` · ${services.length > 1 ? `${service.name} · ` : ""}${formatDatum(service.datum ?? a?.datum ?? null)} · ${gaesteText}` : ""}
           </div>
         </div>
         <div className="pl-actions pl-print-hide">
-          <Button variant="primary" onClick={() => window.print()} disabled={beide}>{teil === "mitnehmen" ? "Mitnehmen drucken" : "Drucken (A4)"}</Button>
+          <Button variant="primary" onClick={() => window.print()} disabled={beide}>{teil === "mitnehmen" ? "Mitnehmen drucken" : teil === "patisserie" ? "Patisserie drucken" : "Drucken (A4)"}</Button>
           <Button onClick={() => setBeide(true)} disabled={beide || !daten}>Beides drucken</Button>
           {schreiben && daten ? <Button onClick={() => setNForm(daten.notiz?.notiz ?? "")}>Notiz zum Anlass</Button> : null}
           {planen && a ? <Button onClick={() => setKForm(Object.fromEntries(MEP_KOPF.map((k) => [k.feld, a[k.feld] ?? ""])) as KopfForm)}>Kopf bearbeiten</Button> : null}
@@ -321,7 +326,7 @@ function Mep() {
               label="Teil der Liste"
               value={teil}
               onChange={(v) => router.replace(adresse(serviceId, v))}
-              options={[{ value: "mep", label: "Mep-Liste" }, { value: "mitnehmen", label: "Mitnehmen" }]}
+              options={[{ value: "mep", label: "Mep-Liste" }, { value: "patisserie", label: "Patisserie" }, { value: "mitnehmen", label: "Mitnehmen" }]}
             />
           </div>
           <div className="pl-grid-2 pl-print-hide">
@@ -348,7 +353,13 @@ function Mep() {
 
           {zeigeMep ? (
           <>
-          {rubriken.length === 0 ? <p className="pl-muted" role="status">Für diesen Anlass sind noch keine Gerichte erfasst.</p> : null}
+          {rubriken.length === 0 ? (
+            <p className="pl-muted" role="status">
+              {patisserie
+                ? "In diesem Service ist keine Komponente als Patisserie markiert. Markieren: Systemzuteilung › Häkchen «Patisserie»."
+                : "Für diesen Anlass sind noch keine Gerichte erfasst."}
+            </p>
+          ) : null}
           {rubriken.map((r, ri) => (
             <section key={`${r.rubrik}-${ri}`}>
               <h2 className="pl-mep-rubrik">{r.rubrik}</h2>
@@ -393,7 +404,7 @@ function Mep() {
                                   </td>
                                   <td>
                                     {k.name}
-                                    {k.patisserie ? <> <StatusPill status="info">Patisserie</StatusPill></> : null}
+                                    {k.patisserie && !patisserie ? <> <StatusPill status="info">Patisserie</StatusPill></> : null}
                                   </td>
                                   <td className="pl-mep-zahl">
                                     {mepMenge(k.menge, k.einheit)}
