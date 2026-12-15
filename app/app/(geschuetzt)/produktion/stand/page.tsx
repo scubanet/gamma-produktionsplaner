@@ -14,7 +14,7 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
+  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
   type StandSumme, type StandZeile,
 } from "@/lib/anlass-stand";
 
@@ -162,6 +162,14 @@ export default function StandProAnlass() {
                           {z.komponente ?? "[Komponente]"}
                           <br />
                           <span className="pl-small">{zeileText(z)}</span>
+                          {haltbarkeitText(z) ? (
+                            <>
+                              <br />
+                              <span className="pl-small pl-muted" title={z.haltbarkeit_herleitung ? `Haltbarkeit: ${z.haltbarkeit_herleitung}` : undefined}>
+                                {haltbarkeitText(z)}
+                              </span>
+                            </>
+                          ) : null}
                         </span>
                         {h ? (
                           <span className="pl-print-hide">
@@ -194,7 +202,7 @@ export default function StandProAnlass() {
 
       {daten && anlaesse.length ? (
         <p className="pl-small">
-          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
+          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. Unter jedem Produkt stehen Produktionssystem, Lagerung (TK, 0–2 °C, Economat) und Haltbarkeit aus der Systemzuteilung. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
         </p>
       ) : null}
     </>

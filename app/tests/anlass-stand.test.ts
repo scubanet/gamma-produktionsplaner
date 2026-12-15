@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, nichtProduziertText, passHref, standDetail, standKopf, type StandSumme, type StandZeile } from "../lib/anlass-stand";
+import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, type StandSumme, type StandZeile } from "../lib/anlass-stand";
 
 const summe = (x: Partial<StandSumme>): StandSumme => ({
   anlass_id: "a", anlass: "Anlass", datum: "2026-12-20", datum_bis: null, status: "bestaetigt", produktion: "anlass",
@@ -75,5 +75,21 @@ describe("Stand pro Anlass: Einplanen", () => {
     const d = (iso: string) => iso.split("-").reverse().join(".");
     expect(eingeplantText(z({ eingeplant_am: "2026-12-12" }), d)).toBe("eingeplant am 12.12.2026");
     expect(eingeplantText(z({ stand: "produziert", eingeplant_am: "2026-12-12" }), d)).toBeNull();
+  });
+});
+
+describe("haltbarkeitText", () => {
+  const basis = { anlass_id: "a", komponente_id: "k", kategorie: null, komponente: "X", menge: 1, einheit: "kg", art: "ok", produziert_am: null, wellen_text: null, herleitung: null };
+  it("System, Lagerung und Tage", () => {
+    expect(haltbarkeitText({ ...basis, stand: "offen", system: ["SV"], lagerung: "0–2 °C", haltbarkeit_tage: 21 })).toBe("SV · 0–2 °C · 21 Tage haltbar");
+  });
+  it("TK nicht doppelt, ein Tag in der Einzahl", () => {
+    expect(haltbarkeitText({ ...basis, stand: "produziert", system: ["TK"], lagerung: "TK", haltbarkeit_tage: 180 })).toBe("TK · 180 Tage haltbar");
+    expect(haltbarkeitText({ ...basis, stand: "offen", system: ["Frisch"], lagerung: "0–2 °C", haltbarkeit_tage: 1 })).toBe("Frisch · 0–2 °C · 1 Tag haltbar");
+  });
+  it("Platzhalter nur bei Eigenproduktion", () => {
+    expect(haltbarkeitText({ ...basis, stand: "offen", system: [], lagerung: "0–2 °C", haltbarkeit_tage: null })).toBe("0–2 °C · [Haltbarkeit]");
+    expect(haltbarkeitText({ ...basis, stand: "zukauf", system: [], lagerung: "TK", haltbarkeit_tage: null })).toBe("TK");
+    expect(haltbarkeitText({ ...basis, stand: "offen", system: [], lagerung: null, haltbarkeit_tage: null })).toBeNull();
   });
 });

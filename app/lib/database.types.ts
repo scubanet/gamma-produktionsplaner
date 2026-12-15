@@ -7934,14 +7934,18 @@ export type Database = {
           eingeplant_am: string | null
           einheit: string | null
           einplanen_welle: number | null
+          haltbarkeit_herleitung: string | null
+          haltbarkeit_tage: number | null
           herleitung: string | null
           kategorie: string | null
           komponente: string | null
           komponente_id: string | null
+          lagerung: string | null
           menge: number | null
           produziert_am: string | null
           saison_id: string | null
           stand: string | null
+          system: string[] | null
           wellen_text: string | null
         }
         ComputedFields: never
