@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gerichtTitel, mepGerichte, mepMenge, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
+import { gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
 
 const zeile = (x: Partial<MepZeile>): MepZeile => ({
   anlass_id: "a", service_id: "s1", service: "Weihnachtsessen", service_datum: "2026-12-20", gaeste: 153, service_reihenfolge: 1,
@@ -30,6 +30,11 @@ describe("Gerichte und Rubriken", () => {
     expect(g[0].komponenten.map((k) => k.name)).toEqual(["Rindstatar", "Pommery-Senf", "Pickles"]);
     expect(g[0].komponenten[2].patisserie).toBe(true);
     expect(g[3].komponenten).toEqual([]);
+  });
+  it("Patisserie: nur markierte Komponenten, Gerichte ohne fallen weg", () => {
+    const p = mepNurPatisserie(mepGerichte(zeilen, "s1"));
+    expect(p.map((g) => g.id)).toEqual(["g1"]);
+    expect(p[0].komponenten.map((k) => k.name)).toEqual(["Pickles"]);
   });
   it("Rubrik aus dem Teil vor dem Doppelpunkt, sonst Gang; Annahme separat", () => {
     expect(mepRubriken(mepGerichte(zeilen, "s1")).map((r) => [r.rubrik, r.gerichte.length])).toEqual([

@@ -128,6 +128,16 @@ export function mepGerichte(zeilen: MepZeile[], serviceId: string): MepGericht[]
     .sort((a, b) => a.reihenfolge - b.reihenfolge || a.bezeichnung.localeCompare(b.bezeichnung, "de-CH"));
 }
 
+/**
+ * Mep-Liste nur für die Patisserie (Dominik 15.12.2026): nur Komponenten mit Posten «Patisserie»
+ * (Systemzuteilung), Gerichte ohne solche Komponente fallen weg. Reihenfolge bleibt wie im Menü.
+ */
+export function mepNurPatisserie(gerichte: MepGericht[]): MepGericht[] {
+  return gerichte
+    .map((g) => ({ ...g, komponenten: g.komponenten.filter((k) => k.patisserie) }))
+    .filter((g) => g.komponenten.length > 0);
+}
+
 const PRAEFIX = /^([^:()]{2,40}):\s+([\s\S]+)$/;
 const ANNAHME = /\s*\(([^()]*Annahme[^()]*)\)\s*$/i;
 
