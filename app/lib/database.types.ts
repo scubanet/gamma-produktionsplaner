@@ -1547,6 +1547,7 @@ export type Database = {
           kiste_id: string | null
           lagereinheit_id: string | null
           status: string
+          variante: string
           zpl: string | null
         }
         ComputedFields: never
@@ -1560,6 +1561,7 @@ export type Database = {
           kiste_id?: string | null
           lagereinheit_id?: string | null
           status?: string
+          variante?: string
           zpl?: string | null
         }
         Update: {
@@ -1572,6 +1574,7 @@ export type Database = {
           kiste_id?: string | null
           lagereinheit_id?: string | null
           status?: string
+          variante?: string
           zpl?: string | null
         }
         Relationships: [
@@ -2705,6 +2708,7 @@ export type Database = {
           quelle_zeile: number
           regeneration: string[]
           rezept_id: string | null
+          sauce_etikett: boolean
         }
         ComputedFields: never
         Insert: {
@@ -2728,6 +2732,7 @@ export type Database = {
           quelle_zeile: number
           regeneration?: string[]
           rezept_id?: string | null
+          sauce_etikett?: boolean
         }
         Update: {
           ab_lager?: boolean
@@ -2750,6 +2755,7 @@ export type Database = {
           quelle_zeile?: number
           regeneration?: string[]
           rezept_id?: string | null
+          sauce_etikett?: boolean
         }
         Relationships: [
           {
@@ -9753,6 +9759,7 @@ export type Database = {
           name: string | null
           nur_vor_ort: boolean | null
           posten: string | null
+          sauce_etikett: boolean | null
           produktion: string[] | null
           quelle_zeile: number | null
           regeneration: string[] | null
@@ -9778,6 +9785,7 @@ export type Database = {
           name?: string | null
           nur_vor_ort?: never
           posten?: string | null
+          sauce_etikett?: boolean | null
           produktion?: string[] | null
           quelle_zeile?: number | null
           regeneration?: string[] | null
@@ -14664,6 +14672,10 @@ export type Database = {
       rollwagen_stand: { Args: { p_tag: string }; Returns: string }
       saison_aktuell: { Args: Record<PropertyKey, never>; Returns: string }
       saison_rezepte: { Args: { p_saison: string }; Returns: string[] }
+      sauce_etiketten_drucken: {
+        Args: { p_komponente: string }
+        Returns: number
+      }
       scan_erfassen: {
         Args: {
           p_code: string
@@ -14820,7 +14832,9 @@ export type Database = {
       }
       wellenplan_uebernehmen: { Args: { p_saison: string }; Returns: number }
       werktag_bis: { Args: { p_datum: string }; Returns: string }
-      zpl_beutel: { Args: { p_lagereinheit: string }; Returns: string }
+      zpl_beutel:
+        | { Args: { p_lagereinheit: string }; Returns: string }
+        | { Args: { p_lagereinheit: string; p_variante: string }; Returns: string }
       zpl_datum: { Args: { p_datum: string }; Returns: string }
       zpl_feld: { Args: { p_max?: number; p_text: string }; Returns: string }
       zpl_kiste: { Args: { p_kiste: string }; Returns: string }

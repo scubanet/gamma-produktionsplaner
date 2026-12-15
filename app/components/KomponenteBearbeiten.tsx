@@ -315,6 +315,11 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           checked={f.ab_lager}
           onChange={(e) => set({ ab_lager: checked(e) })}
         />
+        <Checkbox
+          label="Sauce separat abpacken: zu jedem Beutel ein zweites Etikett «Sauce» (gleiche Nummer und gleiches Datum, nur Etikett)"
+          checked={f.sauce_etikett}
+          onChange={(e) => set({ sauce_etikett: checked(e) })}
+        />
         <TextField id="lager-tage" label="Lagerung Tage" numeric value={f.lager_tage} onChange={(e) => set({ lager_tage: wert(e) })} placeholder="leer = aus Produktion" />
         <Select
           id="komponente-lagerort"

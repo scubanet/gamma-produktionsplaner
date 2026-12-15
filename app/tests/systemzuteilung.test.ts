@@ -8,7 +8,7 @@ import {
 const z = (p: Partial<Zuteilung>): Zuteilung => ({
   id: "k1", kollektion_id: "c", kategorie: "Fleisch", lagerort_id: null, quelle_zeile: 5, name: "Rindsentrecote", cf_stufe: null,
   produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_gedeckt: true, lager_tage: null, regeneration: ["Steamer"],
-  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ab_lager: false, posten: "Küche", ...p,
+  bemerkung: null, hauptartikel_id: null, rezept_id: null, status: "ok", haltbarkeit_tage: 21, nur_vor_ort: false, lager_trocken: false, ab_lager: false, sauce_etikett: false, posten: "Küche", ...p,
 });
 const h = (p: Partial<Hinweis>): Hinweis => ({ komponente_id: "k1", kategorie: "Fleisch", name: "x", code: "c", farbe: "gelb", text: "t", ...p });
 
@@ -16,7 +16,7 @@ describe("Formular", () => {
   it("Hin und zurück ohne Änderung", () => {
     const r = updateAus(formularAus(z({ lager_tage: 5, cf_stufe: 2, bemerkung: "Annahme" })));
     expect(r).toEqual({
-      update: { name: "Rindsentrecote", ab_lager: false, kategorie: "Fleisch", posten: "Küche", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
+      update: { name: "Rindsentrecote", ab_lager: false, sauce_etikett: false, kategorie: "Fleisch", posten: "Küche", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
     });
   });
 
@@ -39,6 +39,8 @@ describe("Formular", () => {
   it("Lagerware ein- und ausschalten", () => {
     expect(updateAus({ ...formularAus(z({})), ab_lager: true })).toMatchObject({ update: { ab_lager: true } });
     expect(formularAus(z({ ab_lager: true })).ab_lager).toBe(true);
+    expect(updateAus({ ...formularAus(z({})), sauce_etikett: true })).toMatchObject({ update: { sauce_etikett: true } });
+    expect(formularAus(z({ sauce_etikett: true })).sauce_etikett).toBe(true);
   });
 
   it("Zukauf ein- und ausschalten über die CF-Stufe", () => {
@@ -140,6 +142,7 @@ describe("Optimistische Sperre", () => {
     expect(b).toEqual([
       { spalte: "name", op: "eq", wert: "Rindsentrecote" },
       { spalte: "ab_lager", op: "eq", wert: false },
+      { spalte: "sauce_etikett", op: "eq", wert: false },
       { spalte: "kategorie", op: "eq", wert: "Fleisch" },
       { spalte: "posten", op: "eq", wert: "Küche" },
       { spalte: "produktion", op: "eq", wert: '{"FNG","Past."}' },
