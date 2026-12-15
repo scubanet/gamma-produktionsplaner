@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
-import { alleSeiten } from "@/lib/seiten";
+import { alleSeiten, alleSeitenInTeilen } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
 import { ANLASS_SPALTEN, kopieVorschlag, type KomponenteWahl, rezeptSlugs, statusLabel, statusPill, zeitraum, type Anlass, type LinieGericht, type LinieKomponente, type Menuelinie, type Pruefhinweis, type Service } from "@/lib/anlass";
 import { Vollstaendigkeit } from "@/components/anlass/Vollstaendigkeit";
@@ -31,7 +31,6 @@ type Daten = {
   pruef: Pruefhinweis[];
 };
 
-const LEER = "00000000-0000-0000-0000-000000000000";
 
 type StammDaten = Stamm & { katalog: KatalogGericht[]; komponentenWahl: KomponenteWahl[]; kategorien: string[]; rezeptVonKomponente: Map<string, string>; rezeptVonGericht: Map<string, string> };
 
@@ -73,13 +72,19 @@ async function laden(id: string): Promise<Daten> {
   ]);
   for (const x of [a, sv, l, lg, v, p]) if (x.error) throw x.error;
   const linienIds = (l.data ?? []).map((x) => x.id);
-  const gerichte = await alleSeiten((von, bis) =>
-    supabase.from("menuelinie_gericht").select("*").in("menuelinie_id", linienIds.length ? linienIds : [LEER]).order("id").range(von, bis),
+  // In Teilen laden: Hunderte IDs in einer Adresse ergeben «Bad Request» (WEF 2027: 121 Linien, 1207 Gerichte).
+  const nachId = <T extends { id: string }>(x: T[]) => x.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  const gerichte = nachId(
+    await alleSeitenInTeilen(linienIds, (teil, von, bis) =>
+      supabase.from("menuelinie_gericht").select("*").in("menuelinie_id", teil).order("id").range(von, bis),
+    ),
   );
   const gerichtIds = gerichte.map((x) => x.id);
   // Grosse Anlässe haben Hunderte Komponentenzeilen (Spengler Cup 344): seitenweise laden.
-  const komponenten = await alleSeiten((von, bis) =>
-    supabase.from("menuelinie_komponente").select("*").in("linie_gericht_id", gerichtIds.length ? gerichtIds : [LEER]).order("id").range(von, bis),
+  const komponenten = nachId(
+    await alleSeitenInTeilen(gerichtIds, (teil, von, bis) =>
+      supabase.from("menuelinie_komponente").select("*").in("linie_gericht_id", teil).order("id").range(von, bis),
+    ),
   );
   const vorlagen = (v.data ?? []).map((x) => ({ id: x.id ?? "", name: x.name ?? "", anlassId: x.anlass_id, anlass: x.anlass, positionen: x.positionen ?? 0 }));
   return {

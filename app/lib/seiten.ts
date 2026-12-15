@@ -14,3 +14,22 @@ export async function alleSeiten<T>(
     if (zeilen.length < SEITE) return alle;
   }
 }
+
+// Lange ID-Listen in `.in(...)` sprengen die Adresslänge (WEF 2027: 1207 Gerichte → «Bad Request»).
+// Darum in Teilen abfragen; jeder Teil wird zusätzlich seitenweise geladen.
+export const TEIL = 150;
+
+export function teile<T>(liste: T[], groesse = TEIL): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < liste.length; i += groesse) out.push(liste.slice(i, i + groesse));
+  return out;
+}
+
+export async function alleSeitenInTeilen<T>(
+  ids: string[],
+  abfrage: (teil: string[], von: number, bis: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  groesse = TEIL,
+): Promise<T[]> {
+  const ergebnisse = await Promise.all(teile(ids, groesse).map((teil) => alleSeiten<T>((von, bis) => abfrage(teil, von, bis))));
+  return ergebnisse.flat();
+}
