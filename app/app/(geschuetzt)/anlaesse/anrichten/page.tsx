@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Card, Dialog, EmptyState, Notice, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { alleSeitenInTeilen } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
@@ -13,7 +14,6 @@ import {
   type AnrichteFoto, type AnrichteGericht,
 } from "@/lib/anrichtefoto";
 
-const LEER = "00000000-0000-0000-0000-000000000000";
 
 type Daten = {
   anlass: { id: string; name: string; datum: string | null } | null;
@@ -31,19 +31,21 @@ async function laden(id: string): Promise<Daten> {
   if (a.error) throw a.error;
   if (l.error) throw l.error;
   const linien = new Map((l.data ?? []).map((x) => [x.id, x.reihenfolge]));
-  const g = await supabase.from("menuelinie_gericht").select("id, gericht_id, bezeichnung, gang, reihenfolge, menuelinie_id").in("menuelinie_id", linien.size ? [...linien.keys()] : [LEER]);
-  if (g.error) throw g.error;
-  const gerichte: AnrichteGericht[] = (g.data ?? []).map((x) => ({
+  // In Teilen und seitenweise: grosse Anlässe (WEF 2027) haben über 1000 Gerichte.
+  const g = await alleSeitenInTeilen([...linien.keys()], (teil, von, bis) =>
+    supabase.from("menuelinie_gericht").select("id, gericht_id, bezeichnung, gang, reihenfolge, menuelinie_id").in("menuelinie_id", teil).order("id").range(von, bis),
+  );
+  const gerichte: AnrichteGericht[] = g.map((x) => ({
     id: x.id, gericht_id: x.gericht_id, bezeichnung: x.bezeichnung, gang: x.gang, reihenfolge: x.reihenfolge, linieReihenfolge: linien.get(x.menuelinie_id) ?? 0,
   }));
   const katalog = [...new Set(gerichte.map((x) => x.gericht_id).filter((x): x is string => !!x))];
   const eigene = gerichte.filter((x) => !x.gericht_id).map((x) => x.id);
-  const f = await supabase
-    .from("gericht_foto")
-    .select("id, gericht_id, linie_gericht_id, anlass_id, pfad, bemerkung, erstellt_am")
-    .or(`gericht_id.in.(${(katalog.length ? katalog : [LEER]).join(",")}),linie_gericht_id.in.(${(eigene.length ? eigene : [LEER]).join(",")})`);
-  if (f.error) throw f.error;
-  const fotos = f.data ?? [];
+  const FOTO_SPALTEN = "id, gericht_id, linie_gericht_id, anlass_id, pfad, bemerkung, erstellt_am";
+  const [fk, fe] = await Promise.all([
+    alleSeitenInTeilen(katalog, (teil, von, bis) => supabase.from("gericht_foto").select(FOTO_SPALTEN).in("gericht_id", teil).order("id").range(von, bis)),
+    alleSeitenInTeilen(eigene, (teil, von, bis) => supabase.from("gericht_foto").select(FOTO_SPALTEN).in("linie_gericht_id", teil).order("id").range(von, bis)),
+  ]);
+  const fotos = [...new Map([...fk, ...fe].map((x) => [x.id, x])).values()];
   const anlassIds = [...new Set(fotos.map((x) => x.anlass_id).filter((x): x is string => !!x))];
   const [n, u] = await Promise.all([
     anlassIds.length ? supabase.from("anlass").select("id, name").in("id", anlassIds) : Promise.resolve({ data: [], error: null }),
