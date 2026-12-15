@@ -10,7 +10,7 @@ export type System = Database["public"]["Tables"]["produktionssystem"]["Row"];
 export type Regeneration = Database["public"]["Tables"]["regenerationsart"]["Row"];
 export type KomponenteUpdate = Pick<
   Database["public"]["Tables"]["komponente"]["Update"],
-  "name" | "ab_lager" | "kategorie" | "posten" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
+  "name" | "ab_lager" | "sauce_etikett" | "kategorie" | "posten" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
 >;
 
 /** Wer die Komponente herstellt (komponente.posten, Prüfung in der Datenbank). Vorgabe Küche. */
@@ -21,6 +21,8 @@ export const postenAus = (w: string | null | undefined): Posten => (w === "Patis
 export type Formular = {
   name: string;
   ab_lager: boolean;
+  /** Sauce separat abgepackt: zweites Etikett «Sauce» zu jedem Beutel (nur Etikett, kein eigener Bestand). */
+  sauce_etikett: boolean;
   kategorie: string;
   posten: Posten;
   produktion: string[];
@@ -37,6 +39,7 @@ export function formularAus(z: Zuteilung): Formular {
   return {
     name: z.name ?? "",
     ab_lager: !!z.ab_lager,
+    sauce_etikett: !!z.sauce_etikett,
     kategorie: z.kategorie ?? "",
     posten: postenAus(z.posten),
     produktion: z.produktion ?? [],
@@ -101,6 +104,7 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
     update: {
       name,
       ab_lager: f.ab_lager,
+      sauce_etikett: f.sauce_etikett,
       kategorie: f.kategorie,
       posten: f.posten,
       produktion: f.produktion,
@@ -216,6 +220,7 @@ export function sperreAus(z: Zuteilung): Bedingung[] {
   const b: Bedingung[] = [
     { spalte: "name", op: "eq", wert: z.name ?? "" },
     { spalte: "ab_lager", op: "eq", wert: !!z.ab_lager },
+    { spalte: "sauce_etikett", op: "eq", wert: !!z.sauce_etikett },
     { spalte: "kategorie", op: "eq", wert: z.kategorie ?? "" },
     { spalte: "posten", op: "eq", wert: postenAus(z.posten) },
     { spalte: "produktion", op: "eq", wert: arrayLiteral(z.produktion ?? []) },
