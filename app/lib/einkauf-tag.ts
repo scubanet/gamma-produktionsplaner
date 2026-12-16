@@ -18,7 +18,26 @@ export type EinkaufPosition = {
 };
 export type Grundvorrat = { schluessel: string; artikel_id: string | null; artikel: string; zutat: string | null };
 export type OhneWeg = { komponente_id: string; komponente: string; bezug: string | null; menge: number | null; einheit: string | null; weg: string };
-export type EinkaufTag = { tag: string; produktion: ProduktionZeile[]; positionen: EinkaufPosition[]; grundvorrat: Grundvorrat[]; ohne_weg: OhneWeg[] };
+/** Basiskomponente (Unterrezept mit eigener Komponente, z. B. Gemüsefond): nicht in Rohware aufgelöst (Entscheid Dominik 16.12.). */
+export type Basiskomponente = {
+  rezept_id: string; komponente: string; menge_kg: number | null; fuer: string | null; herleitung: string | null;
+  auch_eingeplant: boolean; im_lager: number | null; lager_einheit: string | null;
+};
+export type EinkaufTag = {
+  tag: string; produktion: ProduktionZeile[]; positionen: EinkaufPosition[]; grundvorrat: Grundvorrat[];
+  basiskomponenten?: Basiskomponente[]; ohne_weg: OhneWeg[];
+};
+
+/** Lagertext einer Basiskomponente: Bestand und ob er reicht (1 l = 1 kg wie im Planer üblich). */
+export function basisLagerText(b: Pick<Basiskomponente, "menge_kg" | "im_lager" | "lager_einheit" | "auch_eingeplant">): string {
+  const einheit = b.lager_einheit ?? "kg";
+  if (b.auch_eingeplant) return "wird am selben Tag produziert, Zutaten stehen auf der Liste";
+  if (b.im_lager == null || b.im_lager <= 0) return "nicht an Lager: eigene Charge einplanen";
+  const lager = `${formatMengeLesbar(b.im_lager, einheit)} an Lager`;
+  if (b.menge_kg == null) return lager;
+  const fehlt = Math.round((b.menge_kg - b.im_lager) * 1000) / 1000;
+  return fehlt > 0 ? `${lager}, es fehlen ${formatMengeLesbar(fehlt, einheit)}: eigene Charge einplanen` : `${lager}, reicht`;
+}
 
 const isoPlus = (iso: string, tage: number) => {
   const d = new Date(`${iso}T12:00:00Z`);

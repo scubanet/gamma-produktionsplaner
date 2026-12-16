@@ -10,6 +10,7 @@ import { heuteZuerich, type PreisZeile } from "@/lib/preisliste";
 import { naechsteArbeitstage, tagLesen } from "@/lib/tagesliste";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import {
+  basisLagerText,
   OHNE_ARTIKEL, bestellZeile, mengeText, nachLieferant, naechsterProduktionstag, quelleText, tagKurz,
   type EinkaufPosition, type EinkaufTag,
 } from "@/lib/einkauf-tag";
@@ -300,6 +301,21 @@ export default function EinkaufMorgen() {
             <Notice title="Ohne Rezept und ohne Artikel">
               {daten.ohne_weg.map((o) => o.komponente).join(", ")}: in der Systemzuteilung ein Rezept oder einen Hauptartikel hinterlegen, sonst fehlt es auf der Liste.
             </Notice>
+          ) : null}
+
+          {daten.basiskomponenten?.length ? (
+            <Card
+              title="Basiskomponenten: nicht einkaufen"
+              meta="Eigene Charge oder aus dem Lager; ihre Zutaten stehen nur auf der Liste, wenn die Basiskomponente selbst eingeplant ist"
+            >
+              <ul className="pl-small">
+                {daten.basiskomponenten.map((b) => (
+                  <li key={b.rezept_id} title={b.herleitung ?? undefined}>
+                    <strong>{b.komponente}</strong> · {formatMengeLesbar(b.menge_kg, b.lager_einheit ?? "kg")} für {b.fuer ?? "[Produkt]"} · {basisLagerText(b)}
+                  </li>
+                ))}
+              </ul>
+            </Card>
           ) : null}
 
           {gruppen.map((g) => {

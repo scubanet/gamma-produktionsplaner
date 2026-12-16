@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OHNE_ARTIKEL, OHNE_LIEFERANT, bestellMenge, bestellZeile, mengeText, nachLieferant, naechsterProduktionstag, type EinkaufPosition } from "../lib/einkauf-tag";
+import { OHNE_ARTIKEL, basisLagerText, OHNE_LIEFERANT, bestellMenge, bestellZeile, mengeText, nachLieferant, naechsterProduktionstag, type EinkaufPosition } from "../lib/einkauf-tag";
 
 const pos = (x: Partial<EinkaufPosition>): EinkaufPosition => ({
   schluessel: x.artikel_id ?? `zutat:${x.artikel ?? "x"}`, artikel_id: null, artikel: "x", zutat: null, artikelnummer: null, einheit: "kg",
@@ -49,5 +49,14 @@ describe("Einkauf für morgen", () => {
     expect(z).toMatchObject({ bezeichnung: "Eigelb", artikel_id: "a3", artikelnummer: "123", menge: 3.85, einheit: "kg", lieferant_id: "l1", kuerzel: "DW", bemerkung: "Produktion Do 17.12.: Carbonara Eikäsemasse" });
     const o = bestellZeile(pos({ artikel: "Rollgerste", zutat: "Rollgerste", menge: 9.9 }), "2026-12-17", "");
     expect(o).toMatchObject({ artikel_id: null, menge: 9.9, einheit: "kg", lieferant_id: null, kuerzel: null });
+  });
+});
+
+describe("basisLagerText", () => {
+  it("meldet, ob der Lagerbestand reicht", () => {
+    expect(basisLagerText({ menge_kg: 134.075, im_lager: 352.5, lager_einheit: "l", auch_eingeplant: false })).toContain("reicht");
+    expect(basisLagerText({ menge_kg: 134, im_lager: 100, lager_einheit: "l", auch_eingeplant: false })).toContain("es fehlen");
+    expect(basisLagerText({ menge_kg: 10, im_lager: null, lager_einheit: null, auch_eingeplant: false })).toBe("nicht an Lager: eigene Charge einplanen");
+    expect(basisLagerText({ menge_kg: 10, im_lager: 0, lager_einheit: "l", auch_eingeplant: true })).toContain("selben Tag");
   });
 });
