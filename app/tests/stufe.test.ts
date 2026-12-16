@@ -43,7 +43,7 @@ describe("Stufen", () => {
     expect(hauptnav("/kueche/", "kueche").map((x) => [x.label, x.href, x.current])).toEqual([
       ["Heute", "/heute/", true], ["Anlässe", "/anlaesse/", false], ["Planung", "/", false], ["Rezepte", "/rezepte/", false],
     ]);
-    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Küchenpass", "Packen", "Lager", "Temperaturen", "Bestellen"]);
+    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Küchenpass", "Packen", "Lager", "Temperaturen", "Einkauf morgen", "Bestellen"]);
     expect(unternav("/anlaesse/", "kueche").map((x) => x.label)).toEqual(["Anlässe", "Stand"]);
     expect(unternav("/einkauf/", "kueche").map((x) => x.label)).toEqual(["Leitstand", "Produktion", "Wellen", "Aufwand", "Einkaufsliste"]);
     // Routinen sieht die Küche über den Knopf auf «Heute»; im Menü steht dafür kein Bereich «Verwaltung».

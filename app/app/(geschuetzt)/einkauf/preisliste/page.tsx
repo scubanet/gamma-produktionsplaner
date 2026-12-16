@@ -1,19 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Card, Checkbox, DataTable, Dialog, EmptyState, Notice, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { Button, Card, Checkbox, DataTable, EmptyState, Notice, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
-import { formatDatum, formatZahl } from "@/lib/format";
+import { formatZahl } from "@/lib/format";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
-import {
-  OHNE, fehlerText, filtern, formAus, herkunftText, heuteZuerich, preisText, speichernDaten,
-  type ArtikelForm, type Filter, type PreisZeile,
-} from "@/lib/preisliste";
+import { OHNE, fehlerText, filtern, herkunftText, preisText, type Filter, type PreisZeile } from "@/lib/preisliste";
+import { ArtikelBearbeiten } from "@/components/einkauf/ArtikelBearbeiten";
 
 type Lieferant = { id: string; name: string };
-type Verlauf = { gueltig_ab: string; preis_pro_einheit: number; quelle: string | null };
 
 /** Mehr Zeilen machen die Seite am iPad träge; die Suche grenzt ein. */
 const MAX_ZEILEN = 200;
@@ -41,11 +38,8 @@ export default function Preisliste() {
     lieferant: typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("lieferant") ?? "",
     inaktive: false,
   }));
-  const [form, setForm] = useState<ArtikelForm | null>(null);
-  const [verlauf, setVerlauf] = useState<Verlauf[] | null>(null);
-  const [formFehler, setFormFehler] = useState<string | null>(null);
+  const [bearbeiten, setBearbeiten] = useState<PreisZeile | null>(null);
   const [offen, setOffen] = useState(false);
-  const [speichert, setSpeichert] = useState(false);
   const meldungRef = useRef<HTMLParagraphElement>(null);
   const anfrage = useRef(0);
 
@@ -74,54 +68,10 @@ export default function Preisliste() {
     requestAnimationFrame(() => meldungRef.current?.focus());
   };
 
-  async function oeffnen(z: PreisZeile | null) {
-    setForm(formAus(z, heuteZuerich()));
-    // Neuer Artikel: Lieferant aus dem Filter vorschlagen.
-    if (!z && filter.lieferant && filter.lieferant !== OHNE) setForm((f) => (f ? { ...f, lieferantId: filter.lieferant } : f));
-    setFormFehler(null);
-    setVerlauf(null);
+  function oeffnen(z: PreisZeile | null) {
+    setBearbeiten(z);
     setOffen(true);
-    if (z?.id) {
-      const r = await supabase.from("artikel_preis").select("gueltig_ab, preis_pro_einheit, quelle").eq("artikel_id", z.id).order("gueltig_ab", { ascending: false });
-      setVerlauf(r.error ? [] : r.data);
-    }
   }
-
-  async function speichern() {
-    if (!form) return;
-    const heute = heuteZuerich();
-    const r = speichernDaten(form, heute);
-    if ("fehler" in r) return setFormFehler(r.fehler);
-    setSpeichert(true);
-    let id = form.id;
-    const a = id
-      ? await supabase.from("artikel").update(r.daten.artikel).eq("id", id)
-      : await supabase.from("artikel").insert(r.daten.artikel).select("id").single();
-    if (a.error) {
-      setSpeichert(false);
-      return setFormFehler(fehlerText(a.error));
-    }
-    if (!id) id = (a.data as { id: string }).id;
-    if (r.daten.preis) {
-      // Gleicher Tag nochmals: korrigiert den Eintrag dieses Tages. Sonst neuer Eintrag im Verlauf.
-      const p = await supabase.from("artikel_preis").upsert({ artikel_id: id, ...r.daten.preis }, { onConflict: "artikel_id,gueltig_ab" });
-      if (p.error) {
-        setSpeichert(false);
-        // Der Artikel ist gespeichert; ab jetzt Bearbeiten statt neu anlegen.
-        setForm({ ...form, id });
-        return setFormFehler(`Artikel gespeichert, Preis nicht: ${fehlerText(p.error)}`);
-      }
-    }
-    setSpeichert(false);
-    setOffen(false);
-    await neuLaden();
-    melden(r.daten.preis ? `${r.daten.artikel.name}: neuer Preis ${preisText(r.daten.preis.preis_pro_einheit, r.daten.artikel.einheit ?? null)} gespeichert.` : `${r.daten.artikel.name} gespeichert.`);
-  }
-
-  const set = (teil: Partial<ArtikelForm>) => {
-    setFormFehler(null);
-    setForm((f) => (f ? { ...f, ...teil } : f));
-  };
 
   const lieferantOptionen = (daten?.lieferanten ?? []).map((l) => ({ value: l.id, label: l.name }));
   const gezeigt = treffer.slice(0, MAX_ZEILEN);
@@ -217,67 +167,20 @@ export default function Preisliste() {
         )}
       </Card>
 
-      <Dialog
-        open={offen}
-        id="preisliste-artikel"
-        title={form?.id ? form.name : "Artikel erfassen"}
-        onClose={() => setOffen(false)}
-        onCancel={(e) => speichert && e.preventDefault()}
-        actions={
-          <>
-            <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
-            <Button variant="primary" onClick={speichern} disabled={speichert}>{speichert ? "Wird gespeichert …" : "Speichern"}</Button>
-          </>
-        }
-      >
-        {form ? (
-          <>
-            <div className="pl-grid-2">
-              <TextField id="a-preis" numeric label="Preis in CHF pro Einheit" value={form.preis} onChange={(e) => set({ preis: wert(e) })} placeholder="[Preis]" hint="z.B. 12.50" />
-              <TextField
-                id="a-gueltig"
-                type="date"
-                label="Gültig ab"
-                value={form.gueltigAb}
-                onChange={(e) => set({ gueltigAb: wert(e) })}
-                hint={form.bisherGueltigAb ? `Aktueller Preis gilt seit ${formatDatum(form.bisherGueltigAb)}.` : "Heute oder früher."}
-              />
-              <TextField id="a-quelle" label="Woher kommt der Preis?" value={form.quelle} onChange={(e) => set({ quelle: wert(e) })} placeholder="von Hand" hint="z.B. Bianchi Offerte, Rechnung 4711" />
-              <TextField id="a-name" label="Bezeichnung" value={form.name} onChange={(e) => set({ name: wert(e) })} />
-              <TextField id="a-nummer" label="Artikelnummer" value={form.artikelnummer} onChange={(e) => set({ artikelnummer: wert(e) })} hint="Nummer beim Lieferanten" />
-              <TextField id="a-einheit" label="Einheit" value={form.einheit} onChange={(e) => set({ einheit: wert(e) })} hint="Preis gilt pro Einheit: kg, l, Stk, Schale, Flasche …" />
-              <Select
-                id="a-lieferant"
-                label="Lieferant"
-                value={form.lieferantId}
-                onChange={(v) => set({ lieferantId: v })}
-                options={[{ value: "", label: "[Lieferant]" }, ...lieferantOptionen]}
-              />
-            </div>
-            <Checkbox label="aktiv (inaktive Artikel stehen nicht mehr zur Auswahl)" checked={form.aktiv} onChange={(e) => set({ aktiv: checked(e) })} />
-            {form.id ? (
-              <div>
-                <h3 className="pl-section-title">Bisherige Preise</h3>
-                {verlauf === null ? (
-                  <Skeleton variant="zeile" label="Preise werden geladen" />
-                ) : verlauf.length ? (
-                  <ul className="pl-small">
-                    {verlauf.map((v) => (
-                      <li key={v.gueltig_ab}>
-                        {formatDatum(v.gueltig_ab)}: {preisText(v.preis_pro_einheit, form.einheit || null)}
-                        {v.quelle ? ` · ${v.quelle}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="pl-small">Noch kein Preis erfasst.</p>
-                )}
-              </div>
-            ) : null}
-            {formFehler ? <Notice role="alert" title="Nicht gespeichert">{formFehler}</Notice> : null}
-          </>
-        ) : null}
-      </Dialog>
+      {offen ? (
+        <ArtikelBearbeiten
+          key={bearbeiten?.id ?? "neu"}
+          zeile={bearbeiten}
+          lieferanten={daten?.lieferanten ?? []}
+          vorschlagLieferant={filter.lieferant && filter.lieferant !== OHNE ? filter.lieferant : undefined}
+          onClose={() => setOffen(false)}
+          onGespeichert={async (text) => {
+            setOffen(false);
+            await neuLaden();
+            melden(text);
+          }}
+        />
+      ) : null}
     </>
   );
 }

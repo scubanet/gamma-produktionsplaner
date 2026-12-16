@@ -24,6 +24,7 @@ export const GRUPPEN: Gruppe[] = [
       { label: "Packen", href: "/packliste/" },
       { label: "Lager", href: "/lager/" },
       { label: "Temperaturen", href: "/temperatur/" },
+      { label: "Einkauf morgen", href: "/einkauf/morgen/" },
       { label: "Bestellen", href: "/bestellen/" },
     ],
   },

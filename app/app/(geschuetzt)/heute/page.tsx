@@ -391,6 +391,7 @@ export default function Heute() {
         ) : null}
         <div className="pl-actions pl-actions--unten pl-print-hide">
           <Button href="/heute/routinen/">Routinen</Button>
+          <Button href="/einkauf/morgen/">Einkauf morgen</Button>
           <Button icon="print" onClick={drucken} disabled={!zeilen}>Drucken / PDF</Button>
           <Button icon="print" onClick={() => setMehrere(true)}>Mehrere Tage drucken</Button>
         </div>
