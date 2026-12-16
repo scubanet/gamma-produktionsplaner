@@ -82,6 +82,17 @@ export function tageslisteHref(tag: string, origin = ""): string {
   return `${origin}/heute/?tag=${tag}`;
 }
 
+/** Rezept aus der Tagesliste öffnen; der Rückweg führt zur selben Tagesliste (Wunsch Dominik 16.12.2026). */
+export function heuteRezeptHref(slug: string, tag: string): string {
+  return `/rezepte/?r=${encodeURIComponent(slug)}&von=heute&tag=${tag}`;
+}
+
+/** Rezept zu einer Zeile: nur bei Produktion, und nur, wenn die Komponente ein Rezept hat. */
+export function rezeptSlugVon(z: Pick<TagesZeile, "bereich" | "komponente_id">, slugs: Map<string, string>): string | null {
+  if (z.bereich !== "produktion" || !z.komponente_id) return null;
+  return slugs.get(z.komponente_id) ?? null;
+}
+
 /** Dokumenttitel beim Drucken: «Tagesliste 04.12.2026», damit «Als PDF sichern» einen sprechenden Namen vorschlägt. */
 export function druckTitel(tag: string): string {
   const [j, m, t] = tag.split("-");
