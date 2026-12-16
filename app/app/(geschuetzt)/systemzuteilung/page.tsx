@@ -22,7 +22,7 @@ import { zuteilungZurueck } from "@/lib/kleinanlass";
 type Daten = { zeilen: Zuteilung[]; hinweise: Hinweis[]; systeme: System[]; regenerationen: Regeneration[]; kategorien: string[]; kollektion: string };
 
 const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "warn", Zukauf: "info" };
-const HALTBARKEIT_HINWEIS = "Annahme aus der Excel, noch mit Philipp und dem Küchenchef zu bestätigen.";
+const HALTBARKEIT_HINWEIS = "Annahme, noch mit Philipp und dem Küchenchef zu bestätigen.";
 
 async function laden(): Promise<Daten> {
   // Über 800 Komponenten und wachsend: seitenweise laden, sonst fehlen ab 1000 still Zeilen.
@@ -243,7 +243,7 @@ export default function Systemzuteilung() {
   const tabelle = zeilen.map((z) => ({
     ...z,
     zeile: z,
-    unterzeile: `${z.kategorie} · Zeile ${z.quelle_zeile}${z.bemerkung ? ` · ${z.bemerkung}` : ""}`,
+    unterzeile: `${z.kategorie}${z.bemerkung ? ` · ${z.bemerkung}` : ""}`,
     lagerung: lagerungText(z) === "–" ? leerAnzeige(z, "Lagerung") : lagerungText(z),
     hinweise: hinweise.get(z.id ?? "") ?? [],
   })) as unknown as Record<string, unknown>[];

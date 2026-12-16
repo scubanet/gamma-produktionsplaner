@@ -214,7 +214,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
   }
 
   const titel = basis.zeile.name ?? "[Komponente]";
-  const meta = `${basis.zeile.kategorie} · Excel-Zeile ${basis.zeile.quelle_zeile}`;
+  const meta = basis.zeile.kategorie;
   const speichernButton = (
     <Button variant="primary" onClick={() => speichern()} disabled={speichert}>
       {speichert ? "Wird gespeichert …" : "Speichern"}
@@ -281,7 +281,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         legend="Produktion"
         hint={
           <>
-            <span className="pl-assumed">Haltbarkeiten</span> sind Annahmen aus der Excel:{" "}
+            <span className="pl-assumed">Haltbarkeiten</span> sind Annahmen:{" "}
             {produktionsSysteme.filter((s) => s.bemerkung).map((s) => `${s.code}: ${s.bemerkung}`).join(" · ")}. Keine Produktion = Status offen.
           </>
         }
@@ -301,7 +301,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         hint={
           tk ? (
             <>
-              TK: {tk.name}, <span className="pl-assumed">{tk.haltbarkeit_tage} Tage</span> (Annahme aus der Excel); {tk.bemerkung ?? ""}.
+              TK: {tk.name}, <span className="pl-assumed">{tk.haltbarkeit_tage} Tage</span> (Annahme); {tk.bemerkung ?? ""}.
               Lagerung Tage ab 1 übersteuern die Haltbarkeit der Produktion; leer = Haltbarkeit aus der Produktion.
             </>
           ) : undefined
