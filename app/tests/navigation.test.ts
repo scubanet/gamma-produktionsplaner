@@ -46,7 +46,7 @@ describe("Navigation in Bereichen", () => {
     expect(new Set(alle).size).toBe(alle.length);
     expect([...alle].sort()).toEqual(
       [
-        "/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/einkauf/lieferanten/", "/einkauf/preisliste/", "/einkauf/zuordnen/", "/einkauf/zutaten/",
+        "/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/einkauf/lieferanten/", "/einkauf/morgen/", "/einkauf/preisliste/", "/einkauf/zuordnen/", "/einkauf/zutaten/",
         "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/produktion/aufwand/", "/produktion/stand/",
         "/produktion/wellen/", "/rentabilitaet/", "/ressourcen/", "/rezepte/", "/stammdaten/", "/systemzuteilung/", "/temperatur/",
       ].sort(),
@@ -66,7 +66,7 @@ describe("Navigation in Bereichen", () => {
     expect(unternav("/einkauf/lieferanten/").map((x) => [x.label, x.current])).toEqual([
       ["Stammdaten", false], ["Lieferanten", true], ["Preisliste", false], ["Artikel zuordnen", false], ["Zutaten zuordnen", false], ["Routinen", false], ["Benutzer", false],
     ]);
-    expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false], ["Packen", false], ["Lager", false], ["Temperaturen", false], ["Bestellen", false]]);
+    expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false], ["Packen", false], ["Lager", false], ["Temperaturen", false], ["Einkauf morgen", false], ["Bestellen", false]]);
     expect(unternav("/produktion/wellen/").map((x) => [x.label, x.current])).toEqual([
       ["Leitstand", false], ["Produktion", false], ["Wellen", true], ["Aufwand", false], ["Einkaufsliste", false], ["Rentabilität", false],
     ]);

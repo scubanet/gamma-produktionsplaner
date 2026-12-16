@@ -1664,6 +1664,42 @@ export type Database = {
         }
         Relationships: []
       }
+      einkauf_grundvorrat: {
+        Row: {
+          annahme: boolean
+          artikel_id: string | null
+          bezeichnung: string | null
+          erfasst_am: string
+          erfasst_von: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annahme?: boolean
+          artikel_id?: string | null
+          bezeichnung?: string | null
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+        }
+        Update: {
+          annahme?: boolean
+          artikel_id?: string | null
+          bezeichnung?: string | null
+          erfasst_am?: string
+          erfasst_von?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "einkauf_grundvorrat_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: true
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       einstellung: {
         Row: {
           bemerkung: string | null
@@ -14303,6 +14339,7 @@ export type Database = {
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
       einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }
+      einkauf_tag: { Args: { p_tag: string }; Returns: Json }
       einkauf_summe_von: {
         Args: {
           p_artikel: Database["public"]["Views"]["einkauf_artikel"]["Row"][]
