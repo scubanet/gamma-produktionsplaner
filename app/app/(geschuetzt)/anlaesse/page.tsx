@@ -43,7 +43,7 @@ export default function Anlaesse() {
     <>
       <header className="pl-head">
         <div>
-          <div className="pl-crumb">Planung</div>
+          <div className="pl-crumb">Anlässe und Services</div>
           <h1 className="pl-h1">Anlässe</h1>
         </div>
         {planen ? (

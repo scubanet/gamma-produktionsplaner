@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hauptnav, seitenTabs, unternav } from "../lib/navigation";
+import { hauptnav, unternav } from "../lib/navigation";
 import { darf, ohnePreis, sichtbar, stufeAus, stufeLabel } from "../lib/stufe";
 
 describe("Stufen", () => {
@@ -31,29 +31,30 @@ describe("Stufen", () => {
       expect(sichtbar("scannen", p), p).toBe(true);
     }
   });
-  it("Navigation für Scannen: nur Packliste und Scannen", () => {
-    expect(hauptnav("/packliste/", "scannen").map((x) => [x.label, x.href, x.current])).toEqual([["Küche heute", "/packliste/", true]]);
-    expect(unternav("/packliste/", "scannen").map((x) => x.label)).toEqual(["Packliste", "Scannen"]);
+  it("Navigation für Scannen: nur Packen; Scannen ist der Knopf in der Kopfzeile", () => {
+    expect(hauptnav("/packliste/", "scannen").map((x) => [x.label, x.href, x.current])).toEqual([["Heute", "/packliste/", true]]);
+    // Eine einzige Seite im Bereich: keine Reiter.
+    expect(unternav("/packliste/", "scannen")).toEqual([]);
+    expect(sichtbar("scannen", "/scannen/")).toBe(true);
     expect(sichtbar("scannen", "/bestellen/")).toBe(false);
     expect(sichtbar("kueche", "/bestellen/")).toBe(true);
-    expect(seitenTabs("/einkauf/", "scannen")).toEqual([]);
   });
-  it("Navigation für Küche: fünf Bereiche, Verkauf führt zu den Anlässen", () => {
+  it("Navigation für Küche: vier Bereiche, ohne Verwaltung, Offerten und Ressourcen", () => {
     expect(hauptnav("/kueche/", "kueche").map((x) => [x.label, x.href, x.current])).toEqual([
-      ["Leitstand", "/", false], ["Verkauf", "/anlaesse/", false], ["Produktion", "/produktion/", false], ["Küche heute", "/heute/", true], ["Grundlagen", "/rezepte/", false],
+      ["Heute", "/heute/", true], ["Anlässe", "/anlaesse/", false], ["Planung", "/", false], ["Rezepte", "/rezepte/", false],
     ]);
-    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Lager", "Temperaturen", "Packliste", "Bestellen", "Scannen"]);
-    expect(unternav("/einkauf/", "kueche").map((x) => x.label)).toEqual(["Produktionsplan", "Einkauf"]);
-    // Verkauf hat für Küche nur noch eine Seite: keine Tabs.
-    expect(unternav("/anlaesse/", "kueche")).toEqual([]);
-    // Einkauf hat für Küche nur die Liste: keine Ansichten.
-    expect(seitenTabs("/einkauf/", "kueche")).toEqual([]);
-    expect(seitenTabs("/produktion/", "kueche").map((x) => x.label)).toEqual(["Liste", "Stand pro Anlass", "Wellen", "Aufwand aus Rezepten"]);
+    expect(unternav("/kueche/", "kueche").map((x) => x.label)).toEqual(["Heute", "Küchenpass", "Packen", "Lager", "Temperaturen", "Bestellen"]);
+    expect(unternav("/anlaesse/", "kueche").map((x) => x.label)).toEqual(["Anlässe", "Stand"]);
+    expect(unternav("/einkauf/", "kueche").map((x) => x.label)).toEqual(["Leitstand", "Produktion", "Wellen", "Aufwand", "Einkaufsliste"]);
+    // Routinen sieht die Küche über den Knopf auf «Heute»; im Menü steht dafür kein Bereich «Verwaltung».
+    expect(sichtbar("kueche", "/heute/routinen/")).toBe(true);
+    expect(unternav("/heute/routinen/", "kueche")).toEqual([]);
+    expect(hauptnav("/heute/routinen/", "kueche").filter((x) => x.current)).toEqual([]);
   });
-  it("Ohne Stufe und für Benutzer bleibt die Navigation wie bisher", () => {
+  it("Ohne Stufe und für Planer und Admin: alle Bereiche und Reiter", () => {
     expect(hauptnav("/", "benutzer")).toEqual(hauptnav("/"));
-    expect(unternav("/einkauf/", "admin")).toEqual(unternav("/einkauf/"));
-    expect(seitenTabs("/einkauf/", "benutzer")).toEqual(seitenTabs("/einkauf/"));
+    expect(unternav("/einkauf/lieferanten/", "admin")).toEqual(unternav("/einkauf/lieferanten/"));
+    expect(unternav("/heute/routinen/", "benutzer").map((x) => x.label)).toContain("Routinen");
   });
   it("Herleitung ohne Preise: Beträge fallen weg, Mengen und Namen bleiben", () => {
     expect(ohnePreis("Preiselbeeren: 2 kg × CHF 9.50 = CHF 19.00")).toBe("Preiselbeeren: 2 kg");

@@ -199,7 +199,7 @@ export default function Wellen() {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">
-            <a href="/produktion/">Produktionsplan</a> · {u?.saison ?? <Skeleton variant="zahl" />}
+            <a href="/produktion/">Produktion</a> · {u?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Produktionswellen</h1>
         </div>
