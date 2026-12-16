@@ -16,6 +16,8 @@ import { qrMatrix } from "@/lib/qr";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
+import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
@@ -111,6 +113,7 @@ export default function Heute() {
   const heute = heuteZuerich();
   const planen = darf(useStufe(), "planen");
   const [einplanen, setEinplanen] = useState<{ z: TagesZeile; h: TeilHerkunft } | null>(null);
+  const [verschieben, setVerschieben] = useState<{ titel: string; zeilen: TagesZeile[] } | null>(null);
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
@@ -321,6 +324,11 @@ export default function Heute() {
             {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
           </div>
         )}
+        {planen && verschiebbar(z) ? (
+          <button type="button" className="pl-pass__rezept" onClick={() => setVerschieben({ titel: z.titel, zeilen: [z] })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} auf einen späteren Tag verschieben`}>
+            Verschieben
+          </button>
+        ) : null}
         {planen && herkunftVon(z) ? (
           <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
             Einplanen
@@ -370,6 +378,13 @@ export default function Heute() {
         ) : (
           <div className="pl-pass-gruppe__kopf">{inhalt}</div>
         )}
+        {planen && b.zeilen.filter(verschiebbar).length > 1 ? (
+          <div className="pl-actions pl-print-hide">
+            <Button onClick={() => setVerschieben({ titel: b.titel, zeilen: b.zeilen.filter(verschiebbar) })} ariaLabel={`${b.titel} für alle offenen Anlässe verschieben`}>
+              Alle verschieben
+            </Button>
+          </div>
+        ) : null}
         {b.zeilen.map((z) => zeile(z, true))}
       </div>
     );
@@ -498,6 +513,19 @@ export default function Heute() {
           zeileMenge={mengeVon(einplanen.z)}
           onClose={() => setEinplanen(null)}
           onGeaendert={() => void laden(tag)}
+        />
+      ) : null}
+
+      {verschieben ? (
+        <VerschiebenDialog
+          key={verschieben.zeilen.map((z) => z.schluessel).join(",")}
+          titel={verschieben.titel}
+          zeilen={verschieben.zeilen}
+          onClose={() => setVerschieben(null)}
+          onVerschoben={(text) => {
+            melden({ art: "ok", text, an: false });
+            void laden(tag);
+          }}
         />
       ) : null}
 
