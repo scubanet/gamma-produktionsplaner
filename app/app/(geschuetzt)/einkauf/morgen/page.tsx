@@ -8,7 +8,7 @@ import { formatChf } from "@/lib/offerte";
 import { fehlerText } from "@/lib/fehler";
 import { heuteZuerich, type PreisZeile } from "@/lib/preisliste";
 import { naechsteArbeitstage, tagLesen } from "@/lib/tagesliste";
-import { kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
+import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import {
   OHNE_ARTIKEL, bestellZeile, mengeText, nachLieferant, naechsterProduktionstag, quelleText, tagKurz,
   type EinkaufPosition, type EinkaufTag,
@@ -28,11 +28,20 @@ function tagStart(heute: string): string {
   return t ? tagLesen(t, naechsterProduktionstag(heute)) : naechsterProduktionstag(heute);
 }
 
-async function laden(tag: string): Promise<EinkaufTag> {
-  const r = await supabase.rpc("einkauf_tag", { p_tag: tag });
+type Haken = { kuerzel: string | null; erfasst_am: string };
+
+/** Liste des Tages und die Häkchen «bestellt» (Tabelle einkauf_tag_bestellt, gilt auf allen Geräten). */
+async function laden(tag: string): Promise<{ liste: EinkaufTag; haken: Map<string, Haken> }> {
+  const [r, h] = await Promise.all([
+    supabase.rpc("einkauf_tag", { p_tag: tag }),
+    supabase.from("einkauf_tag_bestellt").select("schluessel, kuerzel, erfasst_am").eq("tag", tag),
+  ]);
   if (r.error) throw r.error;
-  return r.data as unknown as EinkaufTag;
+  if (h.error) throw h.error;
+  return { liste: r.data as unknown as EinkaufTag, haken: new Map(h.data.map((x) => [x.schluessel, { kuerzel: x.kuerzel, erfasst_am: x.erfasst_am }])) };
 }
+
+const uhrzeit = (iso: string) => new Date(iso).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
 
 export default function EinkaufMorgen() {
   const stufe = useStufe();
@@ -41,6 +50,7 @@ export default function EinkaufMorgen() {
   const heute = heuteZuerich();
   const [tag, setTag] = useState(() => tagStart(heute));
   const [daten, setDaten] = useState<EinkaufTag | null>(null);
+  const [haken, setHaken] = useState<Map<string, Haken>>(new Map());
   const [lieferanten, setLieferanten] = useState<Lieferant[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
@@ -57,7 +67,8 @@ export default function EinkaufMorgen() {
     return laden(tag).then(
       (d) => {
         if (nr !== anfrage.current) return;
-        setDaten(d);
+        setDaten(d.liste);
+        setHaken(d.haken);
         setFehler(null);
       },
       (e: Error) => {
@@ -104,6 +115,28 @@ export default function EinkaufMorgen() {
     melden(ps.length === 1 ? `${titel} steht auf der Bestellliste.` : `${ps.length} Positionen (${titel}) stehen auf der Bestellliste.`);
   }
 
+  async function abhaken(p: EinkaufPosition, an: boolean) {
+    if (an && !kuerzel) {
+      setFehler(KUERZEL_FEHLT);
+      return;
+    }
+    setFehler(null);
+    // Sofort zeigen; bei einem Fehler zurück auf den Stand der Datenbank.
+    setHaken((alt) => {
+      const neu = new Map(alt);
+      if (an) neu.set(p.schluessel, { kuerzel, erfasst_am: new Date().toISOString() });
+      else neu.delete(p.schluessel);
+      return neu;
+    });
+    const r = an
+      ? await supabase.from("einkauf_tag_bestellt").upsert({ tag, schluessel: p.schluessel, kuerzel }, { onConflict: "tag,schluessel" })
+      : await supabase.from("einkauf_tag_bestellt").delete().eq("tag", tag).eq("schluessel", p.schluessel);
+    if (r.error) {
+      setFehler(`Häkchen nicht gespeichert: ${fehlerText(r.error)}`);
+      await neuLaden();
+    }
+  }
+
   async function grundvorrat(p: { artikel_id: string | null; zutat: string | null; artikel: string }, an: boolean) {
     if (arbeitet) return;
     setArbeitet(true);
@@ -146,7 +179,9 @@ export default function EinkaufMorgen() {
   }
 
   function zeile(p: EinkaufPosition) {
+    const h = haken.get(p.schluessel);
     const info = [
+      h ? `bestellt${h.kuerzel ? ` · ${h.kuerzel}` : ""} ${uhrzeit(h.erfasst_am)}` : null,
       p.artikelnummer ? `Art. ${p.artikelnummer}` : null,
       p.fuer ? `für ${p.fuer}` : null,
       p.offen_grund,
@@ -154,8 +189,16 @@ export default function EinkaufMorgen() {
       p.auf_bestellliste !== null ? `schon auf der Bestellliste: ${formatMengeLesbar(p.auf_bestellliste, p.einheit === "Liter" ? "l" : p.einheit)}` : null,
     ].filter(Boolean) as string[];
     return (
-      <div key={p.schluessel} className="pl-pass">
+      <div key={p.schluessel} className={h ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
         <div className="pl-pass__haken">
+          <label className="pl-pass__kaestchen">
+            <input
+              type="checkbox"
+              checked={!!h}
+              onChange={(e) => void abhaken(p, e.target.checked)}
+              aria-label={h ? `${p.artikel}: Häkchen «bestellt» entfernen` : `${p.artikel}: als bestellt abhaken`}
+            />
+          </label>
           <span className="pl-pass__text">
             <span className="pl-pass__name">
               {p.artikel} {p.zukauf ? <StatusPill status="info">Zukauf</StatusPill> : null}
@@ -260,7 +303,8 @@ export default function EinkaufMorgen() {
           ) : null}
 
           {gruppen.map((g) => {
-            const bestellbar = g.positionen;
+            const bestellbar = g.positionen.filter((p) => !haken.has(p.schluessel));
+            const abgehakt = g.positionen.length - bestellbar.length;
             const s = summe(g.positionen);
             return (
               <Card
@@ -268,12 +312,13 @@ export default function EinkaufMorgen() {
                 title={g.titel}
                 meta={[
                   `${g.positionen.length} ${g.positionen.length === 1 ? "Position" : "Positionen"}`,
+                  abgehakt ? `${abgehakt} bestellt` : null,
                   s,
                   g.schluessel === OHNE_ARTIKEL ? "Zutaten aus den Rezepten ohne Artikel: Menge laut Rezept" : null,
                 ].filter(Boolean).join(" · ")}
                 actions={
                   <span className="pl-print-hide">
-                    <Button disabled={arbeitet} onClick={() => void aufBestellliste(bestellbar, g.titel)}>Alle auf die Bestellliste</Button>
+                    <Button disabled={arbeitet || !bestellbar.length} onClick={() => void aufBestellliste(bestellbar, g.titel)}>{abgehakt ? "Offene auf die Bestellliste" : "Alle auf die Bestellliste"}</Button>
                   </span>
                 }
               >
@@ -302,7 +347,7 @@ export default function EinkaufMorgen() {
             </details>
           ) : null}
           <p className="pl-small pl-print-hide">
-            «Bestellen» setzt die Position mit Menge, Artikelnummer und Lieferant auf die Seite Bestellen; bestellt wird dort am Abend. Mengen sind auf 2 Stellen aufgerundet, ohne Gebinde.
+            Häkchen = schon bestellt (gilt auf allen Geräten, mit Kürzel). «Bestellen» setzt die Position mit Menge, Artikelnummer und Lieferant auf die Seite Bestellen; bestellt wird dort am Abend. Mengen sind auf 2 Stellen aufgerundet, ohne Gebinde.
           </p>
         </>
       ) : null}
