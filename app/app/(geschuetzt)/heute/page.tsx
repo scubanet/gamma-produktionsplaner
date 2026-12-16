@@ -13,6 +13,7 @@ import { checklisteSpeichern } from "@/lib/checkliste-speichern";
 import { lagerIdAusSchluessel } from "@/lib/lagerproduktion";
 import { fehlerText, istZeitlimit } from "@/lib/fehler";
 import { qrMatrix } from "@/lib/qr";
+import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
@@ -20,7 +21,7 @@ import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const MELDE_DAUER = 6000;
@@ -57,6 +58,16 @@ async function heuteLaden(tag: string): Promise<Geladen> {
   if (r.error) return { data: null, error: r.error, summen: new Map() };
   const d = (r.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[] };
   return { data: d.zeilen ?? [], error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])) };
+}
+
+/** Rezept je Komponente (komponente.rezept_id → rezept.slug), für den Knopf «Rezept». Ändert sich selten: einmal pro Besuch. */
+async function rezeptSlugsLaden(): Promise<Map<string, string>> {
+  const [komponenten, rezepte] = await Promise.all([
+    alleSeiten<{ id: string; rezept_id: string | null }>((von, bis) => supabase.from("komponente").select("id, rezept_id").not("rezept_id", "is", null).order("id").range(von, bis)),
+    alleSeiten<{ id: string; slug: string }>((von, bis) => supabase.from("rezept").select("id, slug").order("id").range(von, bis)),
+  ]);
+  const slug = new Map(rezepte.map((r) => [r.id, r.slug]));
+  return new Map(komponenten.flatMap((k) => (k.rezept_id && slug.has(k.rezept_id) ? [[k.id, slug.get(k.rezept_id)!] as const] : [])));
 }
 
 function gruppierungStart(): Gruppierung {
@@ -121,11 +132,17 @@ export default function Heute() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [melde, setMelde] = useState<Melde | null>(null);
   const [wartet, setWartet] = useState(0);
+  const [rezeptSlugs, setRezeptSlugs] = useState<Map<string, string>>(() => new Map());
   const [kuerzel, setKuerzel] = useState(() => (typeof window === "undefined" ? "" : kuerzelLesen(heute)));
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
   const [mehrere, setMehrere] = useState(false);
   const [druckListen, setDruckListen] = useState<{ tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme> }[] | null>(null);
+
+  // Rezepte einmal laden; fehlt etwas, steht einfach kein Knopf «Rezept».
+  useEffect(() => {
+    rezeptSlugsLaden().then(setRezeptSlugs, () => undefined);
+  }, []);
 
   // Mehrere Tage: drucken, sobald alle Listen da sind; danach wieder die Liste des gewählten Tags.
   useEffect(() => {
@@ -288,6 +305,16 @@ export default function Heute() {
   const tagOptionen = [{ value: heute, label: "Heute" }, ...naechste.map((t) => ({ value: t, label: tagKurz(t) }))];
   if (!tagOptionen.some((o) => o.value === tag)) tagOptionen.push({ value: tag, label: tagKurz(tag) });
 
+  /** Sprung zum Rezept (nur am Bildschirm); fehlt das Rezept, kein Knopf. */
+  function rezeptKnopf(key: string, titel: string, slug: string | null) {
+    if (!slug) return null;
+    return (
+      <a key={`rezept-${key}`} className="pl-pass__rezept pl-print-hide" href={heuteRezeptHref(slug, tag)} aria-label={`Rezept ${titel}`}>
+        Rezept
+      </a>
+    );
+  }
+
   /** Eine Aufgabe zum Abhaken; in der Gruppe steht vorne der Anlass und rechts die Menge (der Produktname steht im Kopf). */
   function zeile(z: TagesZeile, imBuendel: boolean) {
     const fertig = istErledigt(z);
@@ -334,6 +361,7 @@ export default function Heute() {
             Einplanen
           </button>
         ) : null}
+        {!imBuendel ? rezeptKnopf(z.komponente_id, z.titel, rezeptSlugVon(z, rezeptSlugs)) : null}
         {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
       </div>
     );
@@ -374,9 +402,13 @@ export default function Heute() {
               />
             </label>
             {inhalt}
+            {rezeptKnopf(b.schluessel, b.titel, rezeptSlugVon(b.zeilen[0], rezeptSlugs))}
           </div>
         ) : (
-          <div className="pl-pass-gruppe__kopf">{inhalt}</div>
+          <div className="pl-pass-gruppe__kopf">
+            {inhalt}
+            {rezeptKnopf(b.schluessel, b.titel, rezeptSlugVon(b.zeilen[0], rezeptSlugs))}
+          </div>
         )}
         {planen && b.zeilen.filter(verschiebbar).length > 1 ? (
           <div className="pl-actions pl-print-hide">

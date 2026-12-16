@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -11,6 +11,14 @@ const z = (p: Partial<TagesZeile>): TagesZeile =>
   }) as unknown as TagesZeile;
 
 describe("Tagesliste", () => {
+  it("verlinkt das Rezept nur bei Produktion mit Rezept, Rückweg zum Tag", () => {
+    const slugs = new Map([["k1", "rindscarpaccio"]]);
+    expect(rezeptSlugVon(z({}), slugs)).toBe("rindscarpaccio");
+    expect(rezeptSlugVon(z({ komponente_id: "k2" }), slugs)).toBeNull();
+    expect(rezeptSlugVon(z({ bereich: "etiketten" }), slugs)).toBeNull();
+    expect(heuteRezeptHref("kalbs hackbraten", "2026-12-17")).toBe("/rezepte/?r=kalbs%20hackbraten&von=heute&tag=2026-12-17");
+  });
+
   it("gruppiert nach Person, sonst Rolle, sonst «Alle»", () => {
     expect(gruppeVon(z({ zustaendig: "Philip" }), "person")).toBe("Philip");
     expect(gruppeVon(z({}), "person")).toBe("Koch (Rolle)");

@@ -85,6 +85,9 @@ function Rezeptbibliothek() {
   const passAnlass = parameter.get("anlass");
   const anlaesseZurueck =
     passAnsicht === "alle" ? "/kueche/" : passAnsicht === "lager" ? "/kueche/?ansicht=lager" : passAnsicht === "anlaesse" ? `/kueche/?ansicht=anlaesse${passAnlass ? `&anlass=${encodeURIComponent(passAnlass)}` : ""}` : null;
+  // Aus der Tagesliste «Heute» geöffnet: Rückweg zum selben Tag.
+  const heuteTag = parameter.get("von") === "heute" ? parameter.get("tag") : null;
+  const heuteZurueck = parameter.get("von") === "heute" ? (heuteTag && /^\d{4}-\d{2}-\d{2}$/.test(heuteTag) ? `/heute/?tag=${heuteTag}` : "/heute/") : null;
   const zurueckHref = Number.isInteger(welleZurueck) && welleZurueck > 0 ? `/kueche/?welle=${welleZurueck}` : anlaesseZurueck;
   const [rezepte, setRezepte] = useState<Rezept[] | null>(null);
   const [listenFehler, setListenFehler] = useState<string | null>(null);
@@ -158,7 +161,7 @@ function Rezeptbibliothek() {
     // Dasselbe Rezept nochmals: die Adresse ändert sich nicht, also gleich springen.
     if (neu === rezept?.slug) return zumKopf();
     gewaehlt.current = true;
-    router.replace(`/rezepte/?r=${encodeURIComponent(neu)}${anlaesseZurueck ? `&von=kueche&ansicht=${anlaesseZurueck}` : zurueckHref ? `&von=kueche&welle=${welleZurueck}` : ""}`);
+    router.replace(`/rezepte/?r=${encodeURIComponent(neu)}${heuteZurueck ? `&von=heute${heuteTag ? `&tag=${encodeURIComponent(heuteTag)}` : ""}` : anlaesseZurueck ? `&von=kueche&ansicht=${anlaesseZurueck}` : zurueckHref ? `&von=kueche&welle=${welleZurueck}` : ""}`);
   };
   const zumKopfRef = useRef(zumKopf);
   const rezeptId = rezept?.id;
@@ -192,7 +195,11 @@ function Rezeptbibliothek() {
     <>
       <header className="pl-head" ref={kopfRef}>
         <div>
-          {zurueckHref ? (
+          {heuteZurueck ? (
+            <div className="pl-actions pl-print-hide">
+              <Button href={heuteZurueck}>← Zurück zu Heute</Button>
+            </div>
+          ) : zurueckHref ? (
             <div className="pl-actions pl-print-hide">
               <Button href={zurueckHref}>← Zurück zum Küchenpass</Button>
             </div>
