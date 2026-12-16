@@ -128,7 +128,7 @@ function Katalogansicht() {
         <div className="pl-col-main">
           {gericht && daten ? (
             <>
-              <Card title={`${gericht.kategorie} · Excel-Zeile ${gericht.quelle_zeile}`} meta={gericht.code ?? "ohne Code"}>
+              <Card title={gericht.kategorie} meta={gericht.code ?? "ohne Code"}>
                 <div className="pl-grid-3">
                   <div>
                     <div className="pl-label">Gang</div>
@@ -172,8 +172,8 @@ function Katalogansicht() {
                   })}
                 />
                 <p className="pl-small">
-                  Menge / Portion aus der Excel in kg; [Menge] = in der Excel nicht erfasst, die Menge ergibt sich dann aus dem Quantum.{" "}
-                  <span className="pl-assumed">Haltbarkeit</span>: Annahme aus der Excel, noch zu bestätigen.
+                  Menge / Portion in kg; [Menge] = nicht erfasst, die Menge ergibt sich dann aus dem Quantum.{" "}
+                  <span className="pl-assumed">Haltbarkeit</span>: Annahme, noch zu bestätigen.
                 </p>
               </Card>
 

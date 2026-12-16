@@ -340,8 +340,8 @@ export default function Wellen() {
           {daten && !(zeigt === "plan" ? planWellen : vorschlagWellen).length ? <EmptyState title="Keine Wellen" text="Noch keine Komponente mit Haltbarkeit in einer Menülinie dieser Saison." actionLabel="Zur Systemzuteilung" href="/systemzuteilung/" /> : null}
 
           <p className="pl-small">
-            <span className="pl-assumed">Haltbarkeit</span>: Annahme aus der Excel, noch mit Philipp und dem Küchenchef zu bestätigen. <span className="pl-assumed">Menge</span>: Annahme zur Zuordnung wie im
-            Raster der Excel: Ein Service wird aus der spätesten Welle bedient, die vor seinem Datum produziert wird. Termine wie in der Excel: erste Welle am Tag vor der Anlieferung, danach alle «Haltbarkeit» Tage.
+            <span className="pl-assumed">Haltbarkeit</span>: Annahme, noch mit Philipp und dem Küchenchef zu bestätigen. <span className="pl-assumed">Menge</span>: Annahme zur Zuordnung:
+            Ein Service wird aus der spätesten Welle bedient, die vor seinem Datum produziert wird. Termine: erste Welle am Tag vor der Anlieferung, danach alle «Haltbarkeit» Tage.
             Erledigt und Zuständig gelten pro Komponente und Welle und bleiben erhalten, wenn der Vorschlag neu übernommen wird. <span className="pl-assumed">Annahme</span>: Ändern sich Anlassdaten oder
             Haltbarkeit, verschieben sich die Wellen; die Häkchen dann prüfen. Komponenten ohne Welle (Zukauf, offen, nur vor Ort) werden in der Produktionsliste abgehakt.
           </p>

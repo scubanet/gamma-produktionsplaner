@@ -27,16 +27,15 @@ import type { Hinweis, Regeneration, System, Zuteilung } from "@/lib/systemzutei
 
 type Bearbeiten = { zeile: Zuteilung; hinweise: Hinweis[]; systeme: System[]; regenerationen: Regeneration[] };
 import { anlassOptionen, gueltigeWahl, wahlLesen, wahlMerken } from "@/lib/kontext";
-import { mengenKontrollen, wellenKontrolle, WELLEN_ERWARTET, zeigtAbgleich, type Kontrolle } from "@/lib/kontrollwerte";
 import { excelExport } from "@/lib/export";
 import { fehlerText } from "@/lib/fehler";
 
 type Anlass = { id: string; name: string; datum: string | null; datum_bis: string | null; saison_id: string | null; saison: { name: string } | null; menuelinie: { id: string; name: string }[] };
 type AnlassListe = ListeZeile & { anlass_id: string | null };
-type Daten = { anlass: Anlass; anlaesse: Anlass[]; listeAnlass: AnlassListe[] | null; liste: ListeZeile[]; bedarf: BedarfZeile[]; wellen: (number | null)[]; checkliste: ChecklisteZeile[]; proSpiel: SpielBedarf[]; zuteilung: ZuteilungKurz[]; rezepte: Map<string, { slug: string; status: string }>; systemName: Map<string, string>; teile: Map<string, TeilKomponente> };
+type Daten = { anlass: Anlass; anlaesse: Anlass[]; listeAnlass: AnlassListe[] | null; liste: ListeZeile[]; bedarf: BedarfZeile[]; checkliste: ChecklisteZeile[]; proSpiel: SpielBedarf[]; zuteilung: ZuteilungKurz[]; rezepte: Map<string, { slug: string; status: string }>; systemName: Map<string, string>; teile: Map<string, TeilKomponente> };
 
 const STATUS_PILL: Record<string, "ok" | "warn" | "info"> = { ok: "ok", offen: "warn", Zukauf: "info" };
-const HALTBARKEIT_HINWEIS = "Annahme aus der Excel (rot markiert), noch mit Philipp und dem Küchenchef zu bestätigen. Wellen und Start hängen davon ab.";
+const HALTBARKEIT_HINWEIS = "Annahme, noch mit Philipp und dem Küchenchef zu bestätigen. Wellen und Start hängen davon ab.";
 
 async function laden(): Promise<Daten> {
   // Anlass mit Menülinien: im Pilot der Spengler Cup.
@@ -83,17 +82,14 @@ async function laden(): Promise<Daten> {
       .order("anlass_id").order("menuelinie_id").order("gang").order("gericht").order("komponente_id").order("einheit").order("menge_pro_gast").order("anteil").order("gaeste")
       .range(von, bis),
   );
-  const rest = await Promise.all(WELLEN_ERWARTET.map(([tage]) => supabase.rpc("wellen_anzahl", { p_saison: saisonId, p_haltbarkeit: tage })));
-  for (const r of rest) if (r.error) throw r.error;
   const [liste, bedarf] = await Promise.all([listeLaden, bedarfLaden]);
   const checkliste = await checklisteLaden;
   const proSpiel = await proSpielLaden;
   const listeAnlass = await listeAnlassLaden;
-  const wellen = rest.map((w) => ((w as { data: unknown }).data as number | null) ?? null);
   const [zuteilung, rezepte, systeme, teile] = await Promise.all([zuteilungLaden, rezepteLaden, systemeLaden, teileLaden]);
   if (systeme.error) throw systeme.error;
   return {
-    anlass, anlaesse: (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id), listeAnlass, liste, bedarf, wellen, checkliste, proSpiel, zuteilung,
+    anlass, anlaesse: (a.data as unknown as Anlass[]).filter((x) => x.saison_id === anlass.saison_id), listeAnlass, liste, bedarf, checkliste, proSpiel, zuteilung,
     rezepte: new Map(rezepte.map((r) => [r.id, { slug: r.slug, status: r.status }])),
     systemName: new Map((systeme.data ?? []).map((s) => [s.code, s.name])),
     teile: new Map(teile.flatMap((t) => (t.komponente_id ? [[t.komponente_id, t] as const] : []))),
@@ -282,11 +278,6 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
   }
   const gewaehlt = bearbeiten ? zeilen.find((z) => z.komponenteId === bearbeiten.zeile.id) ?? null : null;
   const kategorien = useMemo(() => [...new Set((daten?.liste ?? []).map((l) => l.kategorie ?? ""))].filter(Boolean).sort((a, b) => a.localeCompare(b, "de-CH")), [daten]);
-
-  const kontrollen: Kontrolle[] = daten
-    ? [...mengenKontrollen(daten.liste, daten.bedarf), ...WELLEN_ERWARTET.map(([t, e], i) => wellenKontrolle(t, e, daten.wellen[i]))]
-    : [];
-  const abweichungen = kontrollen.filter((k) => k.ok === false).length;
 
   const warten = fehler ? "–" : <Skeleton variant="zahl" />;
   // «linie» hält den gewählten Service (Spiel); leer = ganze Saison.
@@ -548,24 +539,6 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
             </p>
           </Card>
 
-          {/* Die Kontrollwerte aus der Excel gibt es nur für den Spengler Cup. */}
-          {zeigtAbgleich(kopfAnlass?.name) ? (
-          <details className="pl-details pl-print-hide">
-            <summary>
-              Abgleich Spengler Cup mit der Excel
-              <span className="pl-small">{daten ? (abweichungen ? `${abweichungen} Abweichung(en)` : "alle Kontrollwerte gleich") : ""}</span>
-            </summary>
-            <DataTable
-              columns={[
-                { key: "label", label: "Kontrollwert" },
-                { key: "excel", label: "Excel", numeric: true },
-                { key: "app", label: "App", numeric: true, render: (r) => (r.app as string | null) ?? "[fehlt]" },
-                { key: "ok", label: "Abgleich", render: (r) => (r.ok === null ? <StatusPill status="warn">fehlt</StatusPill> : r.ok ? <StatusPill status="ok">gleich</StatusPill> : <StatusPill status="critical">abweichend</StatusPill>) },
-              ]}
-              rows={kontrollen.map((k, i) => ({ id: i, ...k }))}
-            />
-          </details>
-          ) : null}
         </div>
 
         {bearbeiten && !alsDialog ? (
