@@ -9,7 +9,8 @@ const svg = readFileSync(quelle);
 const grund = JSON.parse(readFileSync(pfad('../public/manifest.webmanifest'), 'utf8')).background_color;
 
 // Bildmarke mittig auf einer Fläche; anteil = Breite der Marke im Verhältnis zur Fläche.
-// Maskierbare Icons brauchen die Marke im mittleren Bereich (höchstens 80 %), sonst schneidet das Gerät sie an.
+// Seit 16.12.2026 ist die Bildmarke ein randloses Quadrat (Ring mit G auf Bordeaux): alle Icons mit anteil 1.
+// Maskierbar bleibt sie, weil der Ring innerhalb der mittleren 80 % liegt.
 async function icon(groesse, anteil, hintergrund) {
   const marke = await sharp(svg, { density: 1200 }).resize(Math.round(groesse * anteil)).png().toBuffer();
   return sharp({ create: { width: groesse, height: groesse, channels: 4, background: hintergrund } })
@@ -41,10 +42,10 @@ copyFileSync(quelle, pfad('../public/brand/bildmarke.svg'));
 copyFileSync(pfad('../../design-system/assets/bildmarke-web.png'), pfad('../public/brand/bildmarke-web.png'));
 copyFileSync(quelle, pfad('../app/icon.svg'));
 writeFileSync(pfad('../app/favicon.ico'), ico([{ groesse: 32, png: await icon(32, 1, klar) }, { groesse: 48, png: await icon(48, 1, klar) }]));
-writeFileSync(pfad('../app/apple-icon.png'), await icon(180, 0.64, grund));
+writeFileSync(pfad('../app/apple-icon.png'), await icon(180, 1, grund));
 // Nicht unter /icons/: Diesen Pfad belegt der Apache-Server des Hostings mit eigenen Dateien (404 für unsere).
 for (const g of [192, 512]) {
-  writeFileSync(pfad(`../public/brand/icon-${g}.png`), await icon(g, 0.72, grund));
-  writeFileSync(pfad(`../public/brand/icon-maskierbar-${g}.png`), await icon(g, 0.5, grund));
+  writeFileSync(pfad(`../public/brand/icon-${g}.png`), await icon(g, 1, grund));
+  writeFileSync(pfad(`../public/brand/icon-maskierbar-${g}.png`), await icon(g, 1, grund));
 }
 console.log('Icons geschrieben');
