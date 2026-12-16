@@ -275,6 +275,15 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           checked={f.posten === "Patisserie"}
           onChange={(e) => set({ posten: checked(e) ? "Patisserie" : "Küche" })}
         />
+        <TextField
+          id="stueck-g"
+          label="Stückgewicht (g)"
+          numeric
+          value={f.stueck_g}
+          onChange={(e) => set({ stueck_g: wert(e) })}
+          placeholder="z. B. 40"
+          hint="Gewicht eines Stücks (Brownie, Stück Kuchen). Die Mep-Liste rechnet daraus die Anzahl Stück. Leer = unbekannt."
+        />
       </Fieldset>
 
       <Fieldset

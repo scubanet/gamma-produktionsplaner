@@ -2770,6 +2770,7 @@ export type Database = {
           regeneration: string[]
           rezept_id: string | null
           sauce_etikett: boolean
+          stueck_g: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2794,6 +2795,7 @@ export type Database = {
           regeneration?: string[]
           rezept_id?: string | null
           sauce_etikett?: boolean
+          stueck_g?: number | null
         }
         Update: {
           ab_lager?: boolean
@@ -2817,6 +2819,7 @@ export type Database = {
           regeneration?: string[]
           rezept_id?: string | null
           sauce_etikett?: boolean
+          stueck_g?: number | null
         }
         Relationships: [
           {
@@ -9825,6 +9828,7 @@ export type Database = {
           nur_vor_ort: boolean | null
           posten: string | null
           sauce_etikett: boolean | null
+          stueck_g: number | null
           produktion: string[] | null
           quelle_zeile: number | null
           regeneration: string[] | null
@@ -10960,6 +10964,8 @@ export type Database = {
           service_id: string | null
           service_reihenfolge: number | null
           stand: string | null
+          stueck: number | null
+          stueck_g: number | null
           system: string[] | null
         }
         ComputedFields: never
@@ -11123,7 +11129,13 @@ export type Database = {
           komponente: string | null
           komponente_id: string | null
           menge: number | null
+          portion_einheit: string | null
+          portion_max: number | null
+          portion_min: number | null
+          portionen: number | null
           services: number | null
+          stueck: number | null
+          stueck_g: number | null
         }
         Relationships: []
       }

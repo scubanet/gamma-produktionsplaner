@@ -14,7 +14,7 @@ import { kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { FOTO_BUCKET } from "@/lib/anrichtefoto";
 import {
-  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, mepWer,
+  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepStueck, mepNurPatisserie, mepRubriken, mepServices, mepStand, mepWer,
   type MepGericht, type MepKopf, type MepZeile,
 } from "@/lib/mep";
 import { mitnehmenGruppen, type FreieZeile, type Lagerort, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
@@ -22,7 +22,7 @@ import type { OhneEtikett, Zeile } from "@/lib/packliste";
 
 type Anlass = MepKopf & { id: string; name: string; datum: string | null; ort: string | null; gaeste: number | null };
 type Notiz = { notiz: string | null; kuerzel: string | null; geaendert_am: string } | null;
-type Summe = { komponente_id: string | null; komponente: string | null; einheit_total: string | null; menge: number | null; fehlend: number | null; services: number | null; erstes_datum: string | null; herleitung: string | null };
+type Summe = { komponente_id: string | null; komponente: string | null; einheit_total: string | null; menge: number | null; fehlend: number | null; services: number | null; erstes_datum: string | null; herleitung: string | null; stueck_g: number | null; stueck: number | null };
 type Daten = { anlass: Anlass | null; notiz: Notiz; zeilen: MepZeile[]; fotos: Map<string, string> };
 
 const LEER = "00000000-0000-0000-0000-000000000000";
@@ -160,7 +160,7 @@ function Mep() {
     if (!id || teil !== "patisserie" || summe?.fuer === id) return;
     let aktiv = true;
     alleSeiten<Summe>((von, bis) =>
-      supabase.from("mep_patisserie_summe").select("komponente_id, komponente, einheit_total, menge, fehlend, services, erstes_datum, herleitung")
+      supabase.from("mep_patisserie_summe").select("komponente_id, komponente, einheit_total, menge, fehlend, services, erstes_datum, herleitung, stueck_g, stueck")
         .eq("anlass_id", id).order("erstes_datum").order("komponente").range(von, bis),
     ).then(
       (zeilen) => { if (aktiv) setSumme({ fuer: id, zeilen }); },
@@ -372,7 +372,7 @@ function Mep() {
               <h2 className="pl-mep-rubrik">Total pro Komponente{services.length > 1 ? ` · alle ${services.length} Services` : ""}</h2>
               <table className="pl-mep-tabelle">
                 <thead>
-                  <tr><th className="pl-mep-haken-spalte"></th><th>Komponente</th><th className="pl-mep-zahl">Menge total</th><th>Services</th><th>Erster Tag</th></tr>
+                  <tr><th className="pl-mep-haken-spalte"></th><th>Komponente</th><th className="pl-mep-zahl">Menge total</th><th>Stück</th><th>Services</th></tr>
                 </thead>
                 <tbody>
                   {summe.zeilen.map((z) => (
@@ -383,14 +383,15 @@ function Mep() {
                         {mepMenge(z.menge, z.einheit_total)}
                         {z.herleitung ? <span className="pl-sub">{z.herleitung}</span> : null}
                       </td>
+                      <td>{mepStueck(z.stueck, z.stueck_g)}</td>
                       <td>{z.services === 1 ? "1 Service" : `${z.services ?? 0} Services`}</td>
-                      <td>{formatDatum(z.erstes_datum)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <p className="pl-small">
-                Total = Summe der Mengen aller Services dieses Anlasses (Herleitung in der App unter jeder Menge). Darunter die Liste pro Service wie gewohnt.
+                Total = Summe der Mengen aller Services dieses Anlasses (Herleitung in der App unter jeder Menge). Stück = Menge ÷ Stückgewicht, pro Service aufgerundet
+                und zusammengezählt. Das Stückgewicht erfasst du in der Systemzuteilung (Feld «Stückgewicht» bei Patisserie). Darunter die Liste pro Service.
                 {summe.zeilen.some((z) => (z.fehlend ?? 0) > 0) ? " Wo bei einem Service die Menge fehlt, steht beim Total [Menge]." : ""}
               </p>
             </section>
@@ -427,7 +428,7 @@ function Mep() {
                       {g.komponenten.length ? (
                         <table className="pl-mep-tabelle">
                           <thead>
-                            <tr><th className="pl-mep-haken-spalte">Mep</th><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>System</th><th>Stand</th></tr>
+                            <tr><th className="pl-mep-haken-spalte">Mep</th><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>{patisserie ? "Stück" : "System"}</th><th>Stand</th></tr>
                           </thead>
                           <tbody>
                             {g.komponenten.map((k) => {
@@ -455,7 +456,7 @@ function Mep() {
                                     {mepMenge(k.menge, k.einheit)}
                                     {k.herleitung ? <span className="pl-sub">{k.herleitung}</span> : null}
                                   </td>
-                                  <td>{k.system.length ? k.system.join(", ") : "–"}</td>
+                                  <td>{patisserie ? mepStueck(k.stueck, k.stueckG) : k.system.length ? k.system.join(", ") : "–"}</td>
                                   <td><StatusPill status={st.pill}>{st.text}</StatusPill></td>
                                 </tr>
                               );
