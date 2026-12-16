@@ -39,6 +39,8 @@ export type MepZeile = {
   produziert_am: string | null;
   mep_am: string | null;
   mep_kuerzel: string | null;
+  stueck_g: number | null;
+  stueck: number | null;
 };
 
 export type MepKomponente = {
@@ -50,6 +52,9 @@ export type MepKomponente = {
   system: string[];
   regeneration: string | null;
   patisserie: boolean;
+  /** Stückgewicht in g (komponente.stueck_g) und Anzahl Stück, beides aus der Datenbank (View mep_liste). */
+  stueckG: number | null;
+  stueck: number | null;
   stand: string | null;
   mepAm: string | null;
   mepKuerzel: string | null;
@@ -116,6 +121,8 @@ export function mepGerichte(zeilen: MepZeile[], serviceId: string): MepGericht[]
         system: z.system ?? [],
         regeneration: z.regeneration,
         patisserie: z.posten === "Patisserie",
+        stueckG: z.stueck_g,
+        stueck: z.stueck,
         stand: z.stand,
         mepAm: z.mep_am,
         mepKuerzel: z.mep_kuerzel,
@@ -178,6 +185,13 @@ export function mepMenge(menge: number | null, einheit: string | null): string {
   if (einheit === "l" && menge < 1) return `${formatZahl(Math.round(menge * 100) / 10, 1)} dl`;
   if (einheit === "Stk") return `${formatZahl(Math.ceil(menge - 1e-9), 0)} Stk`;
   return `${formatZahl(menge, 2)} ${einheit}`;
+}
+
+/** «440 Stk à 40 g»; ohne Stückgewicht der Platzhalter (wird in der Systemzuteilung erfasst). */
+export function mepStueck(stueck: number | null, stueckG: number | null): string {
+  if (stueckG === null) return "[Stückgewicht]";
+  const g = formatZahl(stueckG, Number.isInteger(stueckG) ? 0 : 1);
+  return stueck === null ? `[Stück] à ${g} g` : `${formatZahl(stueck, 0)} Stk à ${g} g`;
 }
 
 /** Stand der Produktion als Marke; Zusatzbedarf oder Offenes ist nie «kritisch» (Toleranz statt Warnung). */

@@ -10,7 +10,7 @@ export type System = Database["public"]["Tables"]["produktionssystem"]["Row"];
 export type Regeneration = Database["public"]["Tables"]["regenerationsart"]["Row"];
 export type KomponenteUpdate = Pick<
   Database["public"]["Tables"]["komponente"]["Update"],
-  "name" | "ab_lager" | "sauce_etikett" | "kategorie" | "posten" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
+  "name" | "ab_lager" | "sauce_etikett" | "kategorie" | "posten" | "stueck_g" | "produktion" | "lager_0_2" | "lager_tk" | "lager_trocken" | "lager_tage" | "regeneration" | "cf_stufe" | "bemerkung"
 >;
 
 /** Wer die Komponente herstellt (komponente.posten, Prüfung in der Datenbank). Vorgabe Küche. */
@@ -25,6 +25,8 @@ export type Formular = {
   sauce_etikett: boolean;
   kategorie: string;
   posten: Posten;
+  /** Gewicht eines Stücks in g (Brownie, Stück Kuchen), für die Stückzahl auf der Mep-Liste. Leer = unbekannt. */
+  stueck_g: string;
   produktion: string[];
   lager_0_2: boolean;
   lager_tk: boolean;
@@ -42,6 +44,7 @@ export function formularAus(z: Zuteilung): Formular {
     sauce_etikett: !!z.sauce_etikett,
     kategorie: z.kategorie ?? "",
     posten: postenAus(z.posten),
+    stueck_g: z.stueck_g === null || z.stueck_g === undefined ? "" : String(z.stueck_g),
     produktion: z.produktion ?? [],
     lager_0_2: !!z.lager_0_2,
     lager_tk: !!z.lager_tk,
@@ -97,6 +100,12 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
     cf_stufe = Number(f.cf_stufe);
     if (!Number.isInteger(cf_stufe) || cf_stufe < 0 || cf_stufe > 5) return { fehler: "CF-Stufe: 0 bis 5 oder leer." };
   }
+  const stueckText = f.stueck_g.trim().replace(",", ".");
+  let stueck_g: number | null = null;
+  if (stueckText !== "") {
+    stueck_g = /^\d+(\.\d+)?$/.test(stueckText) ? Number(stueckText) : NaN;
+    if (!(stueck_g > 0)) return { fehler: "Stückgewicht: Gramm über 0 eingeben (z. B. 40), oder leer lassen." };
+  }
   const name = f.name.trim().replace(/\s+/g, " ");
   if (!name) return { fehler: "Name eingeben." };
   if (!f.kategorie) return { fehler: "Kategorie wählen." };
@@ -107,6 +116,7 @@ export function updateAus(f: Formular): { update: KomponenteUpdate } | { fehler:
       sauce_etikett: f.sauce_etikett,
       kategorie: f.kategorie,
       posten: f.posten,
+      stueck_g,
       produktion: f.produktion,
       lager_0_2: f.lager_0_2,
       lager_tk: f.lager_tk,
@@ -229,8 +239,8 @@ export function sperreAus(z: Zuteilung): Bedingung[] {
     { spalte: "lager_tk", op: "eq", wert: !!z.lager_tk },
     { spalte: "lager_trocken", op: "eq", wert: !!z.lager_trocken },
   ];
-  for (const spalte of ["lager_tage", "cf_stufe", "bemerkung"] as const) {
-    const w = z[spalte];
+  for (const spalte of ["lager_tage", "cf_stufe", "bemerkung", "stueck_g"] as const) {
+    const w = z[spalte] ?? null;
     b.push(w === null ? { spalte, op: "is", wert: null } : { spalte, op: "eq", wert: w });
   }
   return b;
