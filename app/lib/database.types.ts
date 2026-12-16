@@ -1700,6 +1700,31 @@ export type Database = {
           },
         ]
       }
+      einkauf_tag_bestellt: {
+        Row: {
+          erfasst_am: string
+          erfasst_von: string | null
+          kuerzel: string | null
+          schluessel: string
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          kuerzel?: string | null
+          schluessel: string
+          tag: string
+        }
+        Update: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          kuerzel?: string | null
+          schluessel?: string
+          tag?: string
+        }
+        Relationships: []
+      }
       einstellung: {
         Row: {
           bemerkung: string | null
