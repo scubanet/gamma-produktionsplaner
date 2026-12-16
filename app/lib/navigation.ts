@@ -1,108 +1,132 @@
 import type { SideNavItem } from "./planer";
-import { sichtbar, type Stufe } from "./stufe";
+import { darf, sichtbar, type Recht, type Stufe } from "./stufe";
 
-/** auch: weitere Seiten, die zu diesem Eintrag zählen (z.B. Küchenpass unter «Heute»). */
-export type Bereich = { label: string; href: string; auch?: string[] };
+/**
+ * auch: weitere Seiten, die zu diesem Eintrag zählen (z.B. beide Zuordnen-Seiten).
+ * recht: Eintrag nur im Menü, wenn die Stufe dieses Recht hat; die Seite selbst bleibt erreichbar (z.B. Routinen über den Knopf auf «Heute»).
+ */
+export type Bereich = { label: string; href: string; auch?: string[]; recht?: Recht };
 export type Gruppe = { label: string; bereiche: Bereich[] };
 export type NavEintrag = { label: string; href: string; current: boolean };
 
-// Sieben Bereiche in der Hauptnavigation; die Seiten eines Bereichs stehen als Tabs darunter.
-// Planung (Produktion) und Tagesgeschäft (Küche heute) getrennt, damit am iPad nicht neun Tabs in einer Zeile stehen
-// (Durchsicht 04.12.2026, U1). «Grundlagen» sind Rezepte, Katalog und Systemzuteilung.
-// Küchenpass liegt unter «Heute» (Durchsicht U3, Entscheid Dominik 05.12.2026): «Heute» ist die Liste für die Küche,
-// der Küchenpass die Detailansicht pro Anlass und Welle; beide als Tabs auf der Seite.
+// Fünf Bereiche nach Arbeitsweise, darunter genau eine Reihe Reiter; keine dritte Ebene mehr
+// (Vorschlag Menüstruktur, Entscheide Dominik 16.12.2026). Die Adressen der Seiten sind unverändert.
+// Heute: Tagesgeschäft der Küche. Anlässe: alles pro Anlass, Offerten als Reiter. Planung: Leitstand, Produktion, Einkaufsliste.
+// Rezepte: Rezepte, Gerichte (früher «Katalog»), Systemzuteilung. Verwaltung: Datenpflege, die nicht täglich anfällt.
+// «Scannen» ist kein Reiter mehr, sondern ein Knopf in der Kopfzeile (eigene Fläche ohne Navigation).
+// «Stand» und «Ressourcen» stehen unter Anlässe, bis sie als Reiter in die Anlass-Akte ziehen (Schritt 2).
 export const GRUPPEN: Gruppe[] = [
-  { label: "Leitstand", bereiche: [{ label: "Leitstand", href: "/" }] },
-  { label: "Verkauf", bereiche: [{ label: "Offerten", href: "/offerten/" }, { label: "Anlässe", href: "/anlaesse/" }] },
-  { label: "Produktion", bereiche: [{ label: "Produktionsplan", href: "/produktion/" }, { label: "Ressourcen", href: "/ressourcen/" }, { label: "Einkauf", href: "/einkauf/" }] },
-  { label: "Küche heute", bereiche: [{ label: "Heute", href: "/heute/", auch: ["/kueche/"] }, { label: "Lager", href: "/lager/" }, { label: "Temperaturen", href: "/temperatur/" }, { label: "Packliste", href: "/packliste/" }, { label: "Bestellen", href: "/bestellen/" }, { label: "Scannen", href: "/scannen/" }] },
-  { label: "Grundlagen", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Katalog", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
-  { label: "Auswertung", bereiche: [{ label: "Rentabilität", href: "/rentabilitaet/" }] },
-  { label: "Verwaltung", bereiche: [{ label: "Stammdaten", href: "/stammdaten/" }, { label: "Benutzer", href: "/benutzer/" }] },
+  {
+    label: "Heute",
+    bereiche: [
+      { label: "Heute", href: "/heute/" },
+      { label: "Küchenpass", href: "/kueche/" },
+      { label: "Packen", href: "/packliste/" },
+      { label: "Lager", href: "/lager/" },
+      { label: "Temperaturen", href: "/temperatur/" },
+      { label: "Bestellen", href: "/bestellen/" },
+    ],
+  },
+  {
+    label: "Anlässe",
+    bereiche: [
+      { label: "Anlässe", href: "/anlaesse/" },
+      { label: "Offerten", href: "/offerten/" },
+      { label: "Stand", href: "/produktion/stand/" },
+      { label: "Ressourcen", href: "/ressourcen/" },
+    ],
+  },
+  {
+    label: "Planung",
+    bereiche: [
+      { label: "Leitstand", href: "/" },
+      { label: "Produktion", href: "/produktion/" },
+      { label: "Wellen", href: "/produktion/wellen/" },
+      { label: "Aufwand", href: "/produktion/aufwand/" },
+      { label: "Einkaufsliste", href: "/einkauf/" },
+      { label: "Rentabilität", href: "/rentabilitaet/" },
+    ],
+  },
+  { label: "Rezepte", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Gerichte", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
+  {
+    label: "Verwaltung",
+    bereiche: [
+      { label: "Stammdaten", href: "/stammdaten/" },
+      { label: "Lieferanten", href: "/einkauf/lieferanten/" },
+      { label: "Preisliste", href: "/einkauf/preisliste/" },
+      { label: "Artikel zuordnen", href: "/einkauf/zuordnen/" },
+      { label: "Zutaten zuordnen", href: "/einkauf/zutaten/" },
+      { label: "Routinen", href: "/heute/routinen/", recht: "planen" },
+      { label: "Benutzer", href: "/benutzer/" },
+    ],
+  },
 ];
 
 /** Flache Liste aller Seiten (alte SideNav in den Mockups). */
-export const BEREICHE: { label: string; href?: string; auch?: string[] }[] = GRUPPEN.flatMap((g) => g.bereiche);
+export const BEREICHE: Bereich[] = GRUPPEN.flatMap((g) => g.bereiche);
 
-/** Ansichten innerhalb einer Seite. Hier zählt der genaue Pfad, nicht «liegt darunter». */
-const HEUTE_ANSICHTEN: Bereich[] = [
-  { label: "Heute", href: "/heute/" },
-  { label: "Küchenpass", href: "/kueche/" },
-];
-
-const ANSICHTEN: Record<string, Bereich[]> = {
-  "/heute": HEUTE_ANSICHTEN,
-  "/kueche": HEUTE_ANSICHTEN,
-  "/produktion": [
-    { label: "Liste", href: "/produktion/" },
-    { label: "Stand pro Anlass", href: "/produktion/stand/" },
-    { label: "Wellen", href: "/produktion/wellen/" },
-    { label: "Aufwand aus Rezepten", href: "/produktion/aufwand/" },
-  ],
-  "/einkauf": [
-    { label: "Einkaufsliste", href: "/einkauf/" },
-    { label: "Lieferanten", href: "/einkauf/lieferanten/" },
-    { label: "Preisliste", href: "/einkauf/preisliste/" },
-    { label: "Artikel zuordnen", href: "/einkauf/zuordnen/" },
-    { label: "Zutaten zuordnen", href: "/einkauf/zutaten/" },
-  ],
-};
+/** Knopf in der Kopfzeile; für die Stufe «Scannen» zugleich die Startseite. */
+export const SCANNEN = "/scannen/";
 
 const ohneSchraegstrich = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
 
-/** Bereich aktiv, wenn der Pfad gleich ist oder darunter liegt (z.B. /offerten/bearbeiten/ → Offerten). */
-function aktiv(href: string, aktuell: string): boolean {
+/** Länge des Treffers: Pfad gleich oder darunter (z.B. /offerten/bearbeiten/ → Offerten); 0 = kein Treffer. Der Leitstand trifft nur genau. */
+function treffer(href: string, aktuell: string): number {
   const h = ohneSchraegstrich(href);
-  return h === "/" ? aktuell === "/" : aktuell === h || aktuell.startsWith(`${h}/`);
+  if (h === "/") return aktuell === "/" ? 1 : 0;
+  return aktuell === h || aktuell.startsWith(`${h}/`) ? h.length : 0;
 }
 
-const bereichAktiv = (b: Bereich, aktuell: string) => [b.href, ...(b.auch ?? [])].some((h) => aktiv(h, aktuell));
+const laenge = (b: Bereich, aktuell: string) => Math.max(...[b.href, ...(b.auch ?? [])].map((h) => treffer(h, aktuell)));
+
+/**
+ * Seite, zu der ein Pfad gehört: die mit der längsten passenden Adresse. So zählt /produktion/wellen/ zu «Wellen»
+ * und nicht zu «Produktion», /einkauf/preisliste/ zu «Preisliste» und nicht zur «Einkaufsliste».
+ */
+function bereichVon(aktuell: string, gruppen: Gruppe[]): { gruppe: Gruppe; bereich: Bereich } | null {
+  let bester: { gruppe: Gruppe; bereich: Bereich } | null = null;
+  let max = 0;
+  for (const gruppe of gruppen)
+    for (const bereich of gruppe.bereiche) {
+      const l = laenge(bereich, aktuell);
+      if (l > max) {
+        max = l;
+        bester = { gruppe, bereich };
+      }
+    }
+  return bester;
+}
 
 /** Bereiche, die eine Stufe sieht; Bereiche ohne sichtbare Seite fallen weg. Ohne Stufe: alle. */
 const gruppenFuer = (stufe?: Stufe): Gruppe[] =>
   stufe
-    ? GRUPPEN.map((g) => ({ ...g, bereiche: g.bereiche.filter((b) => sichtbar(stufe, b.href)) })).filter((g) => g.bereiche.length > 0)
+    ? GRUPPEN.map((g) => ({ ...g, bereiche: g.bereiche.filter((b) => sichtbar(stufe, b.href) && (!b.recht || darf(stufe, b.recht))) })).filter((g) => g.bereiche.length > 0)
     : GRUPPEN;
 
 export function navEintraege(pfad: string): SideNavItem[] {
-  const aktuell = ohneSchraegstrich(pfad);
-  return BEREICHE.map((b) =>
-    b.href ? { label: b.label, href: b.href, current: bereichAktiv({ label: b.label, href: b.href, auch: b.auch }, aktuell) } : { label: b.label, disabled: true },
-  );
+  const b = bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.bereich;
+  return BEREICHE.map((x) => ({ label: x.label, href: x.href, current: x === b }));
 }
 
-const gruppeVon = (aktuell: string, gruppen: Gruppe[]) => gruppen.find((g) => g.bereiche.some((b) => bereichAktiv(b, aktuell)));
-
-/** Hauptnavigation: ein Eintrag pro Bereich, verlinkt auf dessen erste Seite. */
+/** Hauptnavigation: ein Eintrag pro Bereich, verlinkt auf dessen erste Seite, die die Stufe sieht. */
 export function hauptnav(pfad: string, stufe?: Stufe): NavEintrag[] {
-  const gruppen = gruppenFuer(stufe);
-  const g = gruppeVon(ohneSchraegstrich(pfad), gruppen);
-  return gruppen.map((x) => ({ label: x.label, href: x.bereiche[0].href, current: x === g }));
+  // Gesucht wird in allen Bereichen: eine Seite, die im Menü der Stufe fehlt (Routinen für die Küche), markiert trotzdem ihren Bereich nicht falsch.
+  const g = bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.gruppe;
+  return gruppenFuer(stufe).map((x) => ({ label: x.label, href: x.bereiche[0].href, current: x.label === g?.label }));
 }
 
-/** Seiten des aktuellen Bereichs; leer, wenn der Bereich nur eine Seite hat. */
+/** Reiter des aktuellen Bereichs; leer, wenn die Stufe im Bereich nur eine Seite sieht. */
 export function unternav(pfad: string, stufe?: Stufe): NavEintrag[] {
   const aktuell = ohneSchraegstrich(pfad);
-  const g = gruppeVon(aktuell, gruppenFuer(stufe));
+  const fund = bereichVon(aktuell, GRUPPEN);
+  const g = fund ? gruppenFuer(stufe).find((x) => x.label === fund.gruppe.label) : undefined;
   if (!g || g.bereiche.length < 2) return [];
-  return g.bereiche.map((b) => ({ label: b.label, href: b.href, current: bereichAktiv(b, aktuell) }));
+  return g.bereiche.map((b) => ({ label: b.label, href: b.href, current: b.href === fund?.bereich.href }));
 }
 
-/** Ansichten der aktuellen Seite (z.B. Liste, Wellen, Aufwand); leer, wenn die Seite keine hat. */
-export function seitenTabs(pfad: string, stufe?: Stufe): NavEintrag[] {
-  const aktuell = ohneSchraegstrich(pfad);
-  const wurzel = Object.keys(ANSICHTEN).find((w) => aktuell === w || aktuell.startsWith(`${w}/`));
-  if (!wurzel) return [];
-  const ansichten = ANSICHTEN[wurzel].filter((a) => !stufe || sichtbar(stufe, a.href));
-  // Eine einzige Ansicht braucht keine Tabs.
-  if (ansichten.length < 2) return [];
-  return ansichten.map((a) => ({ label: a.label, href: a.href, current: ohneSchraegstrich(a.href) === aktuell }));
-}
-
-/** Seite des Tagesgeschäfts (Bereich «Küche heute»): grössere Schrift am iPad. */
+/** Seite des Tagesgeschäfts (Bereich «Heute»): grössere Schrift am iPad. */
 export function istKuechenSeite(pfad: string): boolean {
-  const g = GRUPPEN.find((x) => x.label === "Küche heute");
-  return !!g && g.bereiche.some((b) => bereichAktiv(b, ohneSchraegstrich(pfad)));
+  return bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.gruppe.label === "Heute";
 }
 
 export const ANMELDEN = "/anmelden/";

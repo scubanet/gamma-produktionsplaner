@@ -414,7 +414,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">
-            {daten ? `${daten.anlass.saison?.name ?? "[Saison]"} · ${gewaehlterAnlass ? `${gewaehlterAnlass.name} ${formatDatum(gewaehlterAnlass.datum)}–${formatDatum(gewaehlterAnlass.datum_bis)}` : daten.listeAnlass ? "alle Anlässe" : `${daten.anlass.name} ${formatDatum(daten.anlass.datum)}–${formatDatum(daten.anlass.datum_bis)}`}` : "Produktionsplan"}
+            {daten ? `${daten.anlass.saison?.name ?? "[Saison]"} · ${gewaehlterAnlass ? `${gewaehlterAnlass.name} ${formatDatum(gewaehlterAnlass.datum)}–${formatDatum(gewaehlterAnlass.datum_bis)}` : daten.listeAnlass ? "alle Anlässe" : `${daten.anlass.name} ${formatDatum(daten.anlass.datum)}–${formatDatum(daten.anlass.datum_bis)}`}` : "Produktion"}
           </div>
           <h1 className="pl-h1">Produktionsliste{linienName ? ` – ${linienName}` : ""}</h1>
         </div>

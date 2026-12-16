@@ -90,11 +90,11 @@ function Katalogansicht() {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">Katalog · {daten ? `${daten.kollektion} · ${formatZahl(daten.gerichte.length)} Gerichte` : <Skeleton variant="zahl" />}</div>
-          <h1 className={gericht ? "pl-h1 pl-h1--name" : "pl-h1"}>{gericht?.name ?? "Katalog"}</h1>
+          <h1 className={gericht ? "pl-h1 pl-h1--name" : "pl-h1"}>{gericht?.name ?? "Gerichte"}</h1>
         </div>
       </header>
 
-      {fehler ? <Notice role="alert" title="Katalog nicht geladen">{fehler}</Notice> : null}
+      {fehler ? <Notice role="alert" title="Gerichte nicht geladen">{fehler}</Notice> : null}
 
       <div className="pl-row">
         <div className="pl-col-side">

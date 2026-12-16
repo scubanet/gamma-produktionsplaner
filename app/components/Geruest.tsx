@@ -3,8 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BILDMARKE, BILDMARKE_MONO, Druckkopf, Notice, Tabs, TopNav, UserMenu } from "@/lib/planer";
-import { hauptnav, istKuechenSeite, seitenTabs, unternav } from "@/lib/navigation";
+import { BILDMARKE, BILDMARKE_MONO, Button, Druckkopf, Notice, Tabs, TopNav, UserMenu } from "@/lib/planer";
+import { hauptnav, istKuechenSeite, SCANNEN, unternav } from "@/lib/navigation";
 import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
@@ -74,11 +74,15 @@ export function Geruest({ children }: { children: ReactNode }) {
         brandMono={BILDMARKE_MONO}
         items={hauptnav(pfad, stufe)}
         actions={
-          <UserMenu
-            name={(sitzung?.user.user_metadata?.name as string | undefined) || undefined}
-            email={sitzung?.user.email}
-            onSignOut={() => supabase.auth.signOut()}
-          />
+          <>
+            {/* Scannen ist eine eigene Fläche ohne Navigation: Knopf statt Reiter (Menüstruktur 16.12.2026). */}
+            {sichtbar(stufe, SCANNEN) ? <Button href={SCANNEN}>Scannen</Button> : null}
+            <UserMenu
+              name={(sitzung?.user.user_metadata?.name as string | undefined) || undefined}
+              email={sitzung?.user.email}
+              onSignOut={() => supabase.auth.signOut()}
+            />
+          </>
         }
       />
       <Tabs label="Seiten des Bereichs" tone="sunken" items={unternav(pfad, stufe)} />
@@ -86,7 +90,6 @@ export function Geruest({ children }: { children: ReactNode }) {
       <main className={istKuechenSeite(pfad) ? "pl-main pl-main--kueche" : "pl-main"}>
         {/* Druckkopf auf internen Blättern; Offerte und Karten gehen an Kunden und haben ihren eigenen Kopf. */}
         {KUNDENDRUCK.some((k) => pfad.startsWith(k)) ? null : <Druckkopf brandSrc={BILDMARKE} brandMono={BILDMARKE_MONO} gedruckt={druckzeit || undefined} von={(sitzung?.user.user_metadata?.name as string | undefined) || sitzung?.user.email || undefined} />}
-        <Tabs label="Ansichten" items={seitenTabs(pfad, stufe)} />
         {/* Seiten ausserhalb der Stufe gar nicht laden (z.B. über ein Lesezeichen). Die Datenbank sperrt unabhängig davon. */}
         {sichtbar(stufe, pfad) ? children : (
           <>

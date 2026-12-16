@@ -1,40 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { GRUPPEN, hauptnav, istKuechenSeite, istOeffentlich, navEintraege, seitenTabs, sichererPfad, unternav } from "../lib/navigation";
+import { GRUPPEN, hauptnav, istKuechenSeite, istOeffentlich, navEintraege, SCANNEN, sichererPfad, unternav } from "../lib/navigation";
 
 describe("Navigation", () => {
   it("markiert den Leitstand als aktiv", () => {
-    const e = navEintraege("/");
-    expect(e[0]).toEqual({ label: "Leitstand", href: "/", current: true });
+    expect(navEintraege("/").filter((x) => x.current)).toEqual([{ label: "Leitstand", href: "/", current: true }]);
   });
 
-  it("markiert den Produktionsplan als aktiv, mit und ohne Schrägstrich", () => {
-    for (const pfad of ["/produktion", "/produktion/"]) {
-      const e = navEintraege(pfad);
-      expect(e.find((x) => x.current)?.label).toBe("Produktionsplan");
-    }
+  it("markiert die Produktion als aktiv, mit und ohne Schrägstrich", () => {
+    for (const pfad of ["/produktion", "/produktion/"]) expect(navEintraege(pfad).filter((x) => x.current).map((x) => x.label)).toEqual(["Produktion"]);
   });
 
-  it("markiert die Systemzuteilung als aktiv", () => {
+  it("Unterseiten zählen zur Seite mit der längsten passenden Adresse", () => {
+    const aktiv = (pfad: string) => navEintraege(pfad).filter((x) => x.current).map((x) => x.label);
+    expect(aktiv("/produktion/wellen/")).toEqual(["Wellen"]);
+    expect(aktiv("/produktion/stand/")).toEqual(["Stand"]);
+    expect(aktiv("/einkauf/")).toEqual(["Einkaufsliste"]);
+    expect(aktiv("/einkauf/preisliste/")).toEqual(["Preisliste"]);
+    expect(aktiv("/heute/routinen/")).toEqual(["Routinen"]);
+    expect(aktiv("/anlaesse/karte/")).toEqual(["Anlässe"]);
+    expect(aktiv("/anlaesse/mep/")).toEqual(["Anlässe"]);
+    expect(aktiv("/offerten/bearbeiten/")).toEqual(["Offerten"]);
+    expect(aktiv("/packliste/ladeliste/")).toEqual(["Packen"]);
+    expect(aktiv("/rezepte/bearbeiten")).toEqual(["Rezepte"]);
+  });
+
+  it("der Katalog heisst im Menü «Gerichte»", () => {
+    expect(navEintraege("/katalog/").find((x) => x.current)?.label).toBe("Gerichte");
     expect(navEintraege("/systemzuteilung/").find((x) => x.current)?.label).toBe("Systemzuteilung");
-  });
-
-  it("Anlässe sind erreichbar, auch Unterseiten", () => {
-    expect(navEintraege("/anlaesse/karte/").find((x) => x.current)?.label).toBe("Anlässe");
-  });
-
-  it("Offerten sind erreichbar", () => {
-    expect(navEintraege("/offerten/").find((x) => x.current)?.label).toBe("Offerten");
-    expect(navEintraege("/offerten/bearbeiten/").filter((x) => x.current).map((x) => x.label)).toEqual(["Offerten"]);
-  });
-
-  it("Katalog und Rezepte sind erreichbar", () => {
-    expect(navEintraege("/katalog/").find((x) => x.current)?.label).toBe("Katalog");
-    expect(navEintraege("/rezepte").find((x) => x.current)?.label).toBe("Rezepte");
-  });
-
-  it("alle Bereiche sind gebaut", () => {
-    expect(navEintraege("/").filter((x) => x.disabled)).toEqual([]);
-    expect(navEintraege("/stammdaten/").find((x) => x.current)?.label).toBe("Stammdaten");
   });
 
   it("nur die Anmeldung ist öffentlich", () => {
@@ -45,38 +37,41 @@ describe("Navigation", () => {
 });
 
 describe("Navigation in Bereichen", () => {
-  it("hat sieben Bereiche in dieser Reihenfolge", () => {
-    expect(GRUPPEN.map((g) => g.label)).toEqual(["Leitstand", "Verkauf", "Produktion", "Küche heute", "Grundlagen", "Auswertung", "Verwaltung"]);
+  it("hat fünf Bereiche in dieser Reihenfolge (Entscheid 16.12.2026)", () => {
+    expect(GRUPPEN.map((g) => g.label)).toEqual(["Heute", "Anlässe", "Planung", "Rezepte", "Verwaltung"]);
   });
 
-  it("jede Seite gehört zu genau einem Bereich", () => {
+  it("jede Seite gehört zu genau einem Bereich; Scannen ist ein Knopf, kein Reiter", () => {
     const alle = GRUPPEN.flatMap((g) => g.bereiche.map((b) => b.href));
+    expect(new Set(alle).size).toBe(alle.length);
     expect([...alle].sort()).toEqual(
-      ["/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/heute/", "/katalog/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/rentabilitaet/", "/ressourcen/", "/rezepte/", "/scannen/", "/stammdaten/", "/systemzuteilung/", "/temperatur/"].sort(),
+      [
+        "/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/einkauf/lieferanten/", "/einkauf/preisliste/", "/einkauf/zuordnen/", "/einkauf/zutaten/",
+        "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/produktion/aufwand/", "/produktion/stand/",
+        "/produktion/wellen/", "/rentabilitaet/", "/ressourcen/", "/rezepte/", "/stammdaten/", "/systemzuteilung/", "/temperatur/",
+      ].sort(),
     );
+    expect(alle).not.toContain(SCANNEN);
   });
 
   it("markiert den Bereich der aktuellen Seite und verlinkt auf dessen erste Seite", () => {
-    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Grundlagen", href: "/rezepte/", current: true });
-    expect(hauptnav("/").filter((x) => x.current).map((x) => x.label)).toEqual(["Leitstand"]);
+    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Rezepte", href: "/rezepte/", current: true });
+    expect(hauptnav("/").filter((x) => x.current).map((x) => x.label)).toEqual(["Planung"]);
+    expect(hauptnav("/produktion/stand/").find((x) => x.current)?.label).toBe("Anlässe");
+    expect(hauptnav("/einkauf/zutaten/").find((x) => x.current)?.label).toBe("Verwaltung");
+    expect(hauptnav("/e/").filter((x) => x.current)).toEqual([]);
   });
 
-  it("Unterseiten zählen zum Bereich", () => {
-    expect(hauptnav("/produktion/wellen").find((x) => x.current)?.label).toBe("Produktion");
-  });
-
-  it("zeigt die Seiten des Bereichs, ausser er hat nur eine", () => {
-    expect(unternav("/einkauf/lieferanten/").map((x) => [x.label, x.current])).toEqual([["Produktionsplan", false], ["Ressourcen", false], ["Einkauf", true]]);
-    expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Lager", false], ["Temperaturen", false], ["Packliste", false], ["Bestellen", false], ["Scannen", false]]);
-    expect(unternav("/")).toEqual([]);
-    expect(unternav("/rentabilitaet/")).toEqual([]);
-  });
-
-  it("Ansichten einer Seite: genau eine ist aktiv", () => {
-    expect(seitenTabs("/produktion/wellen/").filter((x) => x.current).map((x) => x.label)).toEqual(["Wellen"]);
-    expect(seitenTabs("/produktion/").filter((x) => x.current).map((x) => x.label)).toEqual(["Liste"]);
-    expect(seitenTabs("/rezepte/")).toEqual([]);
-    expect(seitenTabs("/einkauf/zutaten/").map((x) => [x.label, x.current])).toEqual([["Einkaufsliste", false], ["Lieferanten", false], ["Preisliste", false], ["Artikel zuordnen", false], ["Zutaten zuordnen", true]]);
+  it("zeigt die Reiter des Bereichs; genau einer ist aktiv", () => {
+    expect(unternav("/einkauf/lieferanten/").map((x) => [x.label, x.current])).toEqual([
+      ["Stammdaten", false], ["Lieferanten", true], ["Preisliste", false], ["Artikel zuordnen", false], ["Zutaten zuordnen", false], ["Routinen", false], ["Benutzer", false],
+    ]);
+    expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false], ["Packen", false], ["Lager", false], ["Temperaturen", false], ["Bestellen", false]]);
+    expect(unternav("/produktion/wellen/").map((x) => [x.label, x.current])).toEqual([
+      ["Leitstand", false], ["Produktion", false], ["Wellen", true], ["Aufwand", false], ["Einkaufsliste", false], ["Rentabilität", false],
+    ]);
+    expect(unternav("/anlaesse/bearbeiten/").map((x) => [x.label, x.current])).toEqual([["Anlässe", true], ["Offerten", false], ["Stand", false], ["Ressourcen", false]]);
+    expect(unternav("/e/")).toEqual([]);
   });
 
   it("Ziel nach der Anmeldung: nur Pfade dieser App", () => {
@@ -92,20 +87,19 @@ describe("Navigation in Bereichen", () => {
 });
 
 describe("Küchenmodus", () => {
-  it("gilt für die Seiten von «Küche heute» und ihre Unterseiten", async () => {
-    const { istKuechenSeite } = await import("../lib/navigation");
+  it("gilt für die Seiten des Bereichs «Heute» und ihre Unterseiten", () => {
     expect(istKuechenSeite("/heute/")).toBe(true);
-    expect(istKuechenSeite("/heute/routinen/")).toBe(true);
     expect(istKuechenSeite("/kueche")).toBe(true);
+    expect(istKuechenSeite("/packliste/rollwagen/")).toBe(true);
+    expect(istKuechenSeite("/bestellen/")).toBe(true);
+    // Routinen sind Pflege und liegen unter «Verwaltung».
+    expect(istKuechenSeite("/heute/routinen/")).toBe(false);
     expect(istKuechenSeite("/produktion/")).toBe(false);
     expect(istKuechenSeite("/")).toBe(false);
   });
 
-  it("Küchenpass liegt unter «Heute» (U3)", () => {
-    expect(unternav("/kueche/").filter((x) => x.current).map((x) => x.label)).toEqual(["Heute"]);
-    expect(hauptnav("/kueche/").find((x) => x.current)?.label).toBe("Küche heute");
-    expect(seitenTabs("/kueche/").map((x) => [x.label, x.current])).toEqual([["Heute", false], ["Küchenpass", true]]);
-    expect(seitenTabs("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false]]);
-    expect(istKuechenSeite("/kueche/")).toBe(true);
+  it("Küchenpass ist ein Reiter neben «Heute»", () => {
+    expect(unternav("/kueche/").filter((x) => x.current).map((x) => x.label)).toEqual(["Küchenpass"]);
+    expect(hauptnav("/kueche/").find((x) => x.current)?.label).toBe("Heute");
   });
 });

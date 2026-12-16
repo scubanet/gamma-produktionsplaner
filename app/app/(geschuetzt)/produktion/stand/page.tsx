@@ -79,7 +79,7 @@ export default function StandProAnlass() {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">
-            <a href="/produktion/">Produktionsplan</a>
+            <a href="/produktion/">Produktion</a>
           </div>
           <h1 className="pl-h1">Stand pro Anlass</h1>
         </div>

@@ -83,7 +83,7 @@ export default function Aufwand() {
       <header className="pl-head">
         <div>
           <div className="pl-crumb">
-            <a href="/produktion/">Produktionsplan</a> · {daten?.saison ?? <Skeleton variant="zahl" />}
+            <a href="/produktion/">Produktion</a> · {daten?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Aufwand aus den Rezepten</h1>
           <div className="pl-sub">Produktion pro Welle, Logistik und Service pro Spiel</div>
