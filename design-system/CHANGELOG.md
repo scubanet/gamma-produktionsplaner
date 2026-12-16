@@ -2,7 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
-| 0.41 | 16.12.2026 | App-Icon der iPhone-App `assets/app-icon-1024.png` (1024 px, quadratisch ohne Rundung, Ring mit G weiss auf `accent` #4C0C14), mit Higgsfield entworfen, angelehnt an die Bildmarke der Webseite; Auswahl Dominik. |
+| 0.41 | 16.12.2026 | App-Icon der iPhone-App `assets/app-icon-1024.png` (1024 px, quadratisch ohne Rundung, Ring mit G weiss auf `accent` #4C0C14), mit Higgsfield entworfen, angelehnt an die Bildmarke der Webseite; Auswahl Dominik. `bildmarke.svg` als Vektor nachgezeichnet (ersetzt den Platzhalter): Favicon, Apple-Icon und App-Icons der Web-App neu, randlos (`npm run icons`). |
 | 0.40 | 11.12.2026 | Mep-Liste: Kästchen «Mep» vorne in der Zeile (`pl-mep-haken-spalte`), Spalte Regenerieren gestrichen; Druck kompakt (9 pt, Kopf dreispaltig, eine Zeile pro Komponente ohne Spaltentitel und Herleitung, Geschirr 28 mm), Muster HCD 13 → 3 Seiten. |
 | 0.39 | 11.12.2026 | Mep-Liste `pl-mep-*`: Kopf als Raster Label/Wert, Hinweis «Wichtig» und Notiz, Rubrik mit Strich, Gericht mit Geschirr und Foto links, Komponenten-Tabelle mit Menge und Herleitung, Häkchen 44 px, Schreiblinien Sauce/Garnitur, Notiz; schmal untereinander, im Druck ohne Fotos (Anlass › Mep-Liste). |
 | 0.38 | 10.12.2026 | Stand pro Anlass `pl-stand`: aufklappbare Zeile (`pl-details`) mit Name und Datum, Balken `pl-anteil` (produziert, teilweise, offen) und Zahlen; unter 720 px untereinander (Seite Produktionsplan › Stand pro Anlass). |
