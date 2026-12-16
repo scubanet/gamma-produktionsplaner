@@ -11113,6 +11113,20 @@ export type Database = {
           },
         ]
       }
+      mep_patisserie_summe: {
+        Row: {
+          anlass_id: string | null
+          einheit_total: string | null
+          erstes_datum: string | null
+          fehlend: number | null
+          herleitung: string | null
+          komponente: string | null
+          komponente_id: string | null
+          menge: number | null
+          services: number | null
+        }
+        Relationships: []
+      }
       monat_ergebnis: {
         Row: {
           anlaesse: number | null

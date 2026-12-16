@@ -22,6 +22,7 @@ import type { OhneEtikett, Zeile } from "@/lib/packliste";
 
 type Anlass = MepKopf & { id: string; name: string; datum: string | null; ort: string | null; gaeste: number | null };
 type Notiz = { notiz: string | null; kuerzel: string | null; geaendert_am: string } | null;
+type Summe = { komponente_id: string | null; komponente: string | null; einheit_total: string | null; menge: number | null; fehlend: number | null; services: number | null; erstes_datum: string | null; herleitung: string | null };
 type Daten = { anlass: Anlass | null; notiz: Notiz; zeilen: MepZeile[]; fotos: Map<string, string> };
 
 const LEER = "00000000-0000-0000-0000-000000000000";
@@ -128,6 +129,7 @@ function Mep() {
   const [mitHaken, setMitHaken] = useState<Set<string>>(new Set());
   const [fForm, setFForm] = useState<FreiForm | null>(null);
   const mitAnfrage = useRef(0);
+  const [summe, setSumme] = useState<{ fuer: string; zeilen: Summe[] } | null>(null);
 
   const neuLaden = useCallback(() => {
     const nr = ++anfrage.current;
@@ -152,6 +154,20 @@ function Mep() {
     const g = mepGerichte(daten?.zeilen ?? [], serviceId);
     return mepRubriken(teil === "patisserie" && !beide ? mepNurPatisserie(g) : g);
   }, [daten, serviceId, teil, beide]);
+
+  // Patisserie: Summe pro Komponente über alle Services des Anlasses (View mep_patisserie_summe).
+  useEffect(() => {
+    if (!id || teil !== "patisserie" || summe?.fuer === id) return;
+    let aktiv = true;
+    alleSeiten<Summe>((von, bis) =>
+      supabase.from("mep_patisserie_summe").select("komponente_id, komponente, einheit_total, menge, fehlend, services, erstes_datum, herleitung")
+        .eq("anlass_id", id).order("erstes_datum").order("komponente").range(von, bis),
+    ).then(
+      (zeilen) => { if (aktiv) setSumme({ fuer: id, zeilen }); },
+      (e: Error) => { if (aktiv) setHinweis({ titel: "Summe Patisserie nicht geladen", text: fehlerText(e) }); },
+    );
+    return () => { aktiv = false; };
+  }, [id, teil, summe]);
 
   const mitNeuLaden = useCallback((sid: string) => {
     const nr = ++mitAnfrage.current;
@@ -349,6 +365,35 @@ function Mep() {
             <p className="pl-mep-hinweis pl-mep-hinweis--notiz">
               <b>Notiz zum Anlass:</b> {daten.notiz.notiz} <span className="pl-mep-wer">{mepWer(daten.notiz.kuerzel, daten.notiz.geaendert_am)}</span>
             </p>
+          ) : null}
+
+          {patisserie && summe?.fuer === id && summe.zeilen.length ? (
+            <section>
+              <h2 className="pl-mep-rubrik">Total pro Komponente{services.length > 1 ? ` · alle ${services.length} Services` : ""}</h2>
+              <table className="pl-mep-tabelle">
+                <thead>
+                  <tr><th className="pl-mep-haken-spalte"></th><th>Komponente</th><th className="pl-mep-zahl">Menge total</th><th>Services</th><th>Erster Tag</th></tr>
+                </thead>
+                <tbody>
+                  {summe.zeilen.map((z) => (
+                    <tr key={`${z.komponente_id}-${z.einheit_total}`}>
+                      <td className="pl-mep-haken-spalte"></td>
+                      <td>{z.komponente ?? "[Komponente]"}</td>
+                      <td className="pl-mep-zahl">
+                        {mepMenge(z.menge, z.einheit_total)}
+                        {z.herleitung ? <span className="pl-sub">{z.herleitung}</span> : null}
+                      </td>
+                      <td>{z.services === 1 ? "1 Service" : `${z.services ?? 0} Services`}</td>
+                      <td>{formatDatum(z.erstes_datum)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="pl-small">
+                Total = Summe der Mengen aller Services dieses Anlasses (Herleitung in der App unter jeder Menge). Darunter die Liste pro Service wie gewohnt.
+                {summe.zeilen.some((z) => (z.fehlend ?? 0) > 0) ? " Wo bei einem Service die Menge fehlt, steht beim Total [Menge]." : ""}
+              </p>
+            </section>
           ) : null}
 
           {zeigeMep ? (
