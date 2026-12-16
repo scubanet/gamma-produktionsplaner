@@ -19,5 +19,7 @@ alter table public.einkauf_tag_bestellt enable row level security;
 create policy lesen on public.einkauf_tag_bestellt for select to authenticated using (not (select public.ist_scannen()));
 create policy anlegen on public.einkauf_tag_bestellt for insert to authenticated
   with check (not (select public.ist_scannen()) and erfasst_von = (select auth.uid()));
+create policy aendern on public.einkauf_tag_bestellt for update to authenticated
+  using (not (select public.ist_scannen())) with check (not (select public.ist_scannen()));
 create policy loeschen on public.einkauf_tag_bestellt for delete to authenticated using (not (select public.ist_scannen()));
 revoke all on public.einkauf_tag_bestellt from anon;
