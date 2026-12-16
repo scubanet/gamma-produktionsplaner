@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepStueck, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
+import { gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
 
 const zeile = (x: Partial<MepZeile>): MepZeile => ({
   anlass_id: "a", service_id: "s1", service: "Weihnachtsessen", service_datum: "2026-12-20", gaeste: 153, service_reihenfolge: 1,
@@ -59,14 +59,6 @@ describe("Anzeige", () => {
     expect(mepMenge(0.357, "l")).toBe("3.6 dl");
     expect(mepMenge(152.4, "Stk")).toBe("153 Stk");
     expect(mepMenge(null, "kg")).toBe("[Menge]");
-  });
-  it("Stückgewicht und Anzahl Stück", () => {
-    expect(mepStueck(440, 40)).toBe("440 Stk à 40 g");
-    expect(mepStueck(12, 12.5)).toBe("12 Stk à 12.5 g");
-    expect(mepStueck(null, null)).toBe("[Stückgewicht]");
-    expect(mepStueck(null, 40)).toBe("[Stück] à 40 g");
-    const k = mepGerichte([zeile({ stueck_g: 40, stueck: 220 })], "s1")[0].komponenten[0];
-    expect([k.stueckG, k.stueck]).toEqual([40, 220]);
   });
   it("Stand nie kritisch", () => {
     expect(mepStand("produziert")).toEqual({ text: "Produziert", pill: "ok" });

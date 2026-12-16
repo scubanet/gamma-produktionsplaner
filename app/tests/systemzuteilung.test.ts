@@ -16,7 +16,7 @@ describe("Formular", () => {
   it("Hin und zurück ohne Änderung", () => {
     const r = updateAus(formularAus(z({ lager_tage: 5, cf_stufe: 2, bemerkung: "Annahme" })));
     expect(r).toEqual({
-      update: { name: "Rindsentrecote", ab_lager: false, sauce_etikett: false, kategorie: "Fleisch", posten: "Küche", stueck_g: null, produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
+      update: { name: "Rindsentrecote", ab_lager: false, sauce_etikett: false, kategorie: "Fleisch", posten: "Küche", produktion: ["SV"], lager_0_2: true, lager_tk: false, lager_trocken: false, lager_tage: 5, regeneration: ["Steamer"], cf_stufe: 2, bemerkung: "Annahme" },
     });
   });
 
@@ -34,14 +34,6 @@ describe("Formular", () => {
   it("Name umbenennen (Leerzeichen bereinigt), leerer Name abgelehnt", () => {
     expect(updateAus({ ...formularAus(z({})), name: "  Rinds-Entrecôte   am Stück " })).toMatchObject({ update: { name: "Rinds-Entrecôte am Stück" } });
     expect(updateAus({ ...formularAus(z({})), name: "   " })).toHaveProperty("fehler");
-  });
-
-  it("Stückgewicht: Gramm über 0, Komma erlaubt, leer = unbekannt", () => {
-    expect(updateAus({ ...formularAus(z({})), stueck_g: "40" })).toMatchObject({ update: { stueck_g: 40 } });
-    expect(updateAus({ ...formularAus(z({})), stueck_g: "12,5" })).toMatchObject({ update: { stueck_g: 12.5 } });
-    expect(updateAus({ ...formularAus(z({})), stueck_g: " " })).toMatchObject({ update: { stueck_g: null } });
-    for (const t of ["0", "-3", "vierzig"]) expect(updateAus({ ...formularAus(z({})), stueck_g: t })).toHaveProperty("fehler");
-    expect(formularAus(z({ stueck_g: 40 })).stueck_g).toBe("40");
   });
 
   it("Lagerware ein- und ausschalten", () => {
@@ -161,7 +153,6 @@ describe("Optimistische Sperre", () => {
       { spalte: "lager_tage", op: "is", wert: null },
       { spalte: "cf_stufe", op: "eq", wert: 2 },
       { spalte: "bemerkung", op: "eq", wert: 'Sauce "hell"' },
-      { spalte: "stueck_g", op: "is", wert: null },
     ]);
   });
 
