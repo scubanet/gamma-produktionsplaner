@@ -6,9 +6,9 @@
 #   2. Schema der Live-Datenbank holen (nur Struktur, keine Daten) und einspielen. Die Migrationen im Repo lassen
 #      sich nicht von null nachspielen (Reihenfolge im Repo ≠ Reihenfolge live, Stand 17.12.2026), darum ist das
 #      Live-Schema die Ausgangslage.
-#   3. Nur die Migrationen einspielen, die live noch fehlen (Vergleich über den Namen nach dem Zeitstempel,
-#      weil einige Dateien im Repo einen anderen Zeitstempel tragen als live). So wird genau das geprüft,
-#      was als Nächstes eingespielt würde.
+#   3. Nur die Migrationen einspielen, die live noch fehlen: jünger als die letzte Migration live und mit einem
+#      Namen, den es live nicht gibt (einige Dateien im Repo tragen einen anderen Zeitstempel als live). So wird
+#      genau das geprüft, was als Nächstes eingespielt würde.
 #   4. Tests laufen lassen. Jede Testdatei legt ihre eigenen Testdaten an und rollt am Schluss zurück.
 # An der Live-Datenbank wird nichts geändert: sie wird nur gelesen.
 #
@@ -64,6 +64,7 @@ jobs:
           supabase db dump --remote="$DB_URL" --file "$RUNNER_TEMP/schema.sql"
           live() { docker run --rm -e DB_URL postgres:17 psql "$DB_URL" -tA -c "$1"; }
           live "select name from supabase_migrations.schema_migrations" > "$RUNNER_TEMP/live-migrationen.txt"
+          live "select max(version) from supabase_migrations.schema_migrations" > "$RUNNER_TEMP/live-letzte.txt"
           live "select rolname from pg_roles where rolname not like 'pg\\_%'" > "$RUNNER_TEMP/live-rollen.txt"
           wc -l "$RUNNER_TEMP/schema.sql" "$RUNNER_TEMP/live-migrationen.txt" "$RUNNER_TEMP/live-rollen.txt"
 
@@ -80,9 +81,13 @@ jobs:
       - name: Neue Migrationen einspielen
         run: |
           lokal() { docker exec -i supabase_db_gamma-produktionsplaner psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+          # Neu ist eine Datei, die jünger ist als die letzte Migration live und deren Name live fehlt.
+          # Ältere Dateien gelten als eingespielt, auch wenn live ein anderer Name steht (z. B. tagesliste_schneller).
+          letzte=$(tr -d '[:space:]' < "$RUNNER_TEMP/live-letzte.txt")
           neu=0
           for f in supabase/migrations/*.sql; do
-            name=$(basename "$f" .sql); name=${name#*_}
+            datei=$(basename "$f" .sql); version=${datei%%_*}; name=${datei#*_}
+            if [[ ! "$version" > "$letzte" ]]; then continue; fi
             if grep -qxF "$name" "$RUNNER_TEMP/live-migrationen.txt"; then continue; fi
             echo "Neu: $f"
             lokal -1 < "$f"
