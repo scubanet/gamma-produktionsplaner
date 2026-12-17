@@ -22,6 +22,7 @@ import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const POSTEN_SPEICHER = "gamma.heute.posten";
@@ -448,6 +449,7 @@ export default function Heute() {
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
           <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}{postenTitel(posten)}</h1>
+          <Seitenzweck seite="/heute/" />
           {bis !== tag ? <div className="pl-sub">Freitag: mit Samstag und Sonntag, weil am Wochenende normalerweise nicht produziert wird.</div> : null}
           {istWochenendtag(tag) ? <div className="pl-sub">Wochenendeinsatz: was am Freitag schon erledigt wurde, steht nicht mehr auf der Liste.</div> : null}
           <div className="pl-sub pl-print-only">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>

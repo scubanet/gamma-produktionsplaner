@@ -11,6 +11,7 @@ import { filtern, gruppieren, rezepteText, umfangText, type ZutatOffen, type Zut
 import { ArtikelWaehlen } from "@/components/einkauf/ArtikelWaehlen";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Verknuepft = { schluessel: string; bezeichnung: string; artikel_id: string; artikel: string; artikel_einheit: string | null; preis_pro_einheit: number | null; anzahl: number; rezepte_anzahl: number };
 /** Ab so vielen Zutaten fragt ein Vorschlag-Knopf nach, bevor er verknüpft. */
@@ -162,6 +163,7 @@ export default function ZutatenZuordnenSeite() {
             <a href="/einkauf/">Einkauf</a> · {daten?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Zutaten zuordnen</h1>
+          <Seitenzweck seite="/einkauf/zutaten/" />
         </div>
       </header>
 

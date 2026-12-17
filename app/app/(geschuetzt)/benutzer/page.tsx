@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { datumText, neuerZugang, sortieren, status, type Benutzer } from "@/lib/benutzer";
 import { fehlerText } from "@/lib/fehler";
 import { STUFEN, stufeLabel, type Stufe } from "@/lib/stufe";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
@@ -112,6 +113,7 @@ export default function BenutzerSeite() {
         <div>
           <div className="pl-crumb">Benutzer · nur für Administratoren</div>
           <h1 className="pl-h1">Benutzerverwaltung</h1>
+          <Seitenzweck seite="/benutzer/" />
         </div>
         <div className="pl-actions">
           <Button variant="primary" onClick={() => { setForm({ name: "", email: "", fehler: null }); setOffen(true); }} disabled={!liste}>Zugang anlegen</Button>

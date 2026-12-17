@@ -16,6 +16,7 @@ import { fehlerText } from "@/lib/fehler";
 import { heuteIso } from "@/lib/offerte";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Zeit = { aktiv_min: number | null; unbeaufsichtigt_min: number | null };
 type Details = { gruppen: Gruppe[]; schritte: Schritt[]; zeit: Zeit | null; offen: Punkt[]; backformen: Backform[] };
@@ -206,6 +207,7 @@ function Rezeptbibliothek() {
           ) : null}
           <div className="pl-crumb">Rezepte · {rezepte ? `${rezepte.length} Rezepte` : <Skeleton variant="zahl" />}</div>
           <h1 className={rezept ? "pl-h1 pl-h1--name" : "pl-h1"}>{rezept?.name ?? "Rezeptbibliothek"}</h1>
+          {!rezept ? <Seitenzweck seite="/rezepte/" /> : null}
           {rezept?.untertitel ? <div className="pl-sub">{rezept.untertitel}</div> : null}
           {rezept ? <div className="pl-sub pl-print-only">{druckZeile(rezept, wert, heuteIso())}</div> : null}
         </div>

@@ -8,6 +8,7 @@ import { formatZahl } from "@/lib/format";
 import { filtern, gruppieren, vorschlagDetail, type ArtikelVorschlag, type KomponenteOffen, type VorschlagZeile } from "@/lib/artikel-vorschlag";
 import { ArtikelZuordnen, type Ziel } from "@/components/einkauf/ArtikelZuordnen";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { saison: string; liste: KomponenteOffen[] };
 
@@ -88,6 +89,7 @@ export default function ArtikelZuordnenSeite() {
             <a href="/einkauf/">Einkauf</a> · {daten?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Artikel zuordnen</h1>
+          <Seitenzweck seite="/einkauf/zuordnen/" />
         </div>
       </header>
 
