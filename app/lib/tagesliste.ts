@@ -78,6 +78,16 @@ export function statusText(status: string): string | null {
 }
 
 /**
+ * Auftauen und «Aus dem Lager» gehören auf die Packliste, nicht auf «Heute» (Wunsch Dominik 17.12.2026: «Die einzelnen
+ * Positionen haben da nichts verloren»). Die Datenbank liefert sie weiter; «Läuft ab» und «Entsorgen» bleiben auf der Liste.
+ */
+const AUF_PACKLISTE = new Set(["auftauen", "lager", "lagerware"]);
+
+export const aufPackliste = (z: Pick<TagesZeile, "schluessel">) => AUF_PACKLISTE.has(z.schluessel.split("|")[0]);
+
+export const ohnePackliste = <T extends Pick<TagesZeile, "schluessel">>(zeilen: T[]): T[] => zeilen.filter((z) => !aufPackliste(z));
+
+/**
  * Posten-Filter (Wunsch Dominik 17.12.2026: «Patisserie soll eine eigene Liste haben»).
  * Patisserie = Zeilen zu Komponenten mit posten «Patisserie» (Systemzuteilung, PR #54); Küche = alles andere,
  * auch Kontrolle, Routinen und Packen ohne Komponente (Annahme: diese gehören zur Küchenliste).

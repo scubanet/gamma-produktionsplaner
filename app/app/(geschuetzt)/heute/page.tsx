@@ -21,7 +21,7 @@ import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, nachPosten, naechsteArbeitstage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, nachPosten, ohnePackliste, naechsteArbeitstage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const POSTEN_SPEICHER = "gamma.heute.posten";
@@ -54,11 +54,11 @@ async function heuteLaden(tag: string): Promise<Geladen> {
   if (r.error && istZeitlimit(r.error)) r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
   if (r.error?.code === "PGRST202") {
     const [z, summen] = await Promise.all([tageslisteLaden(tag), summenLaden(tag)]);
-    return { data: z.data, error: z.error, summen };
+    return { data: z.data ? ohnePackliste(z.data) : z.data, error: z.error, summen };
   }
   if (r.error) return { data: null, error: r.error, summen: new Map() };
   const d = (r.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[] };
-  return { data: d.zeilen ?? [], error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])) };
+  return { data: ohnePackliste(d.zeilen ?? []), error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])) };
 }
 
 /** Rezept je Komponente (komponente.rezept_id → rezept.slug), für den Knopf «Rezept». Ändert sich selten: einmal pro Besuch. */
@@ -544,7 +544,7 @@ export default function Heute() {
             ))}
             <p className="pl-small">
               Produktion: dasselbe Häkchen wie im Küchenpass; «eingeplant» erfasst beim Abhaken die Menge als Teilmenge. Temperaturen, Etiketten, Packen und Entsorgen sind erledigt, sobald sie auf ihrer Seite erfasst sind.
-              Lager: Beutel mit dem frühesten Ablauf zuerst, aber nur, wenn mindestens die Hälfte davon gebraucht wird; sonst wird frisch produziert.
+              Auftauen und «Aus dem Lager» stehen auf der Packliste des Anlasses.
               Ohne zuständige Person steht die Rolle mit der meisten Zeit im Rezept.
             </p>
           </div>
