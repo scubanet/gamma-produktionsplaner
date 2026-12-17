@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
+import { Button, Checkbox, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import * as Warteschlange from "@/lib/haken-warteschlange";
@@ -21,7 +21,7 @@ import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, nachPosten, ohnePackliste, naechsteArbeitstage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const POSTEN_SPEICHER = "gamma.heute.posten";
@@ -321,7 +321,7 @@ export default function Heute() {
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
   const morgen = plusTage(heute, 1);
   const bis = bisTag(tag);
-  const naechste = naechsteArbeitstage(heute, 4);
+  const naechste = naechsteTage(heute, 4);
   const tagOptionen = [{ value: heute, label: "Heute" }, ...naechste.map((t) => ({ value: t, label: tagKurz(t) }))];
   if (!tagOptionen.some((o) => o.value === tag)) tagOptionen.push({ value: tag, label: tagKurz(tag) });
 
@@ -448,7 +448,8 @@ export default function Heute() {
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
           <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}{postenTitel(posten)}</h1>
-          {bis !== tag ? <div className="pl-sub">Freitag: mit Samstag und Sonntag, weil am Wochenende nicht produziert wird.</div> : null}
+          {bis !== tag ? <div className="pl-sub">Freitag: mit Samstag und Sonntag, weil am Wochenende normalerweise nicht produziert wird.</div> : null}
+          {istWochenendtag(tag) ? <div className="pl-sub">Wochenendeinsatz: was am Freitag schon erledigt wurde, steht nicht mehr auf der Liste.</div> : null}
           <div className="pl-sub pl-print-only">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
         </div>
         {qr ? (
@@ -668,14 +669,15 @@ function DruckTag({ tag, zeilen, summen, nach, heute, titelZusatz = "", mitTitel
   );
 }
 
-/** Listen für mehrere Tage laden (Produktionstage Mo–Fr; der Freitag enthält das Wochenende) und dann drucken. */
+/** Listen für mehrere Tage laden (Produktionstage Mo–Fr, der Freitag enthält das Wochenende; auf Wunsch Samstag und Sonntag einzeln) und dann drucken. */
 function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClose: () => void; onGeladen: (listen: { tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme> }[]) => void }) {
   const [offen, setOffen] = useState(true);
   const [von, setVon] = useState(start);
-  const [bis, setBis] = useState(() => freitagAb(start));
+  const [bis, setBis] = useState(() => (istWochenendtag(start) ? sonntagAb(start) : freitagAb(start)));
+  const [mitWochenende, setMitWochenende] = useState(() => istWochenendtag(start));
   const [fehler, setFehler] = useState<string | null>(null);
   const [laedt, setLaedt] = useState(false);
-  const tage = druckTage(von, bis);
+  const tage = druckTage(von, bis, mitWochenende);
 
   async function laden() {
     if ("fehler" in tage) return setFehler(tage.fehler);
@@ -693,7 +695,7 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
       open={offen}
       id="mehrere-tage"
       title="Mehrere Tage drucken"
-      meta="Je Tag eine Seite; der Freitag enthält das Wochenende"
+      meta={mitWochenende ? "Je Tag eine Seite, auch Samstag und Sonntag" : "Je Tag eine Seite; der Freitag enthält das Wochenende"}
       onClose={onClose}
       onCancel={(e) => laedt && e.preventDefault()}
       actions={
@@ -708,6 +710,7 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
         <TextField id="mt-von" type="date" label="Von" value={von} onChange={(e) => setVon((e as { target: HTMLInputElement }).target.value)} required />
         <TextField id="mt-bis" type="date" label="Bis" value={bis} onChange={(e) => setBis((e as { target: HTMLInputElement }).target.value)} required />
       </div>
+      <Checkbox label="Samstag und Sonntag je als eigene Liste (Wochenendeinsatz)" checked={mitWochenende} onChange={(e) => setMitWochenende((e as { target: HTMLInputElement }).target.checked)} />
       <p className="pl-small" role="status">{"fehler" in tage ? tage.fehler : `${tage.length} ${tage.length === 1 ? "Liste" : "Listen"}: ${tage.map(tagKurz).join(", ")}`}</p>
     </Dialog>
   );

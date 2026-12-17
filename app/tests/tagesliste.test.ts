@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -172,6 +172,8 @@ describe("Nächste Tage", () => {
     expect(druckTage("2026-12-07", "2026-12-11")).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]);
     expect(druckTage("2026-12-04", "2026-12-08")).toEqual(["2026-12-04", "2026-12-07", "2026-12-08"]);
     expect(druckTage("2026-12-05", "2026-12-07")).toEqual(["2026-12-05", "2026-12-07"]);
+    expect(druckTage("2026-12-17", "2026-12-21", true)).toEqual(["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]);
+    expect(druckTage("2026-12-19", "2026-12-20", true)).toEqual(["2026-12-19", "2026-12-20"]);
     expect(druckTage("2026-12-08", "2026-12-07")).toEqual({ fehler: "«Bis» liegt vor «Von»." });
     expect(druckTage("2026-12-01", "2026-12-31")).toHaveProperty("fehler");
   });
@@ -254,5 +256,20 @@ describe("Bündel mit Total", () => {
     s = sammelHaken(g);
     expect(s.an).toBe(false);
     expect(s.zeilen).toHaveLength(2);
+  });
+});
+
+describe("Wochenendeinsatz", () => {
+  it("Schnellauswahl zeigt Samstag und Sonntag zwischen den Produktionstagen", () => {
+    expect(naechsteTage("2026-12-17", 4)).toEqual(["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"]);
+    expect(naechsteTage("2026-12-14", 2)).toEqual(["2026-12-15", "2026-12-16"]);
+    expect(naechsteTage("2026-12-19", 1)).toEqual(["2026-12-20", "2026-12-21"]);
+  });
+  it("erkennt Wochenendtage und den Sonntag des Einsatzes", () => {
+    expect(istWochenendtag("2026-12-19")).toBe(true);
+    expect(istWochenendtag("2026-12-20")).toBe(true);
+    expect(istWochenendtag("2026-12-18")).toBe(false);
+    expect(sonntagAb("2026-12-19")).toBe("2026-12-20");
+    expect(sonntagAb("2026-12-20")).toBe("2026-12-20");
   });
 });
