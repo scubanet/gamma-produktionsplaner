@@ -77,6 +77,41 @@ export function statusText(status: string): string | null {
   }
 }
 
+/**
+ * Auftauen und «Aus dem Lager» gehören auf die Packliste, nicht auf «Heute» (Wunsch Dominik 17.12.2026: «Die einzelnen
+ * Positionen haben da nichts verloren»). Die Datenbank liefert sie weiter; «Läuft ab» und «Entsorgen» bleiben auf der Liste.
+ */
+const AUF_PACKLISTE = new Set(["auftauen", "lager", "lagerware"]);
+
+export const aufPackliste = (z: Pick<TagesZeile, "schluessel">) => AUF_PACKLISTE.has(z.schluessel.split("|")[0]);
+
+export const ohnePackliste = <T extends Pick<TagesZeile, "schluessel">>(zeilen: T[]): T[] => zeilen.filter((z) => !aufPackliste(z));
+
+/**
+ * Posten-Filter (Wunsch Dominik 17.12.2026: «Patisserie soll eine eigene Liste haben»).
+ * Patisserie = Zeilen zu Komponenten mit posten «Patisserie» (Systemzuteilung, PR #54); Küche = alles andere,
+ * auch Kontrolle, Routinen und Packen ohne Komponente (Annahme: diese gehören zur Küchenliste).
+ */
+export type PostenWahl = "alle" | "kueche" | "patisserie";
+
+export const POSTEN_OPTIONEN: { value: PostenWahl; label: string }[] = [
+  { value: "alle", label: "Alle" },
+  { value: "kueche", label: "Küche" },
+  { value: "patisserie", label: "Patisserie" },
+];
+
+export const postenLesen = (text: string | null): PostenWahl => (text === "kueche" || text === "patisserie" ? text : "alle");
+
+export const istPatisserie = (z: Pick<TagesZeile, "komponente_id">, patisserie: Set<string>) => !!z.komponente_id && patisserie.has(z.komponente_id);
+
+export function nachPosten<T extends Pick<TagesZeile, "komponente_id">>(zeilen: T[], wahl: PostenWahl, patisserie: Set<string>): T[] {
+  if (wahl === "alle") return zeilen;
+  return zeilen.filter((z) => istPatisserie(z, patisserie) === (wahl === "patisserie"));
+}
+
+/** Zusatz im Titel (Bildschirm und Druck), damit das Blatt der Patisserie nicht mit der ganzen Liste verwechselt wird. */
+export const postenTitel = (wahl: PostenWahl) => (wahl === "kueche" ? " · Küche" : wahl === "patisserie" ? " · Patisserie" : "");
+
 /** Adresse der Liste für einen Tag (QR-Code auf dem Blatt). */
 export function tageslisteHref(tag: string, origin = ""): string {
   return `${origin}/heute/?tag=${tag}`;

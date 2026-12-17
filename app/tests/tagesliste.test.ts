@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -9,6 +9,34 @@ const z = (p: Partial<TagesZeile>): TagesZeile =>
     zustaendig: null, rolle: "Koch", aktiv_min: null, faellig_am: "2026-12-04", status: "offen", erledigt_am: null, abhaken: "produktion_anlass",
     saison_id: null, anlass_id: "a1", komponente_id: "k1", welle_nr: null, link: "/kueche/?ansicht=anlaesse", herleitung: "", ...p,
   }) as unknown as TagesZeile;
+
+describe("Tagesliste ohne Packliste", () => {
+  it("lässt Auftauen und Aus dem Lager weg, Läuft ab und Entsorgen bleiben", () => {
+    const l = ["auftauen|s|k", "lager|s|p", "lagerware|s|k|kg", "ablauf|p|kg|2026-12-19", "entsorgen|p|kg|2026-12-10", "produktion_anlass|a|k"].map((schluessel) => z({ schluessel }));
+    expect(ohnePackliste(l).map((x) => x.schluessel.split("|")[0])).toEqual(["ablauf", "entsorgen", "produktion_anlass"]);
+  });
+});
+
+describe("Tagesliste Posten", () => {
+  const pat = new Set(["k-dessert"]);
+  const liste = [
+    z({ schluessel: "a", komponente_id: "k-dessert" }),
+    z({ schluessel: "b", komponente_id: "k1" }),
+    z({ schluessel: "c", bereich: "routine", komponente_id: null as unknown as string }),
+  ];
+  it("trennt Patisserie und Küche, Zeilen ohne Komponente gehören zur Küche", () => {
+    expect(nachPosten(liste, "alle", pat).map((x) => x.schluessel)).toEqual(["a", "b", "c"]);
+    expect(nachPosten(liste, "patisserie", pat).map((x) => x.schluessel)).toEqual(["a"]);
+    expect(nachPosten(liste, "kueche", pat).map((x) => x.schluessel)).toEqual(["b", "c"]);
+  });
+  it("liest die gemerkte Wahl und benennt den Titel", () => {
+    expect(postenLesen("patisserie")).toBe("patisserie");
+    expect(postenLesen("x")).toBe("alle");
+    expect(postenLesen(null)).toBe("alle");
+    expect(postenTitel("patisserie")).toBe(" · Patisserie");
+    expect(postenTitel("alle")).toBe("");
+  });
+});
 
 describe("Tagesliste", () => {
   it("verlinkt das Rezept nur bei Produktion mit Rezept, Rückweg zum Tag", () => {
