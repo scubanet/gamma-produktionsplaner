@@ -1,0 +1,96 @@
+# Prüft die Rechenlogik der Datenbank mit pgTAP-Tests (supabase/tests/*.test.sql), bevor etwas live geht.
+# Läuft bei jedem Pull Request und Push auf main, der supabase/ betrifft, und von Hand über «Run workflow».
+#
+# Ablauf:
+#   1. Leere Supabase-Datenbank in GitHub starten (nur Postgres, wie live Version 17).
+#   2. Schema der Live-Datenbank holen (nur Struktur, keine Daten) und einspielen. Die Migrationen im Repo lassen
+#      sich nicht von null nachspielen (Reihenfolge im Repo ≠ Reihenfolge live, Stand 17.12.2026), darum ist das
+#      Live-Schema die Ausgangslage.
+#   3. Nur die Migrationen einspielen, die live noch fehlen (Vergleich über den Namen nach dem Zeitstempel,
+#      weil einige Dateien im Repo einen anderen Zeitstempel tragen als live). So wird genau das geprüft,
+#      was als Nächstes eingespielt würde.
+#   4. Tests laufen lassen. Jede Testdatei legt ihre eigenen Testdaten an und rollt am Schluss zurück.
+# An der Live-Datenbank wird nichts geändert: sie wird nur gelesen.
+#
+# Nötiges Secret: SICHERUNG_DB_URL (dasselbe wie für die Sicherung).
+name: Datenbank prüfen
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/datenbank-pruefen.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/datenbank-pruefen.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: datenbank-pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+
+      - name: Leere Datenbank starten
+        env:
+          DO_NOT_TRACK: "1"
+        run: |
+          # Eigener Arbeitsordner ohne Migrationen: die Datenbank startet leer, nur mit dem Supabase-Grundgerüst.
+          mkdir -p "$RUNNER_TEMP/leer/supabase/migrations"
+          cp supabase/config.jsonc "$RUNNER_TEMP/leer/supabase/"
+          cd "$RUNNER_TEMP/leer" && supabase db start
+
+      - name: Live-Schema holen (nur Struktur, keine Daten)
+        env:
+          DB_URL: ${{ secrets.SICHERUNG_DB_URL }}
+          DO_NOT_TRACK: "1"
+        run: |
+          test -n "$DB_URL" || { echo "Secret SICHERUNG_DB_URL fehlt"; exit 1; }
+          cd "$RUNNER_TEMP/leer"
+          supabase db dump --remote="$DB_URL" --file "$RUNNER_TEMP/schema.sql"
+          live() { docker run --rm -e DB_URL postgres:17 psql "$DB_URL" -tA -c "$1"; }
+          live "select name from supabase_migrations.schema_migrations" > "$RUNNER_TEMP/live-migrationen.txt"
+          live "select rolname from pg_roles where rolname not like 'pg\\_%'" > "$RUNNER_TEMP/live-rollen.txt"
+          wc -l "$RUNNER_TEMP/schema.sql" "$RUNNER_TEMP/live-migrationen.txt" "$RUNNER_TEMP/live-rollen.txt"
+
+      - name: Live-Schema einspielen
+        run: |
+          lokal() { docker exec -i supabase_db_gamma-produktionsplaner psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+          # Eigene Rollen der App (z. B. druckdienst) gibt es lokal noch nicht: ohne Anmeldung anlegen, damit Rechte passen.
+          while read -r rolle; do
+            [ -n "$rolle" ] || continue
+            echo "do \$\$ begin if not exists (select 1 from pg_roles where rolname = '$rolle') then create role \"$rolle\" nologin; end if; end \$\$;" | lokal
+          done < "$RUNNER_TEMP/live-rollen.txt"
+          lokal < "$RUNNER_TEMP/schema.sql"
+
+      - name: Neue Migrationen einspielen
+        run: |
+          lokal() { docker exec -i supabase_db_gamma-produktionsplaner psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+          neu=0
+          for f in supabase/migrations/*.sql; do
+            name=$(basename "$f" .sql); name=${name#*_}
+            if grep -qxF "$name" "$RUNNER_TEMP/live-migrationen.txt"; then continue; fi
+            echo "Neu: $f"
+            lokal -1 < "$f"
+            neu=$((neu + 1))
+          done
+          echo "$neu neue Migration(en) eingespielt"
+
+      - name: Tests
+        env:
+          DO_NOT_TRACK: "1"
+        run: supabase test db
