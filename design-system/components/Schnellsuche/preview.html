@@ -1,0 +1,11 @@
+<!-- @dsCard group="Struktur" height=110 -->
+<div class="pl-root" style="padding:20px" id="r"></div>
+<script>const {Schnellsuche,Button}=window.Planer;const h=React.createElement;
+const ALLE=[{label:'Anlässe',items:[{key:'a1',title:'Spengler Cup 2026',meta:'26.12.2026 · Bestätigt',href:'#'},{key:'a2',title:'Weihnachtsessen Hockey Club Davos',meta:'20.12.2026 · Bestätigt',href:'#'}]},
+{label:'Rezepte',items:[{key:'r1',title:'Coq au Vin',meta:'Rezept Entwurf',href:'#'}]},
+{label:'Komponenten',items:[{key:'k1',title:'Tatarfleisch Rind',meta:'P0627 · Fleisch',href:'#'},{key:'k2',title:'Sauce für Tatar',meta:'P0625 · Sauce',href:'#'}]}];
+function Demo(){const [o,setO]=React.useState(false);const [q,setQ]=React.useState('');
+const w=q.trim().toLowerCase();const g=w?ALLE.map(x=>({label:x.label,items:x.items.filter(i=>(i.title+' '+i.meta).toLowerCase().includes(w))})):[];
+return h(React.Fragment,null,h(Button,{icon:'search',onClick:()=>{setQ('');setO(true);}},'Suchen'),
+h(Schnellsuche,{open:o,query:q,onQueryChange:setQ,groups:g,placeholder:'Anlass, Rezept, Gericht, Komponente oder Seite',hint:'Name, Produktnummer (P0627) oder Code eingeben.',onSelect:()=>setO(false),onClose:()=>setO(false)}));}
+ReactDOM.createRoot(document.getElementById('r')).render(h(Demo));</script>

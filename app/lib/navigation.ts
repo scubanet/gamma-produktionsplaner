@@ -104,6 +104,12 @@ const gruppenFuer = (stufe?: Stufe): Gruppe[] =>
     ? GRUPPEN.map((g) => ({ ...g, bereiche: g.bereiche.filter((b) => sichtbar(stufe, b.href) && (!b.recht || darf(stufe, b.recht))) })).filter((g) => g.bereiche.length > 0)
     : GRUPPEN;
 
+/** Seiten für die Schnellsuche: alle, die die Stufe im Menü sieht, mit ihrem Bereich; dazu «Scannen». */
+export function suchSeiten(stufe: Stufe): { label: string; href: string; gruppe: string }[] {
+  const seiten = gruppenFuer(stufe).flatMap((g) => g.bereiche.map((b) => ({ label: b.label, href: b.href, gruppe: g.label })));
+  return sichtbar(stufe, SCANNEN) ? [...seiten, { label: "Scannen", href: SCANNEN, gruppe: "Heute" }] : seiten;
+}
+
 export function navEintraege(pfad: string): SideNavItem[] {
   const b = bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.bereich;
   return BEREICHE.map((x) => ({ label: x.label, href: x.href, current: x === b }));

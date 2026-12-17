@@ -71,3 +71,7 @@ export declare const Etikett: (p: EtikettProps) => JSX.Element;
 export declare const ScanFlaeche: (p: ScanFlaecheProps) => JSX.Element;
 export declare const QrBild: (p: QrBildProps) => JSX.Element;
 export declare const Druckkopf: (p: DruckkopfProps) => JSX.Element;
+export interface SchnellsucheTreffer { key: string; title: ReactNode; meta?: ReactNode; href: string; }
+export interface SchnellsucheGruppe { label: string; items: SchnellsucheTreffer[]; }
+export interface SchnellsucheProps { open: boolean; query: string; onQueryChange: (v: string) => void; groups: SchnellsucheGruppe[]; loading?: boolean; label?: string; placeholder?: string; hint?: ReactNode; emptyText?: ReactNode; onSelect?: (item: SchnellsucheTreffer, e: { metaKey: boolean; ctrlKey: boolean }) => void; onClose?: () => void; }
+export declare const Schnellsuche: (p: SchnellsucheProps) => JSX.Element;
