@@ -177,10 +177,33 @@ export function naechsteArbeitstage(heute: string, n: number): string[] {
   return tage;
 }
 
+/**
+ * Tage für die Schnellauswahl auf «Heute»: die nächsten n Produktionstage (Mo–Fr) und die Samstage und Sonntage dazwischen.
+ * Bei Spezialanlässen arbeitet die Küche auch am Wochenende und braucht dann eine eigene Liste (Wunsch Dominik, 17.12.2026).
+ */
+export function naechsteTage(heute: string, n: number): string[] {
+  const arbeitstage = naechsteArbeitstage(heute, n);
+  const tage: string[] = [];
+  for (let t = isoPlus(heute, 1); t <= arbeitstage[arbeitstage.length - 1]; t = isoPlus(t, 1)) tage.push(t);
+  return tage;
+}
+
+/** Samstag oder Sonntag: eine Liste für einen Wochenendeinsatz. */
+export function istWochenendtag(iso: string): boolean {
+  return istWochenende(iso);
+}
+
 /** Freitag derselben Woche (oder der Tag selbst, wenn er ein Freitag ist; am Wochenende der nächste Freitag). */
 export function freitagAb(tag: string): string {
   let t = tag;
   while (new Date(`${t}T12:00:00Z`).getUTCDay() !== 5) t = isoPlus(t, 1);
+  return t;
+}
+
+/** Sonntag derselben Woche (oder der Tag selbst, wenn er ein Sonntag ist): Ende eines Wochenendeinsatzes. */
+export function sonntagAb(tag: string): string {
+  let t = tag;
+  while (new Date(`${t}T12:00:00Z`).getUTCDay() !== 0) t = isoPlus(t, 1);
   return t;
 }
 
@@ -189,13 +212,14 @@ export const MEHRERE_TAGE_MAX = 10;
 
 /**
  * Tage für den Druck mehrerer Listen: von «von» bis «bis» die Produktionstage Mo–Fr (der Freitag enthält das Wochenende).
- * Ein Starttag am Wochenende bleibt drin, weil er bewusst gewählt ist.
+ * Ein Starttag am Wochenende bleibt drin, weil er bewusst gewählt ist. Mit «mitWochenende» kommen Samstag und Sonntag
+ * je als eigene Liste dazu (Wochenendeinsatz bei Spezialanlässen).
  */
-export function druckTage(von: string, bis: string): string[] | { fehler: string } {
+export function druckTage(von: string, bis: string, mitWochenende = false): string[] | { fehler: string } {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis)) return { fehler: "Bitte beide Tage wählen." };
   if (bis < von) return { fehler: "«Bis» liegt vor «Von»." };
   const tage: string[] = [];
-  for (let t = von; t <= bis; t = isoPlus(t, 1)) if (t === von || !istWochenende(t)) tage.push(t);
+  for (let t = von; t <= bis; t = isoPlus(t, 1)) if (mitWochenende || t === von || !istWochenende(t)) tage.push(t);
   if (tage.length > MEHRERE_TAGE_MAX) return { fehler: `Höchstens ${MEHRERE_TAGE_MAX} Tage auf einmal.` };
   return tage;
 }
