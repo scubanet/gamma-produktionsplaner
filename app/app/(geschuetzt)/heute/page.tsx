@@ -21,9 +21,10 @@ import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, naechsteArbeitstage, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, nachPosten, naechsteArbeitstage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
+const POSTEN_SPEICHER = "gamma.heute.posten";
 const MELDE_DAUER = 6000;
 
 /** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig); b beim Sammel-Häkchen einer Gruppe. */
@@ -68,6 +69,20 @@ async function rezeptSlugsLaden(): Promise<Map<string, string>> {
   ]);
   const slug = new Map(rezepte.map((r) => [r.id, r.slug]));
   return new Map(komponenten.flatMap((k) => (k.rezept_id && slug.has(k.rezept_id) ? [[k.id, slug.get(k.rezept_id)!] as const] : [])));
+}
+
+/** Komponenten der Patisserie (komponente.posten, Systemzuteilung). Ändert sich selten: einmal pro Besuch. */
+async function patisserieLaden(): Promise<Set<string>> {
+  const k = await alleSeiten<{ id: string }>((von, bis) => supabase.from("komponente").select("id").eq("posten", "Patisserie").order("id").range(von, bis));
+  return new Set(k.map((x) => x.id));
+}
+
+function postenStart(): PostenWahl {
+  try {
+    return postenLesen(window.localStorage.getItem(POSTEN_SPEICHER));
+  } catch {
+    return "alle";
+  }
 }
 
 function gruppierungStart(): Gruppierung {
@@ -127,6 +142,8 @@ export default function Heute() {
   const [verschieben, setVerschieben] = useState<{ titel: string; zeilen: TagesZeile[] } | null>(null);
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
+  const [posten, setPosten] = useState<PostenWahl>(postenStart);
+  const [patisserie, setPatisserie] = useState<Set<string>>(() => new Set());
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
   const [summen, setSummen] = useState<Map<string, BuendelSumme>>(() => new Map());
   const [fehler, setFehler] = useState<string | null>(null);
@@ -142,6 +159,7 @@ export default function Heute() {
   // Rezepte einmal laden; fehlt etwas, steht einfach kein Knopf «Rezept».
   useEffect(() => {
     rezeptSlugsLaden().then(setRezeptSlugs, () => undefined);
+    patisserieLaden().then(setPatisserie, () => undefined);
   }, []);
 
   // Mehrere Tage: drucken, sobald alle Listen da sind; danach wieder die Liste des gewählten Tags.
@@ -291,13 +309,15 @@ export default function Heute() {
 
   function drucken() {
     const alt = document.title;
-    document.title = druckTitel(tag);
+    document.title = `${druckTitel(tag)}${postenTitel(posten)}`;
     window.addEventListener("afterprint", () => (document.title = alt), { once: true });
     window.print();
   }
 
-  const gruppen = useMemo(() => gruppieren(zeilen ?? [], nach), [zeilen, nach]);
-  const s = stand(zeilen ?? []);
+  // Posten-Filter: nur die Anzeige, Häkchen und Laden bleiben gleich.
+  const sicht = useMemo(() => (zeilen ? nachPosten(zeilen, posten, patisserie) : undefined), [zeilen, posten, patisserie]);
+  const gruppen = useMemo(() => gruppieren(sicht ?? [], nach), [sicht, nach]);
+  const s = stand(sicht ?? []);
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
   const morgen = plusTage(heute, 1);
   const bis = bisTag(tag);
@@ -427,7 +447,7 @@ export default function Heute() {
       <header className={druckListen ? "pl-head pl-print-hide" : "pl-head"}>
         <div>
           <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
-          <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}</h1>
+          <h1 className="pl-h1">{tag === heute ? "Heute" : tag === morgen ? "Morgen" : "Tagesliste"}, {formatDatum(tag)}{bis !== tag ? ` bis ${formatDatum(bis)}` : ""}{postenTitel(posten)}</h1>
           {bis !== tag ? <div className="pl-sub">Freitag: mit Samstag und Sonntag, weil am Wochenende nicht produziert wird.</div> : null}
           <div className="pl-sub pl-print-only">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
         </div>
@@ -471,6 +491,20 @@ export default function Heute() {
           }}
           options={[{ value: "person", label: "Nach Person" }, { value: "bereich", label: "Nach Bereich" }]}
         />
+        <SegmentedControl
+          label="Posten"
+          value={posten}
+          onChange={(v) => {
+            const p = postenLesen(v);
+            setPosten(p);
+            try {
+              window.localStorage.setItem(POSTEN_SPEICHER, p);
+            } catch {
+              // Ohne Speicher gilt die Wahl bis zum Neuladen.
+            }
+          }}
+          options={POSTEN_OPTIONEN}
+        />
       </div>
 
       <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
@@ -483,9 +517,9 @@ export default function Heute() {
       ) : null}
       {fehler ? <Notice role="alert" title="Tagesliste nicht geladen">{fehler}</Notice> : null}
       {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Tagesliste wird geladen" /> : null}
-      {zeilen && !zeilen.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht nichts an.</p> : null}
+      {sicht && !sicht.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht {posten === "alle" ? "" : `für ${posten === "patisserie" ? "die Patisserie" : "die Küche"} `}nichts an.</p> : null}
 
-      {zeilen?.length ? (
+      {sicht?.length ? (
         <>
           <div className="pl-list-row pl-print-hide">
             <span className="pl-lead pl-mono">{formatZahl(s.erledigt)} / {formatZahl(s.total)}</span>
@@ -516,12 +550,12 @@ export default function Heute() {
           </div>
 
           {/* Druck: A4 mit Kästchen, Kürzel und Zeit */}
-          {!druckListen ? <DruckTag tag={tag} zeilen={zeilen} summen={summen} nach={nach} heute={heute} /> : null}
+          {!druckListen ? <DruckTag tag={tag} zeilen={sicht} summen={summen} nach={nach} heute={heute} /> : null}
         </>
       ) : null}
 
       {druckListen
-        ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={d.zeilen} summen={d.summen} nach={nach} heute={heute} mitTitel umbruch={i > 0} />)
+        ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={nachPosten(d.zeilen, posten, patisserie)} summen={d.summen} nach={nach} heute={heute} titelZusatz={postenTitel(posten)} mitTitel umbruch={i > 0} />)
         : null}
 
       {mehrere ? (
@@ -578,7 +612,7 @@ export default function Heute() {
 }
 
 /** Eine Tagesliste auf A4: Kästchen, Kürzel und Zeit; beim Druck mehrerer Tage mit eigenem Titel und QR-Code, je Tag eine neue Seite. */
-function DruckTag({ tag, zeilen, summen, nach, heute, mitTitel = false, umbruch = false }: { tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme>; nach: Gruppierung; heute: string; mitTitel?: boolean; umbruch?: boolean }) {
+function DruckTag({ tag, zeilen, summen, nach, heute, titelZusatz = "", mitTitel = false, umbruch = false }: { tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme>; nach: Gruppierung; heute: string; titelZusatz?: string; mitTitel?: boolean; umbruch?: boolean }) {
   const gruppen = gruppieren(zeilen, nach);
   const s = stand(zeilen);
   const bis = bisTag(tag);
@@ -589,7 +623,7 @@ function DruckTag({ tag, zeilen, summen, nach, heute, mitTitel = false, umbruch 
         <header className="pl-head">
           <div>
             <div className="pl-crumb">Produktion Hünenberg · Tagesliste</div>
-            <h1 className="pl-h1">Tagesliste {tagKurz(tag)}{bis !== tag ? ` bis ${tagKurz(bis)}` : ""}</h1>
+            <h1 className="pl-h1">Tagesliste {tagKurz(tag)}{bis !== tag ? ` bis ${tagKurz(bis)}` : ""}{titelZusatz}</h1>
             <div className="pl-sub">Abhaken mit Kürzel und Zeit. Massgebend ist die Liste im Planer (QR-Code).</div>
           </div>
           {qr ? <QrBild matrix={qr} label="Liste im Planer" /> : null}
