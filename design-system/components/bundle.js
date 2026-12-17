@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Planer","components":[{"name":"Button"},{"name":"Card"},{"name":"KpiTile"},{"name":"StatusPill"},{"name":"LocationTag"},{"name":"SegmentedControl"},{"name":"TextField"},{"name":"Checkbox"},{"name":"DataTable"},{"name":"Timeline"},{"name":"SideNav"},{"name":"Notice"},{"name":"Select"},{"name":"Dialog"},{"name":"Fieldset"},{"name":"ItemList"},{"name":"Chip"},{"name":"RecipeGroups"},{"name":"TopNav"},{"name":"Tabs"},{"name":"DetailPanel"},{"name":"Brand"},{"name":"Icon"},{"name":"UserMenu"},{"name":"Skeleton"},{"name":"EmptyState"},{"name":"Druckkopf"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Planer","components":[{"name":"Button"},{"name":"Card"},{"name":"KpiTile"},{"name":"StatusPill"},{"name":"LocationTag"},{"name":"SegmentedControl"},{"name":"TextField"},{"name":"Checkbox"},{"name":"DataTable"},{"name":"Timeline"},{"name":"SideNav"},{"name":"Notice"},{"name":"Select"},{"name":"Dialog"},{"name":"Fieldset"},{"name":"ItemList"},{"name":"Chip"},{"name":"RecipeGroups"},{"name":"TopNav"},{"name":"Tabs"},{"name":"DetailPanel"},{"name":"Brand"},{"name":"Icon"},{"name":"UserMenu"},{"name":"Skeleton"},{"name":"EmptyState"},{"name":"Druckkopf"},{"name":"Schnellsuche"}]} */
 (function () {
   var root = typeof window !== 'undefined' ? window : globalThis;
   var React = root.React;
@@ -454,6 +454,77 @@
   }
 
 
+  // Schnellsuche (0.42): Dialog mit einem Suchfeld und Treffern in Gruppen, öffnet aus der Kopfzeile oder mit Cmd/Ctrl+K.
+  // Tastatur: Pfeile wählen, Enter öffnet, Escape schliesst. Die Treffer liefert die App (groups); die Komponente sucht nicht selbst.
+  var sid = 0;
+  function Schnellsuche(p) {
+    var ref = React.useRef(null), feld = React.useRef(null);
+    var id = React.useMemo(function () { return 'pl-s-' + (++sid); }, []);
+    var st = React.useState(0), aktiv = st[0], setAktiv = st[1];
+    var flach = [];
+    (p.groups || []).forEach(function (g) { g.items.forEach(function (it) { flach.push(it); }); });
+    React.useEffect(function () {
+      var d = ref.current;
+      if (!d) return;
+      if (p.open && !d.open) { d.showModal(); if (feld.current) feld.current.focus(); }
+      if (!p.open && d.open) d.close();
+    }, [p.open]);
+    // Neue Suche: wieder beim ersten Treffer beginnen.
+    React.useEffect(function () { setAktiv(0); }, [p.query, p.groups]);
+    React.useEffect(function () {
+      var el = document.getElementById(id + '-o-' + aktiv);
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    }, [aktiv, id]);
+    function waehlen(it, e) { if (it && p.onSelect) p.onSelect(it, e); }
+    function taste(e) {
+      var n = flach.length;
+      if (e.key === 'ArrowDown' && n) { e.preventDefault(); setAktiv((aktiv + 1) % n); }
+      else if (e.key === 'ArrowUp' && n) { e.preventDefault(); setAktiv((aktiv - 1 + n) % n); }
+      else if (e.key === 'Enter' && n) { e.preventDefault(); waehlen(flach[Math.min(aktiv, n - 1)], e); }
+    }
+    var laeuft = 0;
+    var liste = h('ul', { id: id + '-liste', className: 'pl-suche__liste', role: 'listbox', 'aria-label': 'Treffer' },
+      (p.groups || []).filter(function (g) { return g.items.length; }).map(function (g, gi) {
+        return h('li', { key: g.label, role: 'presentation' },
+          h('div', { id: id + '-g-' + gi, className: 'pl-suche__gruppe', role: 'presentation' }, g.label),
+          h('ul', { role: 'group', 'aria-labelledby': id + '-g-' + gi, className: 'pl-suche__gruppenliste' },
+            g.items.map(function (it) {
+              var i = laeuft++;
+              return h('li', { key: it.key, id: id + '-o-' + i, role: 'option', 'aria-selected': i === aktiv,
+                className: cx('pl-suche__treffer', i === aktiv && 'pl-suche__treffer--aktiv'),
+                onMouseMove: function () { if (i !== aktiv) setAktiv(i); },
+                onClick: function (e) { waehlen(it, e); } },
+                h('span', { className: 'pl-suche__titel' }, it.title),
+                it.meta ? h('span', { className: 'pl-suche__meta' }, it.meta) : null);
+            })));
+      }));
+    var inhalt = p.loading ? h(Skeleton, { variant: 'zeile', rows: 5, label: 'Suche lädt' })
+      : !String(p.query || '').trim() ? h('p', { className: 'pl-suche__hinweis' }, p.hint || 'Name oder Nummer eingeben.')
+      : !flach.length ? h('p', { className: 'pl-suche__hinweis' }, p.emptyText || 'Keine Treffer.')
+      : liste;
+    return h('dialog', { ref: ref, className: 'pl-dialog pl-suche', 'aria-label': p.label || 'Suchen',
+      onClose: function () { if (p.onClose) p.onClose(); },
+      // Klick neben das Fenster (auf den abgedunkelten Grund) schliesst.
+      onClick: function (e) {
+        var d = ref.current;
+        if (!d || e.target !== d) return;
+        var r = d.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+      } },
+      p.open ? [
+        h('div', { key: 'f', className: 'pl-suche__feld' },
+          h(Icon, { name: 'search' }),
+          h('input', { ref: feld, className: 'pl-suche__eingabe', type: 'search', value: p.query || '', placeholder: p.placeholder || 'Suchen',
+            role: 'combobox', 'aria-label': p.label || 'Suchen', 'aria-expanded': flach.length > 0, 'aria-controls': id + '-liste',
+            'aria-autocomplete': 'list', 'aria-activedescendant': flach.length ? id + '-o-' + Math.min(aktiv, flach.length - 1) : undefined,
+            autoComplete: 'off', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'go',
+            onChange: function (e) { if (p.onQueryChange) p.onQueryChange(e.target.value); }, onKeyDown: taste }),
+          h('button', { type: 'button', className: 'pl-suche__zu', 'aria-label': 'Suche schliessen', onClick: function () { if (ref.current) ref.current.close(); } }, h(Icon, { name: 'close' }))),
+        h('div', { key: 'b', className: 'pl-suche__body' }, inhalt),
+        h('span', { key: 's', className: 'pl-sr', role: 'status' }, p.loading || !String(p.query || '').trim() ? '' : flach.length + ' Treffer')
+      ] : null);
+  }
+
   // Kopf jedes A4-Blatts (0.35): Bildmarke, Firma und Produkt links, Zeitpunkt des Drucks und wer gedruckt hat rechts.
   // Nur im Druck sichtbar. Die Seitenzahl setzt @page (Chrome, Edge); Safari druckt ohne.
   function Druckkopf(p) {
@@ -464,6 +535,6 @@
         p.von ? h('span', null, 'von ' + p.von) : null));
   }
 
-  root.Planer = { Button: Button, Card: Card, KpiTile: KpiTile, StatusPill: StatusPill, LocationTag: LocationTag, SegmentedControl: SegmentedControl, TextField: TextField, Checkbox: Checkbox, DataTable: DataTable, Timeline: Timeline, SideNav: SideNav, Notice: Notice, Select: Select, Dialog: Dialog, Fieldset: Fieldset, ItemList: ItemList, Chip: Chip, RecipeGroups: RecipeGroups, TopNav: TopNav, Tabs: Tabs, DetailPanel: DetailPanel, Brand: Brand, Icon: Icon, UserMenu: UserMenu, Skeleton: Skeleton, EmptyState: EmptyState, Meldezeile: Meldezeile, Etikett: Etikett, ScanFlaeche: ScanFlaeche, QrBild: QrBild, Druckkopf: Druckkopf };
+  root.Planer = { Button: Button, Card: Card, KpiTile: KpiTile, StatusPill: StatusPill, LocationTag: LocationTag, SegmentedControl: SegmentedControl, TextField: TextField, Checkbox: Checkbox, DataTable: DataTable, Timeline: Timeline, SideNav: SideNav, Notice: Notice, Select: Select, Dialog: Dialog, Fieldset: Fieldset, ItemList: ItemList, Chip: Chip, RecipeGroups: RecipeGroups, TopNav: TopNav, Tabs: Tabs, DetailPanel: DetailPanel, Brand: Brand, Icon: Icon, UserMenu: UserMenu, Skeleton: Skeleton, EmptyState: EmptyState, Meldezeile: Meldezeile, Etikett: Etikett, ScanFlaeche: ScanFlaeche, QrBild: QrBild, Druckkopf: Druckkopf, Schnellsuche: Schnellsuche };
   if (typeof module === 'object' && module.exports) module.exports = root.Planer;
 })();

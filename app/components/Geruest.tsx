@@ -8,6 +8,7 @@ import { hauptnav, istKuechenSeite, SCANNEN, unternav } from "@/lib/navigation";
 import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
+import { SchnellsucheKnopf } from "./SchnellsucheKnopf";
 
 const PRODUKT = "Produktionsplaner";
 const KUNDENDRUCK = ["/offerten/druck", "/anlaesse/karte"];
@@ -75,6 +76,8 @@ export function Geruest({ children }: { children: ReactNode }) {
         items={hauptnav(pfad, stufe)}
         actions={
           <>
+            {/* Schnellsuche (Cmd/Ctrl+K); «Scannen» sieht nur Packliste und Scan-Fläche und braucht sie nicht. */}
+            {stufe !== "scannen" ? <SchnellsucheKnopf stufe={stufe} /> : null}
             {/* Scannen ist eine eigene Fläche ohne Navigation: Knopf statt Reiter (Menüstruktur 16.12.2026). */}
             {sichtbar(stufe, SCANNEN) ? <Button href={SCANNEN}>Scannen</Button> : null}
             <UserMenu
