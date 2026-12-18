@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { formatChf, type Offerte, type Summe } from "@/lib/offerte";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Zeile = Offerte & { summe: Summe | undefined };
 
@@ -51,6 +52,7 @@ export default function Offerten() {
         <div>
           <div className="pl-crumb">Verkauf</div>
           <h1 className="pl-h1">Offerten</h1>
+          <Seitenzweck seite="/offerten/" />
         </div>
         <div className="pl-actions">
           <Button variant="primary" onClick={neu} disabled={legtAn}>

@@ -8,6 +8,7 @@ import { chf } from "@/lib/ressourcen";
 import { ANGEBOTSFORMEN, FELDER, FIXKOSTEN_KATEGORIEN, GEBINDE_ARTEN, SERVICE_ARTEN, standardFelder, type Zeile } from "@/lib/stammdaten";
 import { Stammtabelle } from "@/components/stammdaten/Stammtabelle";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { lohnsatz: Zeile[]; energiepreis: Zeile[]; fixkosten: Zeile[]; geraet: Zeile[]; gebinde: Zeile[]; serviceArtikel: Zeile[]; standard: Zeile[]; koch: Zeile[]; saison: Zeile[] };
 
@@ -68,6 +69,7 @@ export default function Stammdaten() {
         <div>
           <div className="pl-crumb">Saisons, Kostensätze und Geräte</div>
           <h1 className="pl-h1">Stammdaten</h1>
+          <Seitenzweck seite="/stammdaten/" />
         </div>
       </header>
 

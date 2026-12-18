@@ -12,6 +12,7 @@ import {
   type GeraetZeile, type ProduktionZeile, type RolleZeile, type ServiceZeile,
 } from "@/lib/planung";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { saison: string; produktion: ProduktionZeile[]; rollen: RolleZeile[]; geraete: GeraetZeile[]; service: ServiceZeile[] };
 
@@ -86,7 +87,7 @@ export default function Aufwand() {
             <a href="/produktion/">Produktion</a> · {daten?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Aufwand aus den Rezepten</h1>
-          <div className="pl-sub">Produktion pro Welle, Logistik und Service pro Spiel</div>
+          <Seitenzweck seite="/produktion/aufwand/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()} disabled={!daten}>Drucken / PDF</Button>

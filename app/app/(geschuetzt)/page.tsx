@@ -11,6 +11,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 import { balkenBreite, teilHref, type TeilStand } from "@/lib/teilproduktion";
 import { DruckZustand } from "@/components/DruckZustand";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Anlass = LeitAnlass & { status: string; produktion: string; saison: { name: string } | null };
 type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null };
@@ -131,6 +132,7 @@ export default function Leitstand() {
         <div>
           <div className="pl-crumb">GAMMA Catering{naechsterSaison?.saison ? ` · ${naechsterSaison.saison.name}` : ""}</div>
           <h1 className="pl-h1">Leitstand</h1>
+          <Seitenzweck seite="/" />
         </div>
         {d ? (
           <div>

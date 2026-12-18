@@ -9,6 +9,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { OHNE, fehlerText, filtern, herkunftText, preisText, type Filter, type PreisZeile } from "@/lib/preisliste";
 import { ArtikelBearbeiten } from "@/components/einkauf/ArtikelBearbeiten";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Lieferant = { id: string; name: string };
 
@@ -84,6 +85,7 @@ export default function Preisliste() {
             <a href="/einkauf/">Einkauf</a>
           </div>
           <h1 className="pl-h1">Preisliste</h1>
+          <Seitenzweck seite="/einkauf/preisliste/" />
         </div>
         {planen ? (
           <div className="pl-actions">

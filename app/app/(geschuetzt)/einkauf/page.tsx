@@ -11,6 +11,7 @@ import { ArtikelZuordnen, type Ziel } from "@/components/einkauf/ArtikelZuordnen
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar, ohnePreis } from "@/lib/stufe";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { summe: Summe; artikel: ArtikelZeile[]; positionen: Position[]; zutaten: { zutaten: number | null; verknuepft: number | null } | null };
 
@@ -147,6 +148,7 @@ export default function Einkauf() {
         <div>
           <div className="pl-crumb">Einkauf · {anlass ? "Kleinanlass " : ""}{s?.saison ?? <Skeleton variant="zahl" />}{bezug ? ` · nur ${bezug}` : ""}</div>
           <h1 className="pl-h1">Einkaufsliste</h1>
+          <Seitenzweck seite="/einkauf/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" variant="primary" onClick={() => window.print()} disabled={!daten}>Drucken / PDF</Button>

@@ -22,6 +22,7 @@ import { AllePass, WahlFilter, useAlleDaten } from "@/components/kueche/AllePass
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 import { laden, stammLaden, type Daten, type Stamm } from "@/components/kueche/laden";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 /** Meldung am unteren Rand: nach dem Abhaken mit «Rückgängig», nach einem Fehler mit «Nochmals versuchen». */
 type Melde = { art: "ok" | "fehler"; text: string; z: PassZeile; an: boolean };
@@ -212,7 +213,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
         <div>
           <div className="pl-crumb">Produktion Hünenberg · {daten?.saison ?? <Skeleton variant="zahl" />}</div>
           <h1 className="pl-h1">Küchenpass</h1>
-          {zeilen.length ? <div className="pl-sub">Alle Wellen der Saison, nach Kategorie</div> : null}
+          <Seitenzweck seite="/kueche/" />
         </div>
       </header>
 

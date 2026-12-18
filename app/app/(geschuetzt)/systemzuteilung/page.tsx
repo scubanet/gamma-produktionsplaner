@@ -18,6 +18,7 @@ import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { zuteilungZurueck } from "@/lib/kleinanlass";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { zeilen: Zuteilung[]; hinweise: Hinweis[]; systeme: System[]; regenerationen: Regeneration[]; kategorien: string[]; kollektion: string };
 
@@ -254,6 +255,7 @@ export default function Systemzuteilung() {
         <div>
           <div className="pl-crumb">{daten ? daten.kollektion : "Katalog"}</div>
           <h1 className="pl-h1">Systemzuteilung</h1>
+          <Seitenzweck seite="/systemzuteilung/" />
         </div>
         {zurueck ? (
           <div className="pl-actions pl-print-hide">

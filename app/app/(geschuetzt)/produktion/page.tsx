@@ -29,6 +29,7 @@ type Bearbeiten = { zeile: Zuteilung; hinweise: Hinweis[]; systeme: System[]; re
 import { anlassOptionen, gueltigeWahl, wahlLesen, wahlMerken } from "@/lib/kontext";
 import { excelExport } from "@/lib/export";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Anlass = { id: string; name: string; datum: string | null; datum_bis: string | null; saison_id: string | null; saison: { name: string } | null; menuelinie: { id: string; name: string }[] };
 type AnlassListe = ListeZeile & { anlass_id: string | null };
@@ -408,6 +409,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
             {daten ? `${daten.anlass.saison?.name ?? "[Saison]"} · ${gewaehlterAnlass ? `${gewaehlterAnlass.name} ${formatDatum(gewaehlterAnlass.datum)}–${formatDatum(gewaehlterAnlass.datum_bis)}` : daten.listeAnlass ? "alle Anlässe" : `${daten.anlass.name} ${formatDatum(daten.anlass.datum)}–${formatDatum(daten.anlass.datum_bis)}`}` : "Produktion"}
           </div>
           <h1 className="pl-h1">Produktionsliste{linienName ? ` – ${linienName}` : ""}</h1>
+          <Seitenzweck seite="/produktion/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()} disabled={!daten}>Drucken / PDF</Button>

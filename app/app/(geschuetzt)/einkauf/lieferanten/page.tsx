@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { formatZahl } from "@/lib/format";
 import { WOCHENTAGE, fehlerText, formAus, lieferantDaten, liefertageText, type Lieferant, type LieferantForm } from "@/lib/einkauf";
 import { BESTELLWEGE, bestellwegLabel } from "@/lib/bestellen";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { lieferanten: Lieferant[]; artikelProLieferant: Map<string, number>; preisquellen: string[] };
 type Auswahl = { preisquelle: string; suche: string; nurOhne: boolean; lieferant: string };
@@ -138,6 +139,7 @@ export default function Lieferanten() {
             <a href="/einkauf/">Einkauf</a>
           </div>
           <h1 className="pl-h1">Lieferanten</h1>
+          <Seitenzweck seite="/einkauf/lieferanten/" />
         </div>
         <div className="pl-actions">
           <Button variant="primary" onClick={() => oeffnen(null)}>Lieferant erfassen</Button>

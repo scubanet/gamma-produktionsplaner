@@ -14,6 +14,7 @@ import { fehlerText } from "@/lib/fehler";
 import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = {
   gerichte: Gericht[];
@@ -91,6 +92,7 @@ function Katalogansicht() {
         <div>
           <div className="pl-crumb">Katalog · {daten ? `${daten.kollektion} · ${formatZahl(daten.gerichte.length)} Gerichte` : <Skeleton variant="zahl" />}</div>
           <h1 className={gericht ? "pl-h1 pl-h1--name" : "pl-h1"}>{gericht?.name ?? "Gerichte"}</h1>
+          {!gericht ? <Seitenzweck seite="/katalog/" /> : null}
         </div>
       </header>
 

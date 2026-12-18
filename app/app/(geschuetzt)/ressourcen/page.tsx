@@ -6,6 +6,7 @@ import { Button, Card, DataTable, Dialog, KpiTile, Notice, Select, StatusPill, T
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { zeitraum } from "@/lib/anlass";
+import { Seitenzweck } from "@/components/Seitenzweck";
 import {
   KOSTENART_LABEL, betrag, chf, dbStatus, fehlerText, geraetDaten, personalDaten, prozent,
   type GeraetForm, type GeraetZeile, type Kalkulation, type Kostenart, type PersonalForm, type PersonalZeile,
@@ -157,6 +158,7 @@ function Ressourcen() {
             {anlass ? `${anlass.nummer ?? "[Nummer]"} ${anlass.name} · ${zeitraum(anlass.datum, anlass.datum_bis, formatDatum)} · ${anlass.gaeste === null ? "[Gäste]" : `${formatZahl(anlass.gaeste)} Gäste`}` : "Ressourcen"}
           </div>
           <h1 className="pl-h1">Ressourcen und Kalkulation</h1>
+          <Seitenzweck seite="/ressourcen/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Select

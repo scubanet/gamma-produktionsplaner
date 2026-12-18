@@ -10,6 +10,7 @@ import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { AnlassErfassen } from "@/components/anlass/AnlassErfassen";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Zeile = Database["public"]["Views"]["anlass_uebersicht"]["Row"];
 
@@ -45,6 +46,7 @@ export default function Anlaesse() {
         <div>
           <div className="pl-crumb">Anlässe und Services</div>
           <h1 className="pl-h1">Anlässe</h1>
+          <Seitenzweck seite="/anlaesse/" />
         </div>
         {planen ? (
           <div className="pl-actions">

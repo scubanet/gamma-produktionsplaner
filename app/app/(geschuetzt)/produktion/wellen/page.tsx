@@ -14,6 +14,7 @@ import { ZustaendigDialog } from "@/components/produktion/ZustaendigDialog";
 import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Daten = { uebersicht: Uebersicht; vorschlag: Vorschlag[]; plan: PlanZeile[]; checkliste: ChecklisteZeile[] };
 /** Eine Komponente in einer Welle; nr ist die Welle der Komponente im Vorschlag (Schlüssel der Checkliste). */
@@ -202,6 +203,7 @@ export default function Wellen() {
             <a href="/produktion/">Produktion</a> · {u?.saison ?? <Skeleton variant="zahl" />}
           </div>
           <h1 className="pl-h1">Produktionswellen</h1>
+          <Seitenzweck seite="/produktion/wellen/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()} disabled={!daten}>Drucken / PDF</Button>

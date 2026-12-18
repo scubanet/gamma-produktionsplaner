@@ -8,6 +8,7 @@ import { statusLabel } from "@/lib/anlass";
 import { FIXKOSTEN_KATEGORIEN } from "@/lib/stammdaten";
 import { chf, dbStatus, monatText, prozent, type Kalkulation, type Monat } from "@/lib/ressourcen";
 import { fehlerText } from "@/lib/fehler";
+import { Seitenzweck } from "@/components/Seitenzweck";
 
 type Fixkosten = { id: string; kategorie: string; bezeichnung: string; chf_pro_monat: number; gueltig_ab: string; gueltig_bis: string | null };
 type Lohnsatz = { rolle: string; chf_pro_h: number; chf_pro_h_freelancer: number | null; gueltig_ab: string };
@@ -49,6 +50,7 @@ export default function Rentabilitaet() {
         <div>
           <div className="pl-crumb">Rentabilität · bestätigte, durchgeführte und abgerechnete Anlässe</div>
           <h1 className="pl-h1">{monat ? monatText(monat.monat) : "Rentabilität"}</h1>
+          <Seitenzweck seite="/rentabilitaet/" />
         </div>
         <div className="pl-actions pl-print-hide">
           <Select id="monat" label="Monat" value={monat?.monat ?? ""} onChange={setGewaehlt} options={(daten?.monate ?? []).map((m) => ({ value: m.monat ?? "", label: monatText(m.monat) }))} />
