@@ -15,6 +15,7 @@ Vor jeder Arbeit lesen: `docs/uebergabe-claude-code.md` (Stand, Aufgaben, Reihen
 - Schemaänderungen nur als neue Datei in `supabase/migrations/` (Zeitstempel-Präfix), nie direkt im Dashboard. `db/*.sql` ist Archiv des Proof of Concept, nicht ändern.
 - Jede neue Tabelle: Row Level Security an, Policy für `authenticated`. Fremdschlüssel bekommen einen Index. Views mit `security_invoker = true`.
 - Rechenlogik gehört in Views oder SQL-Funktionen, damit jede Zahl in der Datenbank nachvollziehbar ist. Die App zeigt an, rechnet nicht selbst.
+- Neue oder geänderte Rechenlogik bekommt einen pgTAP-Test in `supabase/tests/` mit eigenen Testdaten und von Hand gerechnetem Erwartungswert (siehe `docs/supabase.md`, «Tests der Rechenlogik»). Die Prüfung «Datenbank prüfen» muss grün sein.
 - Import-Funktionen liegen im Schema `importer` und sind nicht über die API erreichbar.
 - Nach Schemaänderungen `supabase gen types typescript` laufen lassen und die Typen committen.
 - Keine Schlüssel im Repo. Lokale Werte in `app/.env.local` (steht in `.gitignore`).
