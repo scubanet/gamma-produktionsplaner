@@ -4,6 +4,10 @@
 begin;
 select plan(11);
 
+-- Die Prüfung läuft auf dem Schema ohne Stammdaten: die drei Herstellarten mit ihren Standardwerten anlegen (live gleich).
+insert into produktionssystem (code, name, haltbarkeit_tage, reihenfolge) values
+  ('Frisch', 'Frisch', 3, 901), ('SV', 'Sous-vide', 21, 902), ('TK', 'Tiefkühlen', 180, 903)
+on conflict (code) do nothing;
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
 insert into kollektion (id, name) values ('00000000-0000-4000-a000-000000000001', 'Test Kollektion');
 insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name, produktion, lager_tage, lager_tk, cf_stufe) values
