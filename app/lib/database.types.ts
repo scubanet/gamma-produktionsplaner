@@ -14461,6 +14461,15 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      vorausplanung_gericht: {
+        Row: {
+          anlass_id: string | null
+          gerichte: string[] | null
+          produkt_id: string | null
+          service_id: string | null
+        }
+        Relationships: []
+      }
       vorausplanung_uebersicht: {
         Row: {
           anlaesse: string | null
@@ -15604,6 +15613,15 @@ export type Database = {
           spaetestens: string
           vorlauf_tage: number
           zustand: string
+        }[]
+      }
+      vorausplanung_gerichte: {
+        Args: { p_heute: string }
+        Returns: {
+          anlass_id: string
+          gerichte: string[]
+          produkt_id: string
+          service_id: string
         }[]
       }
       vorausplanung_produkt: {

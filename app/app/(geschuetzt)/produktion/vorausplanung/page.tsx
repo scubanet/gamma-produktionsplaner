@@ -2,7 +2,8 @@
 
 // Vorausplanung (Wunsch Dominik 19.12.2026): pro Produkt über alle kommenden Anlässe, was noch zu produzieren ist und was
 // heute schon produziert werden kann, mit Zeitfenster aus Haltbarkeit und Vorlauf. Zahlen und Herleitung aus den Views
-// vorausplanung_uebersicht und vorausplanung_bedarf; eingeplant wird weiter über «Heute», Stand und Küchenpass.
+// vorausplanung_uebersicht und vorausplanung_bedarf, Gerichte aus vorausplanung_gericht. «Einplanen» legt einen Termin
+// (produktion_termin) an wie in «Heute», Stand und Küchenpass.
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,23 +13,57 @@ import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMengeLesbar } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
 import { heuteSchweiz } from "@/lib/lager";
+import { useStufe } from "@/components/Anmeldung";
+import { darf } from "@/lib/stufe";
+import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlassOptionen, bedarfTitel, fensterText, knappText, nachProdukt, produktSchluessel, produkteFuer, tagText, zaehlen, zustandText,
-  type Auswahl, type VorausBedarf, type VorausProdukt,
+  anlassOptionen, bedarfSchluessel, bedarfTitel, einplanbar, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, gerichteKurz,
+  gerichteNach, gerichteVon, knappText, nachProdukt, produktSchluessel, produkteFuer, tagText, zaehlen, zustandText,
+  type Auswahl, type VorausBedarf, type VorausGericht, type VorausProdukt,
 } from "@/lib/vorausplanung";
 
 const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
 
-type Daten = { produkte: VorausProdukt[]; bedarfe: VorausBedarf[] };
+type Daten = { produkte: VorausProdukt[]; bedarfe: VorausBedarf[]; gerichte: Map<string, string[]> };
+
+/** Wofür der Dialog «Einplanen» offen ist: Komponente und Herkunft (Welle bzw. Kleinanlass) des Bedarfs. */
+type Ziel = { b: VorausBedarf; produkt: string; komponenteId: string; einheit: string | null; h: TeilHerkunft };
+
+/**
+ * Komponente und Herkunft eines Bedarfs suchen: Wellen-Anlass über den Service (bedarf_service_welle: Saison und Welle),
+ * Kleinanlass über die Produktionsliste. Hat ein Produkt mehrere Komponenten, gilt die erste mit Bedarf.
+ */
+async function zielSuchen(b: VorausBedarf, produkt: string): Promise<Ziel | string> {
+  const k = await supabase.from("komponente").select("id").eq("produkt_id", b.produkt_id!).limit(50);
+  if (k.error) return fehlerText(k.error);
+  const ids = (k.data ?? []).map((x) => x.id);
+  if (!ids.length) return "Keine Komponente zu diesem Produkt gefunden.";
+  if (b.produktion === "wellen" && b.service_id) {
+    const r = await supabase.from("bedarf_service_welle").select("komponente_id, saison_id, welle_nr, einheit_total").eq("service_id", b.service_id).in("komponente_id", ids).limit(1);
+    if (r.error) return fehlerText(r.error);
+    const z = r.data?.[0];
+    if (!z?.komponente_id || !z.saison_id || z.welle_nr === null) return "Für diesen Service ist keine Welle zugeteilt (Systemzuteilung prüfen).";
+    return { b, produkt, komponenteId: z.komponente_id, einheit: z.einheit_total, h: { art: "welle", saisonId: z.saison_id, welle: z.welle_nr } };
+  }
+  const r = await supabase.from("produktionsliste_anlass").select("komponente_id, einheit_total").eq("anlass_id", b.anlass_id!).in("komponente_id", ids).limit(1);
+  if (r.error) return fehlerText(r.error);
+  const z = r.data?.[0];
+  if (!z?.komponente_id) return "Diese Komponente steht nicht in der Produktionsliste des Anlasses.";
+  return { b, produkt, komponenteId: z.komponente_id, einheit: z.einheit_total, h: { art: "anlass", anlassId: b.anlass_id!, anlass: b.anlass ?? "" } };
+}
 
 async function laden(): Promise<Daten> {
-  const [p, b] = await Promise.all([
+  const [p, b, g] = await Promise.all([
     alleSeiten<VorausProdukt>((von, bis) => supabase.from("vorausplanung_uebersicht").select("*").order("produkt_id").order("gruppe").range(von, bis)),
     alleSeiten<VorausBedarf>((von, bis) =>
       supabase.from("vorausplanung_bedarf").select("*").order("produkt_id").order("gruppe").order("datum").order("anlass_id").order("service_id").range(von, bis),
     ),
+    alleSeiten<VorausGericht>((von, bis) =>
+      supabase.from("vorausplanung_gericht").select("*").order("produkt_id").order("anlass_id").order("service_id").range(von, bis),
+    ),
   ]);
-  return { produkte: p, bedarfe: b };
+  return { produkte: p, bedarfe: b, gerichte: gerichteNach(g) };
 }
 
 const menge = (n: number | null, einheit: string | null) => formatMengeLesbar(n, einheit);
@@ -77,6 +112,31 @@ export default function Vorausplanung() {
   const [anlassId, setAnlassId] = useState(() => anlassAusAdresse() ?? "");
   const [offen, setOffen] = useState<Set<string>>(new Set());
   const heute = heuteSchweiz();
+  const planen = darf(useStufe(), "planen");
+  const [ziel, setZiel] = useState<Ziel | null>(null);
+  const [sucht, setSucht] = useState<string | null>(null);
+  const [zielFehler, setZielFehler] = useState<string | null>(null);
+
+  async function einplanen(b: VorausBedarf, produkt: string) {
+    const k = bedarfSchluessel(b);
+    if (sucht) return;
+    setSucht(k);
+    setZielFehler(null);
+    const z = await zielSuchen(b, produkt).catch((e: Error) => fehlerText(e));
+    setSucht(null);
+    if (typeof z === "string") return setZielFehler(`${produkt}: ${z}`);
+    setZiel(z);
+  }
+
+  /** Knopf «Einplanen»; im Kopf der Zeile ohne Auf- und Zuklappen. */
+  const knopf = (b: VorausBedarf | null, produkt: string, wofuer: string) =>
+    planen && b ? (
+      <span className="pl-print-hide" onClick={(e) => e.preventDefault()}>
+        <Button onClick={() => einplanen(b, produkt)} disabled={!!sucht} ariaLabel={`${produkt} einplanen${wofuer}`}>
+          {sucht === bedarfSchluessel(b) ? "Sucht …" : "Einplanen"}
+        </Button>
+      </span>
+    ) : null;
 
   const neuLaden = useCallback(() => {
     laden().then(
@@ -139,6 +199,7 @@ export default function Vorausplanung() {
 
       <PatisserieHinweis anzahl={weg} was={["Produkt", "Produkte"]} />
       {fehler ? <Notice role="alert" title="Vorausplanung nicht geladen">{fehler}</Notice> : null}
+      {zielFehler ? <Notice role="alert" title="Einplanen nicht möglich">{zielFehler}</Notice> : null}
       {!daten && !fehler ? <Skeleton variant="zeile" rows={8} label="Vorausplanung wird gerechnet" /> : null}
       {daten && !liste.length ? (
         <EmptyState
@@ -150,6 +211,8 @@ export default function Vorausplanung() {
       {liste.map((p) => {
         const k = produktSchluessel(p);
         const zeilen = (bedarfe.get(k) ?? []).filter((b) => !anlassId || b.anlass_id === anlassId);
+        const gerichte = gerichteVon(zeilen, daten!.gerichte);
+        const erster = ersterEinplanbarer(zeilen);
         return (
           <details
             key={k}
@@ -174,6 +237,11 @@ export default function Vorausplanung() {
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
+                  {gerichte.length ? (
+                    <span className="pl-small pl-muted" title={gerichte.join(" · ")}>
+                      Für: {gerichteKurz(gerichte)}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="pl-small">
                   Bedarf {menge(p.menge_bedarf, p.einheit)} · {p.menge_im_lager ? `im Lager ${menge(p.menge_im_lager, p.einheit)}` : "nichts im Lager"} · fehlt {menge(p.menge_fehlt, p.einheit)}
@@ -181,6 +249,7 @@ export default function Vorausplanung() {
                 </span>
                 <Fenster p={p} heute={heute} />
               </span>
+              {knopf(erster, p.produkt ?? "[Produkt]", erster ? ` für ${bedarfTitel(erster)} am ${tagText(erster.datum)}` : "")}
             </summary>
 
             <div className="pl-stand__inhalt">
@@ -191,6 +260,7 @@ export default function Vorausplanung() {
               {zeilen.map((b) => {
                 const z = zustandText(b.zustand);
                 const offenesFenster = b.zustand === "jetzt" || b.zustand === "spaeter";
+                const fuer = daten!.gerichte.get(bedarfSchluessel(b)) ?? [];
                 return (
                   <div key={`${b.anlass_id}|${b.service_id}`} className="pl-list-row" title={b.herleitung ? `Herleitung: ${b.herleitung}` : undefined}>
                     <span className="pl-list-row__titel">
@@ -207,6 +277,12 @@ export default function Vorausplanung() {
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
+                      {fuer.length ? (
+                        <>
+                          <br />
+                          <span className="pl-small">Für: {fuer.join(" · ")}</span>
+                        </>
+                      ) : null}
                       {offenesFenster ? (
                         <>
                           <br />
@@ -216,7 +292,10 @@ export default function Vorausplanung() {
                         </>
                       ) : null}
                     </span>
-                    <StatusPill status={z.pill}>{z.text}</StatusPill>
+                    <span className="pl-actions">
+                      <StatusPill status={z.pill}>{z.text}</StatusPill>
+                      {einplanbar(b) ? knopf(b, p.produkt ?? "[Produkt]", ` für ${bedarfTitel(b)} am ${tagText(b.datum)}`) : null}
+                    </span>
                   </div>
                 );
               })}
@@ -230,8 +309,21 @@ export default function Vorausplanung() {
           Gezählt werden bestätigte Anlässe ab heute und Produkte mit Systemzuteilung; Lagerware, Zukauf und was erst vor Ort entsteht, fehlen.
           Das Lager ist nicht pro Anlass reserviert: der zeitlich erste Bedarf bekommt den Bestand zuerst (etikettierte Beutel, am Bedarfstag noch haltbar).
           Frühestens = Bedarfstag minus Haltbarkeit (Wochenende auf Montag), spätestens = Bedarfstag minus Vorlauf des Anlasses, auf den Werktag davor.
-          Ändert sich die Haltbarkeit in der Systemzuteilung, stimmt die Liste beim nächsten Laden. Eingeplant wird über «Stand» oder den Küchenpass.
+          Ändert sich die Haltbarkeit in der Systemzuteilung, stimmt die Liste beim nächsten Laden. «Einplanen» legt die fehlende Menge auf einen Tag (Vorschlag: nächster Werktag, nicht vor frühestens); sie erscheint dann an diesem Tag in «Heute». Der Knopf in der Produktzeile nimmt den nächsten Bedarf.
         </p>
+      ) : null}
+      {ziel ? (
+        <EinplanenDialog
+          key={`${bedarfSchluessel(ziel.b)}|${ziel.komponenteId}`}
+          herkunft={ziel.h}
+          komponenteId={ziel.komponenteId}
+          komponente={ziel.produkt}
+          einheit={ziel.einheit}
+          hinweis={`Für ${bedarfTitel(ziel.b)} am ${tagText(ziel.b.datum)}: fehlt ${formatMengeLesbar(ziel.b.menge_fehlt, ziel.einheit)}, produzieren ${fensterText(ziel.b, heute)}.`}
+          vorschlag={{ tag: einplanenTag(ziel.b, heute), menge: einplanenMenge(ziel.b), bemerkung: "Vorausplanung" }}
+          onClose={() => setZiel(null)}
+          onGeaendert={neuLaden}
+        />
       ) : null}
     </>
   );
