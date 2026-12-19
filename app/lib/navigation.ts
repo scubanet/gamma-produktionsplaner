@@ -42,6 +42,7 @@ export const GRUPPEN: Gruppe[] = [
     bereiche: [
       { label: "Leitstand", href: "/" },
       { label: "Produktion", href: "/produktion/" },
+      { label: "Vorausplanung", href: "/produktion/vorausplanung/" },
       { label: "Wellen", href: "/produktion/wellen/" },
       { label: "Aufwand", href: "/produktion/aufwand/" },
       { label: "Einkaufsliste", href: "/einkauf/" },
