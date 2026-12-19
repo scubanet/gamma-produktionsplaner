@@ -101,3 +101,36 @@ export function vorschlagHinweis(v: EtikettVorschlag | null): string {
   if (v.status === "gerechnet") return `Vorschlag: ${v.beutel} Beutel.${da}`;
   return `Kein Vorschlag (${v.status}). Anzahl und Menge von Hand.${da}`;
 }
+
+/** Herkunft der Haltbarkeit aus der View etikett_haltbarkeit (Migration 20261219084456). */
+export type EtikettHaltbarkeit = Pick<Database["public"]["Views"]["etikett_haltbarkeit"]["Row"], "quelle" | "standard_kurz" | "herleitung" | "haltbarkeit_tage">;
+
+/**
+ * Kontrolle vor dem Druck: Hinweise, die einen unnötigen Druck vermeiden helfen. Sie warnen nur, gedruckt werden kann trotzdem.
+ * - Die Haltbarkeit steht noch auf dem automatischen Standard der Herstellart (z. B. Frisch = 3 Tage, kein eigener Wert)
+ *   und «Verbrauchen bis» ist nicht von Hand gesetzt: häufigster Grund für Nachdrucke.
+ * - Es werden mehr Beutel angelegt, als laut Vorschlag noch fehlen (schon etikettierte Beutel).
+ */
+export function kontrollHinweise(f: EtikettFormular, v: EtikettVorschlag | null, h: EtikettHaltbarkeit | null): string[] {
+  const hinweise: string[] = [];
+  if (h?.standard_kurz && !ISO.test(f.verbrauchen_bis.trim())) {
+    hinweise.push(
+      `Die Haltbarkeit steht noch auf dem Standard von ${h.haltbarkeit_tage ?? 3} ${h.haltbarkeit_tage === 1 ? "Tag" : "Tagen"} (kein eigener Wert in der Systemzuteilung). Stimmt das für dieses Produkt? Sonst zuerst die Systemzuteilung korrigieren oder «Verbrauchen bis» von Hand setzen.`,
+    );
+  }
+  const anzahl = zahl(f.anzahl);
+  if (v?.status === "gerechnet" && v.beutel_vorhanden && anzahl !== null && v.beutel_rest !== null && anzahl > v.beutel_rest) {
+    hinweise.push(
+      v.beutel_rest <= 0
+        ? `Für diese Zeile sind schon ${v.beutel_vorhanden} Beutel etikettiert, laut Vorschlag fehlt keiner mehr.`
+        : `Für diese Zeile sind schon ${v.beutel_vorhanden} Beutel etikettiert, laut Vorschlag fehlen noch ${v.beutel_rest}. Mit ${anzahl} werden ${anzahl - v.beutel_rest} mehr gedruckt.`,
+    );
+  }
+  return hinweise;
+}
+
+/** Woher «Verbrauchen bis» kommt, für die Kontrolle vor dem Druck. */
+export function verbrauchenHerleitung(f: EtikettFormular, h: EtikettHaltbarkeit | null): string {
+  if (ISO.test(f.verbrauchen_bis.trim())) return "von Hand gesetzt";
+  return h?.herleitung ?? "[Haltbarkeit]";
+}
