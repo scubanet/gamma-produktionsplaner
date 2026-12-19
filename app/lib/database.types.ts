@@ -890,13 +890,6 @@ export type Database = {
             foreignKeyName: "anlass_quelle_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "anlass_quelle_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -1440,13 +1433,6 @@ export type Database = {
             foreignKeyName: "charge_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "charge_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -1710,20 +1696,6 @@ export type Database = {
             columns: ["artikel_id"]
             isOneToOne: true
             referencedRelation: "artikel"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "einkauf_grundvorrat_artikel_id_fkey"
-            columns: ["artikel_id"]
-            isOneToOne: true
-            referencedRelation: "artikel_mit_preis"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "einkauf_grundvorrat_artikel_id_fkey"
-            columns: ["artikel_id"]
-            isOneToOne: true
-            referencedRelation: "preisliste"
             referencedColumns: ["id"]
           },
         ]
@@ -2156,13 +2128,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "gericht_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -3297,13 +3262,6 @@ export type Database = {
             foreignKeyName: "lagerproduktion_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "lagerproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -3647,13 +3605,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -4457,13 +4408,6 @@ export type Database = {
             foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "packliste_abgehakt_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -5001,13 +4945,6 @@ export type Database = {
             foreignKeyName: "produktion_aufgabe_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "produktion_aufgabe_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -5207,13 +5144,6 @@ export type Database = {
             foreignKeyName: "produktion_aufgabe_anlass_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "produktion_aufgabe_anlass_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -5400,13 +5330,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "produktion_termin_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -5960,13 +5883,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "rueckschub_rest_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -6700,13 +6616,6 @@ export type Database = {
             foreignKeyName: "teilproduktion_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "teilproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -7121,13 +7030,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "welle_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -7718,13 +7620,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -8424,13 +8319,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -8552,13 +8440,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -8863,21 +8744,6 @@ export type Database = {
           komponente_id: string | null
           quelle: string | null
           standard_kurz: boolean | null
-        }
-        ComputedFields: never
-        Insert: {
-          haltbarkeit_tage?: never
-          herleitung?: never
-          komponente_id?: string | null
-          quelle?: never
-          standard_kurz?: never
-        }
-        Update: {
-          haltbarkeit_tage?: never
-          herleitung?: never
-          komponente_id?: string | null
-          quelle?: never
-          standard_kurz?: never
         }
         Relationships: []
       }
@@ -9187,13 +9053,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -9409,13 +9268,6 @@ export type Database = {
             foreignKeyName: "lagerproduktion_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "lagerproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -9604,13 +9456,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "teilproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -9992,13 +9837,13 @@ export type Database = {
           name: string | null
           nur_vor_ort: boolean | null
           posten: string | null
+          sauce_etikett: boolean | null
+          stueck_g: number | null
           produktion: string[] | null
           quelle_zeile: number | null
           regeneration: string[] | null
           rezept_id: string | null
-          sauce_etikett: boolean | null
           status: string | null
-          stueck_g: number | null
         }
         ComputedFields: never
         Insert: {
@@ -10019,13 +9864,12 @@ export type Database = {
           name?: string | null
           nur_vor_ort?: never
           posten?: string | null
+          sauce_etikett?: boolean | null
           produktion?: string[] | null
           quelle_zeile?: number | null
           regeneration?: string[] | null
           rezept_id?: string | null
-          sauce_etikett?: boolean | null
           status?: never
-          stueck_g?: number | null
         }
         Update: {
           ab_lager?: boolean | null
@@ -10049,9 +9893,7 @@ export type Database = {
           quelle_zeile?: number | null
           regeneration?: string[] | null
           rezept_id?: string | null
-          sauce_etikett?: boolean | null
           status?: never
-          stueck_g?: number | null
         }
         Relationships: [
           {
@@ -10414,13 +10256,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -10627,13 +10462,6 @@ export type Database = {
             foreignKeyName: "charge_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "charge_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -10812,13 +10640,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "lagerproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -11184,13 +11005,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -11333,149 +11147,7 @@ export type Database = {
           stueck: number | null
           stueck_g: number | null
         }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_vorschlag_anlass"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "komponente"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "komponente_pruefhinweis"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "komponente_zuteilung"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "produktion_checkliste_anlass"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "produktionsliste"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "produktionsliste_anlass"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_deckungsbeitrag"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_kalkulation"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_kostenart"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_mit_umsatz"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_produktionsstand_summe"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "anlass_uebersicht"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "offerte_summe"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "produktion_checkliste_anlass"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "rollwagen_liste"
-            referencedColumns: ["anlass_id"]
-          },
-          {
-            foreignKeyName: "service_anlass_id_fkey"
-            columns: ["anlass_id"]
-            isOneToOne: false
-            referencedRelation: "service_auswahl"
-            referencedColumns: ["anlass_id"]
-          },
-        ]
+        Relationships: []
       }
       monat_ergebnis: {
         Row: {
@@ -11909,13 +11581,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -12304,13 +11969,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -13105,13 +12763,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -13208,13 +12859,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -13446,13 +13090,6 @@ export type Database = {
             foreignKeyName: "teilproduktion_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "teilproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -13649,13 +13286,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "teilproduktion_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -14260,70 +13890,6 @@ export type Database = {
           },
         ]
       }
-      vorausplanung_bedarf: {
-        Row: {
-          abgehakt: boolean | null
-          anlass: string | null
-          anlass_id: string | null
-          datum: string | null
-          einheit: string | null
-          frisch: boolean | null
-          fruehestens: string | null
-          gruppe: string | null
-          haltbarkeit_tage: number | null
-          herleitung: string | null
-          kategorie: string | null
-          menge_aus_lager: number | null
-          menge_bedarf: number | null
-          menge_fehlt: number | null
-          menge_gepackt: number | null
-          ohne_menge: boolean | null
-          ohne_werktag: boolean | null
-          produkt: string | null
-          produkt_id: string | null
-          produkt_nr: number | null
-          produktion: string | null
-          service: string | null
-          service_id: string | null
-          spaetestens: string | null
-          vorlauf_tage: number | null
-          zustand: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      vorausplanung_uebersicht: {
-        Row: {
-          anlaesse: string | null
-          bedarfe: number | null
-          eingeplant_am: string | null
-          einheit: string | null
-          gruppe: string | null
-          haltbarkeit_tage: number | null
-          herleitung: string | null
-          jetzt_bis: string | null
-          jetzt_spaetestens: string | null
-          kategorie: string | null
-          letzter_bedarf: string | null
-          menge_aus_lager: number | null
-          menge_bedarf: number | null
-          menge_fehlt: number | null
-          menge_im_lager: number | null
-          menge_jetzt: number | null
-          menge_spaeter: number | null
-          naechster_bedarf: string | null
-          ohne_menge: boolean | null
-          ohne_werktag: boolean | null
-          produkt: string | null
-          produkt_id: string | null
-          produkt_nr: number | null
-          spaeter_ab: string | null
-          spaeter_spaetestens: string | null
-          zustand: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
       wellen_aktuell: {
         Row: {
           bezug: string | null
@@ -14461,13 +14027,6 @@ export type Database = {
             foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
             columns: ["komponente_id"]
             isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
             referencedRelation: "etikett_vorschlag_anlass"
             referencedColumns: ["komponente_id"]
           },
@@ -14587,13 +14146,6 @@ export type Database = {
             columns: ["komponente_id"]
             isOneToOne: false
             referencedRelation: "anlass_lager_anrechnung"
-            referencedColumns: ["komponente_id"]
-          },
-          {
-            foreignKeyName: "welle_komponente_komponente_id_fkey"
-            columns: ["komponente_id"]
-            isOneToOne: false
-            referencedRelation: "etikett_haltbarkeit"
             referencedColumns: ["komponente_id"]
           },
           {
@@ -14848,6 +14400,7 @@ export type Database = {
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
       einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }
+      einkauf_tag: { Args: { p_tag: string }; Returns: Json }
       einkauf_summe_von: {
         Args: {
           p_artikel: Database["public"]["Views"]["einkauf_artikel"]["Row"][]
@@ -14868,7 +14421,6 @@ export type Database = {
           positionen_zukauf: number
         }[]
       }
-      einkauf_tag: { Args: { p_tag: string }; Returns: Json }
       etiketten_erstellen: {
         Args: {
           p_anzahl: number
@@ -15368,68 +14920,6 @@ export type Database = {
         Args: { p_grund: string; p_messung: string }
         Returns: undefined
       }
-      vorausplanung: {
-        Args: { p_heute: string }
-        Returns: {
-          abgehakt: boolean
-          anlass: string
-          anlass_id: string
-          datum: string
-          einheit: string
-          frisch: boolean
-          fruehestens: string
-          gruppe: string
-          haltbarkeit_tage: number
-          herleitung: string
-          kategorie: string
-          menge_aus_lager: number
-          menge_bedarf: number
-          menge_fehlt: number
-          menge_gepackt: number
-          ohne_menge: boolean
-          ohne_werktag: boolean
-          produkt: string
-          produkt_id: string
-          produkt_nr: number
-          produktion: string
-          service: string
-          service_id: string
-          spaetestens: string
-          vorlauf_tage: number
-          zustand: string
-        }[]
-      }
-      vorausplanung_produkt: {
-        Args: { p_heute: string }
-        Returns: {
-          anlaesse: string
-          bedarfe: number
-          eingeplant_am: string
-          einheit: string
-          gruppe: string
-          haltbarkeit_tage: number
-          herleitung: string
-          jetzt_bis: string
-          jetzt_spaetestens: string
-          kategorie: string
-          letzter_bedarf: string
-          menge_aus_lager: number
-          menge_bedarf: number
-          menge_fehlt: number
-          menge_im_lager: number
-          menge_jetzt: number
-          menge_spaeter: number
-          naechster_bedarf: string
-          ohne_menge: boolean
-          ohne_werktag: boolean
-          produkt: string
-          produkt_id: string
-          produkt_nr: number
-          spaeter_ab: string
-          spaeter_spaetestens: string
-          zustand: string
-        }[]
-      }
       wellen_anzahl: {
         Args: { p_haltbarkeit: number; p_saison: string }
         Returns: number
@@ -15446,10 +14936,7 @@ export type Database = {
       werktag_bis: { Args: { p_datum: string }; Returns: string }
       zpl_beutel:
         | { Args: { p_lagereinheit: string }; Returns: string }
-        | {
-            Args: { p_lagereinheit: string; p_variante: string }
-            Returns: string
-          }
+        | { Args: { p_lagereinheit: string; p_variante: string }; Returns: string }
       zpl_datum: { Args: { p_datum: string }; Returns: string }
       zpl_feld: { Args: { p_max?: number; p_text: string }; Returns: string }
       zpl_kiste: { Args: { p_kiste: string }; Returns: string }

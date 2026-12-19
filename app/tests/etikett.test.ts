@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etikettEingabe, etikettFormular, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis, type EtikettVorschlag } from "../lib/etikett";
+import { etikettEingabe, etikettFormular, kontrollHinweise, verbrauchenHerleitung, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis, type EtikettVorschlag } from "../lib/etikett";
 
 const v = (p: Partial<EtikettVorschlag>): EtikettVorschlag => ({
   allergene: "siehe Rezept", beutel: 6, beutel_rest: 6, beutel_vorhanden: 0, einheit: "kg", herleitung: "", kategorie: "Sauce",
@@ -75,5 +75,31 @@ describe("Etiketten: Vorschau", () => {
     expect(vorschlagHinweis(v({ status: "kein Rezept", beutel_vorhanden: 3, menge_vorhanden: 6 }))).toContain("Bereits 3 Beutel, 6.00 kg etikettiert.");
     expect(vorschlagHinweis(v({ status: "Füllmenge pro Beutel fehlt" }))).toContain("Füllmenge pro Beutel fehlt");
     expect(vorschlagHinweis(null)).toContain("Kein Vorschlag");
+  });
+});
+
+describe("Etiketten: Kontrolle vor dem Druck", () => {
+  const standard = { quelle: "herstellart", standard_kurz: true, herleitung: "Kein eigener Wert: Standard der Herstellart Frisch = 3 Tage", haltbarkeit_tage: 3 };
+  const eigen = { quelle: "eigener_wert", standard_kurz: false, herleitung: "Eigener Wert in der Systemzuteilung: 21 Tage", haltbarkeit_tage: 21 };
+  it("warnt, wenn die Haltbarkeit noch auf dem Standard von 3 Tagen steht", () => {
+    const h = kontrollHinweise(f, v({}), standard);
+    expect(h).toHaveLength(1);
+    expect(h[0]).toContain("Standard von 3 Tagen");
+  });
+  it("warnt nicht bei eigenem Wert oder von Hand gesetztem Datum", () => {
+    expect(kontrollHinweise(f, v({}), eigen)).toEqual([]);
+    expect(kontrollHinweise({ ...f, verbrauchen_bis: "2026-12-30" }, v({}), standard)).toEqual([]);
+    expect(kontrollHinweise(f, v({}), null)).toEqual([]);
+  });
+  it("warnt, wenn mehr Beutel gedruckt werden, als noch fehlen", () => {
+    expect(kontrollHinweise({ ...f, anzahl: "6" }, v({ beutel_vorhanden: 4, beutel_rest: 2 }), eigen)[0]).toContain("4 mehr gedruckt");
+    expect(kontrollHinweise({ ...f, anzahl: "3" }, v({ beutel_vorhanden: 6, beutel_rest: 0 }), eigen)[0]).toContain("fehlt keiner mehr");
+    expect(kontrollHinweise({ ...f, anzahl: "2" }, v({ beutel_vorhanden: 4, beutel_rest: 2 }), eigen)).toEqual([]);
+    expect(kontrollHinweise({ ...f, anzahl: "10" }, v({ beutel_vorhanden: 0, beutel_rest: 6 }), eigen)).toEqual([]);
+  });
+  it("sagt, woher «Verbrauchen bis» kommt", () => {
+    expect(verbrauchenHerleitung(f, standard)).toBe(standard.herleitung);
+    expect(verbrauchenHerleitung({ ...f, verbrauchen_bis: "2026-12-30" }, standard)).toBe("von Hand gesetzt");
+    expect(verbrauchenHerleitung(f, null)).toBe("[Haltbarkeit]");
   });
 });

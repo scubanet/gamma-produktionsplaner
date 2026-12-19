@@ -7,8 +7,8 @@ import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
 import {
-  etikettEingabe, etikettFormular, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
-  type EtikettFormular, type EtikettGrundlage, type EtikettVorschlag, type Koch,
+  etikettEingabe, etikettFormular, kontrollHinweise, verbrauchenHerleitung, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
+  type EtikettFormular, type EtikettGrundlage, type EtikettHaltbarkeit, type EtikettVorschlag, type Koch,
 } from "@/lib/etikett";
 
 /** Woher die Beutel kommen: eine abgehakte Zeile (Welle der Saison oder Kleinanlass) oder eine Teilmenge. */
@@ -63,6 +63,9 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   const [speichert, setSpeichert] = useState(false);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
   const [koeche, setKoeche] = useState<Koch[]>([]);
+  const [haltbarkeit, setHaltbarkeit] = useState<EtikettHaltbarkeit | null>(null);
+  // Kontrolle vor dem Druck: Datum, Lagerung, Stückzahl nochmals zeigen und bei Auffälligem warnen (sperrt nichts).
+  const [kontrolle, setKontrolle] = useState(false);
 
   useEffect(() => {
     let gilt = true;
@@ -74,9 +77,16 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
           : herkunft.art === "lager"
             ? supabase.from("etikett_vorschlag_lager").select("*").eq("lagerproduktion_id", herkunft.lagerproduktionId)
             : supabase.from("etikett_vorschlag_teil").select("*").eq("teilproduktion_id", herkunft.teilId);
-    Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name")]).then(
-      ([r, k]: [{ data: EtikettVorschlag[] | null; error: { message: string } | null }, { data: Koch[] | null; error: { message: string } | null }]) => {
+    const halt = supabase.from("etikett_haltbarkeit").select("quelle, standard_kurz, herleitung, haltbarkeit_tage").eq("komponente_id", komponenteId).maybeSingle();
+    Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name"), halt]).then(
+      ([r, k, h]: [
+        { data: EtikettVorschlag[] | null; error: { message: string } | null },
+        { data: Koch[] | null; error: { message: string } | null },
+        { data: EtikettHaltbarkeit | null; error: { message: string } | null },
+      ]) => {
         if (!gilt) return;
+        // Ohne Herkunft der Haltbarkeit bleibt nur die Warnung weg; anlegen geht trotzdem.
+        setHaltbarkeit(h.error ? null : h.data);
         const liste = k.data ?? [];
         setKoeche(liste);
         const gemerkt = gemerkterKoch();
@@ -102,9 +112,22 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   const set = (teil: Partial<EtikettFormular>) => setF((alt) => ({ ...alt, ...teil }));
   const mengenEinheit = vorschlag?.einheit ?? einheit ?? "kg";
 
-  async function anlegen() {
+  /** Erst prüfen, dann die Kontrolle zeigen; gedruckt wird erst mit «Drucken» in der Kontrolle. */
+  function pruefen() {
     const a = etikettEingabe(f, grundlage, koeche);
     if ("fehler" in a) return setFehler(a.fehler);
+    setFehler(null);
+    setKontrolle(true);
+  }
+
+  const hinweise = kontrollHinweise(f, vorschlag ?? null, haltbarkeit);
+
+  async function anlegen() {
+    const a = etikettEingabe(f, grundlage, koeche);
+    if ("fehler" in a) {
+      setKontrolle(false);
+      return setFehler(a.fehler);
+    }
     setSpeichert(true);
     setFehler(null);
     const r =
@@ -138,12 +161,21 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         ergebnis ? (
           <Button variant="primary" onClick={() => setOffen(false)}>Schliessen</Button>
         ) : (
-          <>
-            <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
-            <Button variant="primary" icon="print" onClick={anlegen} disabled={speichert || vorschlag === undefined}>
-              {speichert ? "Wird angelegt …" : "Etiketten anlegen"}
-            </Button>
-          </>
+          kontrolle ? (
+            <>
+              <Button onClick={() => setKontrolle(false)} disabled={speichert}>Zurück und ändern</Button>
+              <Button variant="primary" icon="print" onClick={anlegen} disabled={speichert}>
+                {speichert ? "Wird angelegt …" : hinweise.length ? "Trotzdem drucken" : "Drucken"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
+              <Button variant="primary" onClick={pruefen} disabled={speichert || vorschlag === undefined}>
+                Weiter zur Kontrolle
+              </Button>
+            </>
+          )
         )
       }
     >
@@ -163,6 +195,34 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         </>
       ) : vorschlag === undefined ? (
         <Skeleton variant="zeile" label="Vorschlag wird geladen" />
+      ) : kontrolle ? (
+        <>
+          <p className="pl-small">Bitte vor dem Druck kurz prüfen. Was hier nicht stimmt, lieber jetzt ändern als nachdrucken.</p>
+          {hinweise.length ? <Notice role="status" title="Bitte prüfen" items={hinweise} /> : null}
+          <div className="pl-grid-2">
+            {[
+              ["Anzahl Beutel", `${f.anzahl.trim()} Beutel à ${vorschauFelder(vorschlag, f, mengenEinheit, koeche)[0].wert}`],
+              ["Verbrauchen bis", `${vorschauDatum(f, grundlage)} (${verbrauchenHerleitung(f, haltbarkeit)})`],
+              ["Lagerung", vorschlag?.lagerung ?? "[Lagerung]"],
+              ["Produziert am", f.produziert_am ? formatDatum(f.produziert_am) : "[Datum]"],
+            ].map(([label, text]) => (
+              <div key={label}>
+                <div className="pl-label">{label}</div>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+          <Etikett
+            kopf={vorschlag?.kategorie ?? "[Kategorie]"}
+            zaehler={vorschauZaehler(f)}
+            titel={vorschlag?.produkt ?? komponente}
+            marke={vorschlag?.tk ? "TK" : undefined}
+            felder={vorschauFelder(vorschlag, f, mengenEinheit, koeche)}
+            datumLabel="Verbrauchen bis"
+            datum={vorschauDatum(f, grundlage)}
+            code={`${vorschlag?.produkt_code ?? "[Produkt]"} · Seriennummer`}
+          />
+        </>
       ) : (
         <>
           <p className="pl-small">
