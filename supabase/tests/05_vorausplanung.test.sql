@@ -16,6 +16,8 @@ begin;
 select plan(16);
 
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
+-- Die Prüfung läuft auf dem Schema ohne Stammdaten: Produktionssystem SV anlegen, falls es fehlt (Haltbarkeit kommt hier aus lager_tage)
+insert into produktionssystem (code, name, haltbarkeit_tage, reihenfolge) values ('SV', 'Sous-vide', 21, 99) on conflict (code) do nothing;
 insert into kollektion (id, name) values ('00000000-0000-4000-c000-000000000001', 'Test Kollektion');
 insert into produkt (id, nr, name, kategorie) values ('00000000-0000-4000-c000-000000000002', 99901, 'Test Vorausplanung Sauce', 'Test');
 insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name, produktion, lager_0_2, lager_tage, produkt_id) values
