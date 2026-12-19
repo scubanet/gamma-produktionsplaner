@@ -47,7 +47,7 @@ describe("Navigation in Bereichen", () => {
     expect([...alle].sort()).toEqual(
       [
         "/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/einkauf/lieferanten/", "/einkauf/morgen/", "/einkauf/preisliste/", "/einkauf/zuordnen/", "/einkauf/zutaten/",
-        "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/produktion/aufwand/", "/produktion/stand/",
+        "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/produktion/aufwand/", "/produktion/kontrolle/", "/produktion/stand/", "/produktion/vorausplanung/",
         "/produktion/wellen/", "/rentabilitaet/", "/ressourcen/", "/rezepte/", "/stammdaten/", "/systemzuteilung/", "/temperatur/",
       ].sort(),
     );
@@ -68,7 +68,7 @@ describe("Navigation in Bereichen", () => {
     ]);
     expect(unternav("/heute/").map((x) => [x.label, x.current])).toEqual([["Heute", true], ["Küchenpass", false], ["Packen", false], ["Lager", false], ["Temperaturen", false], ["Einkauf morgen", false], ["Bestellen", false]]);
     expect(unternav("/produktion/wellen/").map((x) => [x.label, x.current])).toEqual([
-      ["Leitstand", false], ["Produktion", false], ["Wellen", true], ["Aufwand", false], ["Einkaufsliste", false], ["Rentabilität", false],
+      ["Leitstand", false], ["Produktion", false], ["Vorausplanung", false], ["Kontrolle", false], ["Wellen", true], ["Aufwand", false], ["Einkaufsliste", false], ["Rentabilität", false],
     ]);
     expect(unternav("/anlaesse/bearbeiten/").map((x) => [x.label, x.current])).toEqual([["Anlässe", true], ["Offerten", false], ["Stand", false], ["Ressourcen", false]]);
     expect(unternav("/e/")).toEqual([]);

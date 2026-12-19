@@ -20,6 +20,7 @@ import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
+import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
@@ -510,6 +511,7 @@ export default function Heute() {
         />
       </div>
 
+      <KontrolleKurz aktiv={tag === heute} />
       <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
 
       <DruckZustand />

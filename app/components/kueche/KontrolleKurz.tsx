@@ -1,0 +1,50 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Notice } from "@/lib/planer";
+import { supabase } from "@/lib/supabase";
+import { bezugText, sortieren, zaehlen, zaehlText, type KontrollHinweis } from "@/lib/kontrolle";
+
+/**
+ * Kurzfassung der täglichen Kontrolle oben auf «Heute» (nur für den heutigen Tag, nicht im Druck): Anzahl Hinweise und
+ * die roten mit Anlass, dazu der Link auf die Seite Kontrolle. Lädt getrennt von der Tagesliste, damit «Heute» nicht
+ * wartet; schlägt das Laden fehl, bleibt die Kurzfassung weg (die Seite Kontrolle zeigt den Fehler).
+ */
+export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
+  const [liste, setListe] = useState<KontrollHinweis[] | null>(null);
+
+  useEffect(() => {
+    if (!aktiv) return;
+    let ab = false;
+    supabase
+      .from("kontrolle_heute")
+      .select("*")
+      .then(({ data, error }) => {
+        if (!ab && !error) setListe(sortieren((data ?? []) as KontrollHinweis[]));
+      });
+    return () => {
+      ab = true;
+    };
+  }, [aktiv]);
+
+  if (!aktiv || !liste?.length) return null;
+  const rote = liste.filter((h) => h.farbe === "rot");
+  return (
+    <div className="pl-print-hide">
+      <Notice
+        role="status"
+        title={`Kontrolle: ${zaehlText(zaehlen(liste))}`}
+        items={[
+          ...rote.slice(0, 4).map((h) => (
+            <span key={`${h.code}|${h.anlass_id}`}>
+              <strong>{h.text}</strong> · {h.anlass}: {bezugText(h.bezuege)}
+            </span>
+          )),
+          <a key="seite" href="/produktion/kontrolle/">Kontrolle öffnen</a>,
+        ]}
+      >
+        {rote.length ? "Rot heisst heute handeln." : "Nur gelbe Hinweise: prüfen, wenn Zeit ist."}
+      </Notice>
+    </div>
+  );
+}

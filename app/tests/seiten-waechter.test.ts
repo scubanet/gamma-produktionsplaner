@@ -12,7 +12,7 @@ const GROSS = [
   "komponente_pruefhinweis", "komponente_zuteilung", "lager_bedarf", "lager_bestand", "lager_einheit",
   "lagerbewegung", "lagereinheit", "menuelinie_komponente", "planung_service_komponente", "preisliste",
   "produkt", "produktion_checkliste", "produktion_checkliste_anlass", "produktionsliste", "produktionsliste_anlass",
-  "rezept_zeit", "service_gericht_bedarf", "zutat",
+  "rezept_zeit", "service_gericht_bedarf", "vorausplanung_bedarf", "zutat",
 ];
 
 const ERLAUBT = [".range(", ".limit(", ".single(", ".maybeSingle(", "head: true", ".update(", ".insert(", ".upsert(", ".delete(", '.eq("id"', '.in("id"'];
