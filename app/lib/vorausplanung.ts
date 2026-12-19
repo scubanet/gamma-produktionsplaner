@@ -161,3 +161,74 @@ export const ZUSTAND_TEXT: Record<VorausZustand, { text: string; pill: "neutral"
 };
 
 export const zustandText = (z: string | null) => ZUSTAND_TEXT[(z ?? "") as VorausZustand] ?? { text: z ?? "–", pill: "neutral" as const };
+
+// --- Einplanen aus der Vorausplanung (Wunsch Dominik 19.12.2026: «Button hinten an die Linie») ---
+// Geplant wird mit dem gleichen Termin wie in «Heute», Stand und Küchenpass (Tabelle produktion_termin): pro Welle bzw.
+// Kleinanlass und Komponente. Vorgeschlagen werden Tag und fehlende Menge des Bedarfs; beides lässt sich im Dialog ändern.
+
+/** Bedarf, der noch produziert werden muss (fehlt etwas, Fenster jetzt oder später). */
+export const einplanbar = (b: Pick<VorausBedarf, "zustand" | "menge_fehlt">): boolean =>
+  (b.zustand === "jetzt" || b.zustand === "spaeter") && (b.menge_fehlt ?? 0) > 0;
+
+/** Erster Bedarf eines Produkts, der noch fehlt (Liste ist nach Datum sortiert): Ziel des Knopfs in der Produktzeile. */
+export function ersterEinplanbarer<T extends Pick<VorausBedarf, "zustand" | "menge_fehlt" | "datum">>(bedarfe: T[]): T | null {
+  return [...bedarfe].filter(einplanbar).sort((a, b) => (a.datum ?? "").localeCompare(b.datum ?? ""))[0] ?? null;
+}
+
+const wochentag = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+const plusTage = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+/** Samstag oder Sonntag auf den Montag danach (produziert wird Mo–Fr). */
+export function aufWerktag(iso: string): string {
+  const w = wochentag(iso);
+  return w === 6 ? plusTage(iso, 2) : w === 0 ? plusTage(iso, 1) : iso;
+}
+
+/**
+ * Vorgeschlagener Produktionstag: der nächste Werktag nach heute (wie sonst beim Einplanen), aber nicht vor «frühestens»
+ * (sonst hält es nicht bis zum Anlass). Ist der Anlass vor dem nächsten Werktag, heute.
+ */
+export function einplanenTag(b: Pick<VorausBedarf, "fruehestens" | "datum">, heute: string): string {
+  const naechster = aufWerktag(plusTage(heute, 1));
+  if (b.fruehestens && b.fruehestens > naechster) return aufWerktag(b.fruehestens);
+  // Kommt der nächste Werktag erst am oder nach dem Anlass (z. B. Samstag für Sonntag), dann heute (Wochenendarbeit bei Spezialanlässen).
+  return b.datum && naechster >= b.datum ? heute : naechster;
+}
+
+/** Fehlmenge als Vorschlag im Feld «Menge» (Punkt als Dezimaltrenner, ohne Nullen am Ende). */
+export function einplanenMenge(b: Pick<VorausBedarf, "menge_fehlt">): string {
+  const n = Number(b.menge_fehlt ?? 0);
+  return n > 0 ? String(Math.round(n * 1000) / 1000) : "";
+}
+
+// --- Gerichte (Wunsch Dominik 19.12.2026: «Wenn ich einfach Fenchel sehe, weiss ich nicht, wo er hinkommt.») ---
+// Die Datenbank liefert pro Produkt und Bedarf die Gerichte (View vorausplanung_gericht); hier nur zusammengeführt.
+
+export type VorausGericht = { produkt_id: string | null; anlass_id: string | null; service_id: string | null; gerichte: string[] | null };
+
+/** Schlüssel eines Bedarfs: Wellen-Anlass pro Service, Kleinanlass ohne Service. */
+export const bedarfSchluessel = (b: { produkt_id: string | null; anlass_id: string | null; service_id: string | null }) =>
+  `${b.produkt_id}|${b.anlass_id}|${b.service_id ?? ""}`;
+
+export function gerichteNach(zeilen: VorausGericht[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const z of zeilen) m.set(bedarfSchluessel(z), z.gerichte ?? []);
+  return m;
+}
+
+/** Gerichte mehrerer Bedarfe ohne Doppelte, in der Reihenfolge der Bedarfe (nach Datum). */
+export function gerichteVon(bedarfe: Pick<VorausBedarf, "produkt_id" | "anlass_id" | "service_id">[], nach: Map<string, string[]>): string[] {
+  const alle: string[] = [];
+  for (const b of bedarfe) for (const g of nach.get(bedarfSchluessel(b)) ?? []) if (!alle.includes(g)) alle.push(g);
+  return alle;
+}
+
+/** Kurzfassung für die Produktzeile: die ersten Gerichte, Rest als «+ n weitere». */
+export function gerichteKurz(gerichte: string[], max = 3): string | null {
+  if (!gerichte.length) return null;
+  const rest = gerichte.length - max;
+  return gerichte.slice(0, max).join(" · ") + (rest > 0 ? ` · + ${rest} weitere` : "");
+}

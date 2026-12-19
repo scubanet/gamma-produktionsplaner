@@ -13,7 +13,7 @@
 --      spätestens 14.04. (So) → Fr 12.04.
 --   Produkt: fehlt 14 kg, jetzt 4 kg (deckt bis 10.03.), später 10 kg ab 25.03., im Lager 4 kg.
 begin;
-select plan(16);
+select plan(18);
 
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
 -- Die Prüfung läuft auf dem Schema ohne Stammdaten: Produktionssystem SV anlegen, falls es fehlt (Haltbarkeit kommt hier aus lager_tage)
@@ -85,6 +85,20 @@ insert into produktion_aufgabe_anlass (anlass_id, komponente_id, erledigt_am)
   values ('00000000-0000-4000-c000-000000000102', '00000000-0000-4000-c000-000000000011', now());
 select is((select menge_fehlt || ' ' || zustand from vorausplanung('2030-03-04') where anlass = 'Test Anlass B'), '0.000 abgehakt',
   'B im Küchenpass abgehakt: erledigt, nichts fehlt');
+
+-- Gerichte pro Bedarf (vorausplanung_gerichte): Zusatz «(Aufbau +25 %)» fällt weg, dasselbe Gericht steht einmal
+update menuelinie_gericht set bezeichnung = 'Test Hauptgang (Aufbau +25 %)' where id = '00000000-0000-4000-c000-000000000401';
+insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, reihenfolge) values
+  ('00000000-0000-4000-c000-000000000404', '00000000-0000-4000-c000-000000000201', 'Vorspeise', 'Test Hauptgang', 1, 2),
+  ('00000000-0000-4000-c000-000000000405', '00000000-0000-4000-c000-000000000201', 'Dessert', 'Test Beilage', 1, 3);
+insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge) values
+  ('00000000-0000-4000-c000-000000000404', '00000000-0000-4000-c000-000000000011', 'Test Vorausplanung Sauce', 0, 'g', 1),
+  ('00000000-0000-4000-c000-000000000405', '00000000-0000-4000-c000-000000000011', 'Test Vorausplanung Sauce', 0, 'g', 1);
+select is((select array_to_string(gerichte, ' | ') from vorausplanung_gerichte('2030-03-04')
+           where anlass_id = '00000000-0000-4000-c000-000000000101' and service_id is null),
+  'Test Hauptgang | Test Beilage', 'Gerichte A: ohne Aufbau-Zusatz, doppeltes Gericht einmal, Reihenfolge der Menülinie');
+select is((select count(*)::int from vorausplanung_gerichte('2030-03-09') where produkt_id = '00000000-0000-4000-c000-000000000002'), 2,
+  'Ab 09.03. fehlt Anlass C (08.03.): nur A und B');
 
 select * from finish();
 rollback;

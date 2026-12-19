@@ -17,6 +17,10 @@ type Props = {
   einheit: string | null;
   /** Menge der ganzen Zeile zum Anzeigen (z. B. «38.25 kg»), für Termine ohne eigene Menge (Wunsch Dominik 13.12.2026: nie «ganze Menge»). */
   zeileMenge?: string | null;
+  /** Vorschlag für Tag, Menge und Bemerkung (z. B. aus der Vorausplanung); ohne: nächster Werktag, Menge leer. */
+  vorschlag?: { tag?: string; menge?: string; bemerkung?: string };
+  /** Zusätzliche Zeile unter dem Titel, z. B. für welchen Bedarf. */
+  hinweis?: string | null;
   onClose: () => void;
   /** Nach Einplanen oder Löschen: die Seite lädt neu. */
   onGeaendert?: () => void;
@@ -28,14 +32,14 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
  * Produktion einer Zeile auf einen bestimmten Tag einplanen (z. B. nachproduzieren), optional mit Menge.
  * Der Termin erscheint an diesem Tag in «Heute»; abhaken erfasst die Menge als Teilmenge.
  */
-export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, zeileMenge, onClose, onGeaendert }: Props) {
+export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, zeileMenge, vorschlag, hinweis, onClose, onGeaendert }: Props) {
   const alles = zeileMenge && zeileMenge !== "[Menge]" ? `alles (${zeileMenge})` : "alles";
   const [offen, setOffen] = useState(true);
   const heute = heuteZuerich();
   const [termine, setTermine] = useState<Termin[] | undefined>(undefined);
-  const [tag, setTag] = useState(() => naechsterArbeitstag(heute));
-  const [menge, setMenge] = useState("");
-  const [bemerkung, setBemerkung] = useState("");
+  const [tag, setTag] = useState(() => vorschlag?.tag ?? naechsterArbeitstag(heute));
+  const [menge, setMenge] = useState(vorschlag?.menge ?? "");
+  const [bemerkung, setBemerkung] = useState(vorschlag?.bemerkung ?? "");
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -115,6 +119,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
         </>
       }
     >
+      {hinweis ? <p className="pl-small">{hinweis}</p> : null}
       {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
       {meldung ? <Notice role="status" title="Gespeichert">{meldung}</Notice> : null}
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  anlassOptionen, auswahlVon, bedarfTitel, fensterText, knappText, nachProdukt, produkteFuer, tagText, zaehlen,
+  anlassOptionen, auswahlVon, bedarfTitel, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, gerichteKurz, gerichteNach, gerichteVon,
+  knappText, nachProdukt, produkteFuer, tagText, zaehlen,
   type VorausBedarf, type VorausProdukt,
 } from "../lib/vorausplanung";
 
@@ -62,5 +63,42 @@ describe("Vorausplanung", () => {
       bedarf({ anlass_id: "s", anlass: "Spengler Cup", datum: "2026-12-26" }),
     ]);
     expect(o).toEqual([{ value: "s", label: "Spengler Cup (ab 26.12.2026)" }, { value: "w", label: "WEF (ab 12.01.2027)" }]);
+  });
+});
+
+describe("Einplanen aus der Vorausplanung", () => {
+  it("schlägt den nächsten Werktag vor, aber nicht vor frühestens", () => {
+    // Sa 19.12.2026 → Mo 21.12.
+    expect(einplanenTag({ fruehestens: "2026-12-10", datum: "2026-12-28" }, "2026-12-19")).toBe("2026-12-21");
+    // Anlass So 20.12., heute Sa: heute produzieren, nicht erst am Montag
+    expect(einplanenTag({ fruehestens: "2026-12-13", datum: "2026-12-20" }, "2026-12-19")).toBe("2026-12-19");
+    expect(einplanenTag({ fruehestens: null, datum: null }, "2026-12-17")).toBe("2026-12-18");
+    // frühestens Mi 30.12. liegt später
+    expect(einplanenTag({ fruehestens: "2026-12-30", datum: "2027-01-05" }, "2026-12-19")).toBe("2026-12-30");
+    // frühestens auf einem Samstag → Montag
+    expect(einplanenTag({ fruehestens: "2027-01-02", datum: "2027-01-08" }, "2026-12-19")).toBe("2027-01-04");
+  });
+  it("nimmt den ersten Bedarf, der noch fehlt", () => {
+    const b = [
+      { zustand: "gedeckt", menge_fehlt: 0, datum: "2026-12-20" },
+      { zustand: "spaeter", menge_fehlt: 3, datum: "2027-01-10" },
+      { zustand: "jetzt", menge_fehlt: 1.5, datum: "2026-12-27" },
+    ];
+    expect(ersterEinplanbarer(b)?.datum).toBe("2026-12-27");
+    expect(einplanenMenge({ menge_fehlt: 1.2345 })).toBe("1.235");
+    expect(einplanenMenge({ menge_fehlt: 0 })).toBe("");
+  });
+});
+
+describe("Gerichte", () => {
+  it("führt Gerichte der Bedarfe ohne Doppelte zusammen", () => {
+    const nach = gerichteNach([
+      { produkt_id: "p", anlass_id: "a", service_id: null, gerichte: ["Rigatoni", "Salat"] },
+      { produkt_id: "p", anlass_id: "w", service_id: "s1", gerichte: ["Salat", "Suppe"] },
+    ]);
+    const g = gerichteVon([{ produkt_id: "p", anlass_id: "a", service_id: null }, { produkt_id: "p", anlass_id: "w", service_id: "s1" }], nach);
+    expect(g).toEqual(["Rigatoni", "Salat", "Suppe"]);
+    expect(gerichteKurz(g, 2)).toBe("Rigatoni · Salat · + 1 weitere");
+    expect(gerichteKurz([])).toBeNull();
   });
 });
