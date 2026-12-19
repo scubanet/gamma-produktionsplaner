@@ -1,5 +1,6 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Dialog, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
@@ -14,7 +15,7 @@ import { kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { FOTO_BUCKET } from "@/lib/anrichtefoto";
 import {
-  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, mepWer,
+  MEP_KOPF, MEP_KOPF_SPALTEN, gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepOhnePatisserie, mepPatisserieZahl, mepRubriken, mepServices, mepStand, mepWer,
   type MepGericht, type MepKopf, type MepZeile,
 } from "@/lib/mep";
 import { mitnehmenGruppen, type FreieZeile, type Lagerort, type MitnehmenHaken, type MitnehmenZeile } from "@/lib/mitnehmen";
@@ -122,7 +123,9 @@ function Mep() {
   const [haken, setHaken] = useState<Set<string>>(new Set());
   const anfrage = useRef(0);
   const teilWert = sp.get("teil");
-  const teil = teilWert === "mitnehmen" || teilWert === "patisserie" ? teilWert : "mep";
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): kein Teil «Patisserie», Komponenten der Patisserie fehlen in der Mep-Liste.
+  const pat = usePatisserie();
+  const teil = teilWert === "mitnehmen" || (teilWert === "patisserie" && pat.zeigen) ? teilWert : "mep";
   const [beide, setBeide] = useState(false);
   const [mitDaten, setMitDaten] = useState<MitDaten | null>(null);
   const [mitHaken, setMitHaken] = useState<Set<string>>(new Set());
@@ -148,10 +151,11 @@ function Mep() {
   const services = useMemo(() => mepServices(daten?.zeilen ?? []), [daten]);
   const serviceId = services.some((s) => s.id === sp.get("service")) ? (sp.get("service") as string) : services[0]?.id ?? "";
   const service = services.find((s) => s.id === serviceId) ?? null;
+  const gerichte = useMemo(() => mepGerichte(daten?.zeilen ?? [], serviceId), [daten, serviceId]);
   const rubriken = useMemo(() => {
-    const g = mepGerichte(daten?.zeilen ?? [], serviceId);
+    const g = pat.zeigen ? gerichte : mepOhnePatisserie(gerichte);
     return mepRubriken(teil === "patisserie" && !beide ? mepNurPatisserie(g) : g);
-  }, [daten, serviceId, teil, beide]);
+  }, [gerichte, teil, beide, pat.zeigen]);
 
   const mitNeuLaden = useCallback((sid: string) => {
     const nr = ++mitAnfrage.current;
@@ -326,9 +330,10 @@ function Mep() {
               label="Teil der Liste"
               value={teil}
               onChange={(v) => router.replace(adresse(serviceId, v))}
-              options={[{ value: "mep", label: "Mep-Liste" }, { value: "patisserie", label: "Patisserie" }, { value: "mitnehmen", label: "Mitnehmen" }]}
+              options={[{ value: "mep", label: "Mep-Liste" }, ...(pat.zeigen ? [{ value: "patisserie", label: "Patisserie" }] : []), { value: "mitnehmen", label: "Mitnehmen" }]}
             />
           </div>
+          {teil === "mep" || beide ? <PatisserieHinweis anzahl={pat.zeigen ? 0 : mepPatisserieZahl(gerichte)} was={["Komponente", "Komponenten"]} /> : null}
           <div className="pl-grid-2 pl-print-hide">
             {services.length > 1 ? (
               <Select id="mep-service" label="Service" value={serviceId} onChange={wahl} options={services.map((s) => ({ value: s.id, label: `${s.name} · ${formatDatum(s.datum)} · ${s.gaeste ?? "[Gäste]"} Gäste` }))} hint="Mengen und Häkchen gelten für diesen Service; Notizen, Geschirr, Sauce und Garnitur für alle Services derselben Menülinie." />

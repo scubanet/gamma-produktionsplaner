@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, Chip, DataTable, ItemList, Notice, RecipeGroups, SegmentedControl, Select, TextField, Skeleton, EmptyState } from "@/lib/planer";
@@ -108,7 +110,10 @@ function Rezeptbibliothek() {
   }, []);
 
   const rezept = useMemo(() => rezepte?.find((r) => r.slug === slug) ?? rezepte?.[0] ?? null, [rezepte, slug]);
-  const gefunden = useMemo(() => suchen(nachStatus(rezepte ?? [], statusFilter), suche, (r) => [r.name, r.kategorie]), [rezepte, suche, statusFilter]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): Rezepte der Patisserie fehlen in der Liste; ein Link öffnet sie trotzdem.
+  const pat = usePatisserie();
+  const liste = useMemo(() => ohnePatisserie(rezepte ?? [], pat.zeigen, (r) => pat.rezept(r.id)), [rezepte, pat]);
+  const gefunden = useMemo(() => suchen(nachStatus(liste, statusFilter), suche, (r) => [r.name, r.kategorie]), [liste, suche, statusFilter]);
   // Backformen kommen mit den Details; bis sie geladen sind, gelten nur die Standard-Voreinstellungen.
   const backformen = useMemo(
     () => (rezept && details?.schluessel === `${rezept.id}|${rezept.geaendert_am}` ? (details.daten?.backformen ?? []) : []),
@@ -250,6 +255,7 @@ function Rezeptbibliothek() {
       </header>
 
       {fehler ? <Notice role="alert" title="Rezept nicht geladen">{fehler}</Notice> : null}
+      <PatisserieHinweis anzahl={(rezepte?.length ?? 0) - liste.length} was={["Rezept", "Rezepte"]} />
       <p className="pl-small pl-print-hide" role="status">{gespeichert && rezept ? `Rezept «${rezept.name}» gespeichert.` : ""}</p>
 
       <div className={rezept ? "pl-row pl-row--haupt-zuerst" : "pl-row"}>

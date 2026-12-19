@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
+import { gerichtTitel, mepGerichte, mepMenge, mepNurPatisserie, mepOhnePatisserie, mepPatisserieZahl, mepRubriken, mepServices, mepStand, type MepZeile } from "../lib/mep";
 
 const zeile = (x: Partial<MepZeile>): MepZeile => ({
   anlass_id: "a", service_id: "s1", service: "Weihnachtsessen", service_datum: "2026-12-20", gaeste: 153, service_reihenfolge: 1,
@@ -35,6 +35,16 @@ describe("Gerichte und Rubriken", () => {
     const p = mepNurPatisserie(mepGerichte(zeilen, "s1"));
     expect(p.map((g) => g.id)).toEqual(["g1"]);
     expect(p[0].komponenten.map((k) => k.name)).toEqual(["Pickles"]);
+  });
+  it("ohne Patisserie: markierte Komponenten fehlen, Gericht ohne Komponenten bleibt", () => {
+    const g = mepGerichte(zeilen, "s1");
+    const o = mepOhnePatisserie(g);
+    expect(o.map((x) => x.id)).toEqual(["g1", "g2", "g3", "g4"]);
+    expect(o[0].komponenten.map((k) => k.name)).toEqual(["Rindstatar", "Pommery-Senf"]);
+    expect(mepPatisserieZahl(g)).toBe(1);
+    // Gericht nur aus Patisserie fällt weg.
+    const nurPat = mepGerichte([zeile({ linie_gericht_id: "d", gericht: "Dessert", komponente: "Mousse", posten: "Patisserie" })], "s1");
+    expect(mepOhnePatisserie(nurPat)).toEqual([]);
   });
   it("Rubrik aus dem Teil vor dem Doppelpunkt, sonst Gang; Annahme separat", () => {
     expect(mepRubriken(mepGerichte(zeilen, "s1")).map((r) => [r.rubrik, r.gerichte.length])).toEqual([

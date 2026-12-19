@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -72,15 +74,19 @@ export default function Lager() {
     requestAnimationFrame(() => meldungRef.current?.focus());
   };
 
-  const zeilen = useMemo(() => bestandFiltern(daten?.bestand ?? [], { suche, ablauf, lagerart, lagerort: lagerortFilter }), [daten, suche, ablauf, lagerart, lagerortFilter]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): Produkte der Patisserie weglassen, Bestand bleibt gebucht.
+  const pat = usePatisserie();
+  const bestand = useMemo(() => ohnePatisserie(daten?.bestand ?? [], pat.zeigen, (z) => pat.produkt(z.produkt_id)), [daten, pat]);
+  const bedarfAlle = useMemo(() => ohnePatisserie(daten?.bedarf ?? [], pat.zeigen, (z) => pat.produkt(z.produkt_id) || pat.komponente(z.komponente_id)), [daten, pat]);
+  const zeilen = useMemo(() => bestandFiltern(bestand, { suche, ablauf, lagerart, lagerort: lagerortFilter }), [bestand, suche, ablauf, lagerart, lagerortFilter]);
   // Bestand nach Kategorie (Wunsch Dominik 08.12.2026); eine geänderte Kategorie zählt nach dem Nachladen.
   const gruppen = useMemo(() => bestandNachKategorie(zeilen, daten?.kategorien ?? []), [zeilen, daten]);
-  const kpi = kennzahlen(daten?.bestand ?? []);
+  const kpi = kennzahlen(bestand);
   const gewaehlt = wahl ? (daten?.bestand ?? []).find((z) => z.produkt_id === wahl.produktId && z.einheit === wahl.einheit) ?? null : null;
   const beutel = wahl ? einheitenVon(daten?.einheiten ?? [], wahl.produktId, wahl.einheit) : [];
-  const spiele = useMemo(() => bedarfProSpiel(daten?.bedarf ?? []), [daten]);
+  const spiele = useMemo(() => bedarfProSpiel(bedarfAlle), [bedarfAlle]);
   const spielId = spiel || spiele[0]?.serviceId || "";
-  const bedarf = (daten?.bedarf ?? []).filter((z) => z.service_id === spielId);
+  const bedarf = bedarfAlle.filter((z) => z.service_id === spielId);
   const warten = fehler ? "–" : <Skeleton variant="zahl" />;
 
   const bestandSpalten: DataTableColumn[] = [
@@ -166,6 +172,7 @@ export default function Lager() {
 
       <DruckZustand />
       {fehler ? <Notice role="alert" title="Lager nicht geladen">{fehler}</Notice> : null}
+      <PatisserieHinweis anzahl={(daten?.bestand.length ?? 0) - bestand.length} was={["Produkt", "Produkte"]} />
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
 
       <div className="pl-grid-4">
@@ -202,7 +209,7 @@ export default function Lager() {
         />
       </div>
 
-      <Card title="Bestand" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(daten.bestand.length)} Zeilen (Produkt und Einheit), nach Kategorie` : undefined}>
+      <Card title="Bestand" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(bestand.length)} Zeilen (Produkt und Einheit), nach Kategorie` : undefined}>
         {daten ? (
           zeilen.length ? (
             <div className="pl-stack">
@@ -283,7 +290,7 @@ export default function Lager() {
 
       {einlagern ? (
         <EinlagernDialog
-          bedarf={daten?.bedarf ?? []}
+          bedarf={bedarfAlle}
           onClose={() => setEinlagern(false)}
           onErstellt={(text) => {
             melden(text);

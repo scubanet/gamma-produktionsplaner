@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { formatWellenMenge, formatZahl } from "@/lib/format";
@@ -167,7 +169,11 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   // Eine Liste der ganzen Saison nach Kategorie, die Welle steht in der Zeile (Entscheid Dominik 08.12.2026).
   // Dazu Komponenten ohne Welle (noch ohne Systemzuteilung oder nur vor Ort), damit auch sie abgehakt werden können.
   const ohneWelleIds = useMemo(() => new Set((daten?.checkliste ?? []).flatMap((c) => (c.welle_nr === 0 && c.komponente_id ? [c.komponente_id] : []))), [daten]);
-  const zeilen = useMemo(() => passZeilen(wellen, daten?.ohneWelle ?? [], ohneWelleIds), [wellen, daten, ohneWelleIds]);
+  const pat = usePatisserie();
+  const alleZeilen = useMemo(() => passZeilen(wellen, daten?.ohneWelle ?? [], ohneWelleIds), [wellen, daten, ohneWelleIds]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige, Häkchen bleiben gleich.
+  const patIst = (z: PassZeile) => pat.komponente(z.komponenteId);
+  const zeilen = useMemo(() => ohnePatisserie(alleZeilen, pat.zeigen, (z) => pat.komponente(z.komponenteId)), [alleZeilen, pat]);
   const stand = passStand(zeilen, aufgaben);
   const gruppen = nachKategorie(passSuchen(zeilen, aufgaben, filter, suche));
 
@@ -218,6 +224,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
       </header>
 
       {umschalter}
+      <PatisserieHinweis anzahl={ausgeblendet(alleZeilen, pat.zeigen, patIst)} was={["Komponente", "Komponenten"]} />
 
       {fehler ? <Notice role="alert" title="Küchenpass nicht geladen">{fehler}</Notice> : null}
       {daten === null ? <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice> : null}

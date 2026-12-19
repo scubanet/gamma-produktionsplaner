@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -74,6 +76,8 @@ const komponenteAusAdresse = () => (typeof window === "undefined" ? null : new U
 
 const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
 
+const istPat = (z: { posten: string | null }) => postenAus(z.posten) === "Patisserie";
+
 export default function Systemzuteilung() {
   const planen = darf(useStufe(), "planen");
   const [daten, setDaten] = useState<Daten | null>(null);
@@ -116,8 +120,11 @@ export default function Systemzuteilung() {
   }
 
   const hinweise = useMemo(() => hinweiseNachKomponente(daten?.hinweise ?? []), [daten]);
-  const alle = useMemo(() => (daten ? sortieren(daten.zeilen, daten.kategorien) : []), [daten]);
-  const zeilen = useMemo(() => filtern(alle, hinweise, filter, imBedarf?.ids), [alle, hinweise, filter, imBedarf]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): Komponenten der Patisserie weglassen, der Filter «Posten» entfällt.
+  const pat = usePatisserie();
+  const mitPatisserie = useMemo(() => (daten ? sortieren(daten.zeilen, daten.kategorien) : []), [daten]);
+  const alle = useMemo(() => ohnePatisserie(mitPatisserie, pat.zeigen, istPat), [mitPatisserie, pat.zeigen]);
+  const zeilen = useMemo(() => filtern(alle, hinweise, pat.zeigen ? filter : { ...filter, posten: "" }, imBedarf?.ids), [alle, hinweise, filter, imBedarf, pat.zeigen]);
   const anzahl = (pred: (z: Zuteilung) => boolean) => (daten ? formatZahl(alle.filter(pred).length) : fehler ? "–" : <Skeleton variant="zahl" />);
   const hinweisAnzahl = (farbe: string) => (daten ? daten.hinweise.filter((h) => h.farbe === farbe).length : 0);
   const set = (teil: Partial<Filter>) => setFilter((f) => ({ ...f, ...teil }));
@@ -174,6 +181,7 @@ export default function Systemzuteilung() {
     setMeldung(`${formatZahl(u.data.length)} Komponente(n) auf ${posten} gesetzt.`);
     setGewaehlt(new Set());
     neuLaden();
+    pat.neuLaden();
   }
 
   // «Speichern und nächste»: die Zeile nach der bearbeiteten in der gefilterten Liste (Stand vor dem Speichern).
@@ -265,6 +273,7 @@ export default function Systemzuteilung() {
       </header>
 
       {fehler ? <Notice role="alert" title="Systemzuteilung nicht geladen">{fehler}</Notice> : null}
+      <PatisserieHinweis anzahl={ausgeblendet(mitPatisserie, pat.zeigen, istPat)} was={["Komponente", "Komponenten"]} />
 
       <div className="pl-grid-4">
         <KpiTile label="Komponenten ok" value={anzahl((z) => z.status === "ok")} detail="mit Produktionssystem" />
@@ -286,13 +295,13 @@ export default function Systemzuteilung() {
           onChange={(v) => set({ kategorie: v })}
           options={[{ value: "", label: "Alle Kategorien" }, ...(daten?.kategorien ?? []).map((k) => ({ value: k, label: k }))]}
         />
-        <Select
+        {pat.zeigen ? <Select
           id="filter-posten"
           label="Posten"
           value={filter.posten ?? ""}
           onChange={(v) => set({ posten: v === "" ? "" : postenAus(v) })}
           options={[{ value: "", label: "Küche und Patisserie" }, ...POSTEN.map((p) => ({ value: p, label: daten ? `nur ${p} (${formatZahl(alle.filter((z) => postenAus(z.posten) === p).length)})` : `nur ${p}` }))]}
-        />
+        /> : null}
         <Select
           id="filter-hinweis"
           label="Prüfhinweise"

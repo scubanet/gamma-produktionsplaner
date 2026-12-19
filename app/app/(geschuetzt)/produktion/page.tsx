@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { suchen } from "@/lib/suche";
@@ -220,7 +222,8 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     }, (e: Error) => setFehler(fehlerText(e)));
   }, []);
 
-  const alle = useMemo(() => {
+  const pat = usePatisserie();
+  const mitPatisserie = useMemo(() => {
     if (!daten) return [];
     // Mit gewähltem Anlass: Mengen dieses Anlasses aus der Datenbank; Wellen und Start bleiben die der Saison.
     const liste = anlassWahl && daten.listeAnlass ? daten.listeAnlass.filter((x) => x.anlass_id === anlassWahl) : daten.liste;
@@ -228,6 +231,8 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     const roh = linie ? spielZeilen(daten.proSpiel, liste, linie) : saisonZeilen(liste, bedarf);
     return sortieren(mitAufgaben(mitZuteilung(roh, daten.zuteilung, daten.rezepte), fortschritt(aufgaben.values())), sortFeld, richtung);
   }, [daten, linie, anlassWahl, aufgaben, sortFeld, richtung]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige, Mengen der Datenbank bleiben gleich.
+  const alle = useMemo(() => ohnePatisserie(mitPatisserie, pat.zeigen, (z) => pat.komponente(z.komponenteId)), [mitPatisserie, pat]);
   const zeilen = useMemo(
     () => suchen(filtern(alle, { kategorie, status, erledigt, zustaendig }), suche, (z) => [z.komponente, z.kategorie, z.gericht, z.gang, ...z.zustaendige, ...z.produktion, z.lagerung]),
     [alle, kategorie, status, erledigt, zustaendig, suche],
@@ -420,6 +425,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
       </header>
 
       <div className="pl-print-hide">{umschalter}</div>
+      <PatisserieHinweis anzahl={ausgeblendet(mitPatisserie, pat.zeigen, (z) => pat.komponente(z.komponenteId))} was={["Komponente", "Komponenten"]} />
       {fehler ? <Notice role="alert" title="Produktionsliste nicht geladen">{fehler}</Notice> : null}
       {exportFehler ? <Notice role="alert" title="Excel-Export fehlgeschlagen">{exportFehler}</Notice> : null}
       {aktionsFehler ? <Notice role="alert" title="Nicht gespeichert">{aktionsFehler}</Notice> : null}

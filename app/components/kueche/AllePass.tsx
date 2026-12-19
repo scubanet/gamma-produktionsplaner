@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -175,7 +177,10 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
     setHaken((jetzt) => new Map([...jetzt].filter(([k]) => laeuft.current.has(k))));
   }, [daten]);
 
-  const zeilen = useMemo(() => daten?.zeilen ?? [], [daten]);
+  const pat = usePatisserie();
+  const alleZeilen = useMemo(() => daten?.zeilen ?? [], [daten]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige.
+  const zeilen = useMemo(() => ohnePatisserie(alleZeilen, pat.zeigen, (z) => pat.komponente(z.komponenteId)), [alleZeilen, pat]);
   const saisonId = daten?.saison?.id;
   const saisonName = daten?.saison?.name ?? "[Saison]";
   const gruppen = useMemo(() => alleNachKategorie(alleSuchen(zeilen, haken, filter, suche, heute)), [zeilen, haken, filter, suche, heute]);
@@ -227,6 +232,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
       </header>
 
       {umschalter}
+      <PatisserieHinweis anzahl={ausgeblendet(alleZeilen, pat.zeigen, (z) => pat.komponente(z.komponenteId))} />
 
       {fehler ? <Notice role="alert" title="Küchenpass nicht geladen">{fehler}</Notice> : null}
       {daten === undefined && !fehler ? <Skeleton variant="zeile" label="Küchenpass wird geladen" /> : null}

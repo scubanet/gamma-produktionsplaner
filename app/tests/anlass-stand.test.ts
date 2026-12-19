@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, type StandSumme, type StandZeile } from "../lib/anlass-stand";
+import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, summeOhne, type StandSumme, type StandZeile } from "../lib/anlass-stand";
 
 const summe = (x: Partial<StandSumme>): StandSumme => ({
   anlass_id: "a", anlass: "Anlass", datum: "2026-12-20", datum_bis: null, status: "bestaetigt", produktion: "anlass",
@@ -91,5 +91,19 @@ describe("haltbarkeitText", () => {
     expect(haltbarkeitText({ ...basis, stand: "offen", system: [], lagerung: "0–2 °C", haltbarkeit_tage: null })).toBe("0–2 °C · [Haltbarkeit]");
     expect(haltbarkeitText({ ...basis, stand: "zukauf", system: [], lagerung: "TK", haltbarkeit_tage: null })).toBe("TK");
     expect(haltbarkeitText({ ...basis, stand: "offen", system: [], lagerung: null, haltbarkeit_tage: null })).toBeNull();
+  });
+});
+
+describe("Summe ohne Patisserie", () => {
+  it("zählt wie die View, nur über die übrigen Zeilen", () => {
+    const s = summe({ zu_produzieren: 4, produziert: 2, offen: 2, zukauf: 1, herleitung: "DB" });
+    // Von Hand: übrig 1 produziert, 1 offen, 1 Zukauf; weggelassen 2 Patisserie → 1 + 0 + 1 = 2 zu produzieren.
+    const r = summeOhne(s, [zeile("x", "produziert"), zeile("y", "offen"), zeile("z", "zukauf")], 2);
+    expect([r.zu_produzieren, r.produziert, r.teilweise, r.offen, r.zukauf]).toEqual([2, 1, 0, 1, 1]);
+    expect(r.herleitung).toBe("1 produziert + 0 teilweise + 1 offen = 2 Komponenten zu produzieren; nicht gezählt: 0 vor Ort, 0 aus dem Lager, 1 Zukauf; ohne 2 Patisserie");
+  });
+  it("ohne weggelassene Zeilen bleibt die Summe der Datenbank", () => {
+    const s = summe({ zu_produzieren: 1, offen: 1, herleitung: "DB" });
+    expect(summeOhne(s, [zeile("x", "offen")], 0)).toBe(s);
   });
 });

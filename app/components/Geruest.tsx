@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
 import { SchnellsucheKnopf } from "./SchnellsucheKnopf";
+import { PatisserieRahmen, PatisserieSchalter } from "./Patisserie";
 
 const PRODUKT = "Produktionsplaner";
 const KUNDENDRUCK = ["/offerten/druck", "/anlaesse/karte"];
@@ -68,6 +69,7 @@ export function Geruest({ children }: { children: ReactNode }) {
   // Scannen am Handy: eigene Fläche ohne die übrige Navigation (Design System, ScanFlaeche).
   if (sichtbar(stufe, pfad) && (pfad === "/scannen" || pfad.startsWith("/scannen/"))) return <div className="pl-root">{children}</div>;
   return (
+    <PatisserieRahmen>
     <div className="pl-app pl-app--top">
       {/* Auf jeder Seite: Bereiche, wer angemeldet ist, und abmelden. Nach dem Abmelden leitet <Anmeldung> zur Anmeldeseite. */}
       <TopNav
@@ -78,6 +80,8 @@ export function Geruest({ children }: { children: ReactNode }) {
           <>
             {/* Schnellsuche (Cmd/Ctrl+K); «Scannen» sieht nur Packliste und Scan-Fläche und braucht sie nicht. */}
             {stufe !== "scannen" ? <SchnellsucheKnopf stufe={stufe} /> : null}
+            {/* Patisserie ein- oder ausblenden (Dominik 19.12.2026): gilt auf allen Seiten, Wahl im Gerät gemerkt. */}
+            {stufe !== "scannen" ? <PatisserieSchalter /> : null}
             {/* Scannen ist eine eigene Fläche ohne Navigation: Knopf statt Reiter (Menüstruktur 16.12.2026). */}
             {sichtbar(stufe, SCANNEN) ? <Button href={SCANNEN}>Scannen</Button> : null}
             <UserMenu
@@ -105,5 +109,6 @@ export function Geruest({ children }: { children: ReactNode }) {
         )}
       </main>
     </div>
+    </PatisserieRahmen>
   );
 }
