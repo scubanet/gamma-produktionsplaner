@@ -43,6 +43,7 @@ export const GRUPPEN: Gruppe[] = [
       { label: "Leitstand", href: "/" },
       { label: "Produktion", href: "/produktion/" },
       { label: "Vorausplanung", href: "/produktion/vorausplanung/" },
+      { label: "Kontrolle", href: "/produktion/kontrolle/" },
       { label: "Wellen", href: "/produktion/wellen/" },
       { label: "Aufwand", href: "/produktion/aufwand/" },
       { label: "Einkaufsliste", href: "/einkauf/" },

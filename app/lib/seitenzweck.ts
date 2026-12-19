@@ -26,6 +26,6 @@ export const ZWECK: Record<string, string> = {
 };
 
 /** Menüseiten, deren Kopf schon einen eigenen erklärenden Satz hat (pl-sub oder pl-lead). */
-export const MIT_EIGENEM_SATZ = ["/packliste/", "/lager/", "/temperatur/", "/einkauf/morgen/", "/bestellen/", "/produktion/stand/", "/produktion/vorausplanung/", "/heute/routinen/"];
+export const MIT_EIGENEM_SATZ = ["/packliste/", "/lager/", "/temperatur/", "/einkauf/morgen/", "/bestellen/", "/produktion/stand/", "/produktion/vorausplanung/", "/produktion/kontrolle/", "/heute/routinen/"];
 
 export const zweck = (seite: string): string | null => ZWECK[seite] ?? null;

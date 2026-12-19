@@ -15,6 +15,8 @@ import {
   type Auswahl, type VorausBedarf, type VorausProdukt,
 } from "@/lib/vorausplanung";
 
+const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
+
 type Daten = { produkte: VorausProdukt[]; bedarfe: VorausBedarf[] };
 
 async function laden(): Promise<Daten> {
@@ -68,8 +70,9 @@ function Fenster({ p, heute }: { p: VorausProdukt; heute: string }) {
 export default function Vorausplanung() {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [auswahl, setAuswahl] = useState<Auswahl>("jetzt");
-  const [anlassId, setAnlassId] = useState("");
+  // Aus der Kontrolle: ?anlass=… zeigt alle Produkte dieses Anlasses
+  const [auswahl, setAuswahl] = useState<Auswahl>(() => (anlassAusAdresse() ? "alle" : "jetzt"));
+  const [anlassId, setAnlassId] = useState(() => anlassAusAdresse() ?? "");
   const [offen, setOffen] = useState<Set<string>>(new Set());
   const heute = heuteSchweiz();
 
