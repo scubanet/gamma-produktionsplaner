@@ -140,6 +140,20 @@ export function mepNurPatisserie(gerichte: MepGericht[]): MepGericht[] {
     .filter((g) => g.komponenten.length > 0);
 }
 
+/**
+ * Mep-Liste ohne Patisserie (Patisserie ausgeblendet, 19.12.2026): Komponenten der Patisserie fallen weg, ebenso Gerichte,
+ * die nur aus solchen bestehen. Gerichte ohne Komponenten (noch nicht erfasst) bleiben stehen.
+ */
+export function mepOhnePatisserie(gerichte: MepGericht[]): MepGericht[] {
+  return gerichte
+    .map((g) => ({ g, rest: g.komponenten.filter((k) => !k.patisserie) }))
+    .filter(({ g, rest }) => rest.length > 0 || g.komponenten.length === 0)
+    .map(({ g, rest }) => ({ ...g, komponenten: rest }));
+}
+
+/** Wie viele Komponenten der Patisserie in den Gerichten stehen. */
+export const mepPatisserieZahl = (gerichte: MepGericht[]) => gerichte.reduce((n, g) => n + g.komponenten.filter((k) => k.patisserie).length, 0);
+
 const PRAEFIX = /^([^:()]{2,40}):\s+([\s\S]+)$/;
 const ANNAHME = /\s*\(([^()]*Annahme[^()]*)\)\s*$/i;
 

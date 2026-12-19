@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -114,7 +116,10 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
     };
   }, [nachladen]);
 
-  const anlaesse = useMemo(() => passAnlaesse(daten?.zeilen ?? [], heuteZuerich()), [daten]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige.
+  const pat = usePatisserie();
+  const ohnePat = useMemo(() => ohnePatisserie(daten?.zeilen ?? [], pat.zeigen, (z) => pat.komponente(z.komponente_id)), [daten, pat]);
+  const anlaesse = useMemo(() => passAnlaesse(ohnePat, heuteZuerich()), [ohnePat]);
   const anlass = anlaesse.find((a) => a.anlassId === wahl) ?? anlaesse[0] ?? null;
   const kopf = anlass ? daten?.koepfe.get(anlass.anlassId) : undefined;
   const stand = anlass ? anlassStand(anlass, haken) : { erledigt: 0, total: 0 };
@@ -160,6 +165,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
       </header>
 
       {umschalter}
+      <PatisserieHinweis anzahl={ausgeblendet((daten?.zeilen ?? []).filter((z) => z.anlass_id === anlass?.anlassId), pat.zeigen, (z) => pat.komponente(z.komponente_id))} />
 
       {fehler ? <Notice role="alert" title="Kleinanlässe nicht geladen">{fehler}</Notice> : null}
       {daten === undefined && !fehler ? <Skeleton variant="zeile" label="Kleinanlässe werden geladen" /> : null}

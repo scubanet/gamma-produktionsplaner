@@ -1,5 +1,6 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -22,7 +23,7 @@ import { verschiebbar } from "@/lib/verschieben";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
 import { ZuteilenDialog } from "@/components/kueche/ZuteilenDialog";
 import { nurPerson, personText, stammFolge, zuteilungAnwenden, type Mitarbeiter, type PersonTag, type Zuteilung } from "@/lib/tagesplan";
@@ -88,12 +89,6 @@ async function rezeptSlugsLaden(): Promise<Map<string, string>> {
   ]);
   const slug = new Map(rezepte.map((r) => [r.id, r.slug]));
   return new Map(komponenten.flatMap((k) => (k.rezept_id && slug.has(k.rezept_id) ? [[k.id, slug.get(k.rezept_id)!] as const] : [])));
-}
-
-/** Komponenten der Patisserie (komponente.posten, Systemzuteilung). Ändert sich selten: einmal pro Besuch. */
-async function patisserieLaden(): Promise<Set<string>> {
-  const k = await alleSeiten<{ id: string }>((von, bis) => supabase.from("komponente").select("id").eq("posten", "Patisserie").order("id").range(von, bis));
-  return new Set(k.map((x) => x.id));
 }
 
 /** Stammliste Produktion (Personen zum Zuteilen). Ändert sich selten: einmal pro Besuch. */
@@ -175,8 +170,11 @@ export default function Heute() {
   const [verschieben, setVerschieben] = useState<{ titel: string; zeilen: TagesZeile[] } | null>(null);
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
-  const [posten, setPosten] = useState<PostenWahl>(postenStart);
-  const [patisserie, setPatisserie] = useState<Set<string>>(() => new Set());
+  const [postenWahl, setPosten] = useState<PostenWahl>(postenStart);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile, 19.12.2026): die Liste zeigt nur die Küche, die Auswahl «Posten» entfällt.
+  const pat = usePatisserie();
+  const patisserie = pat.kennung.komponenten;
+  const posten: PostenWahl = pat.zeigen ? postenWahl : "kueche";
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
   const [summen, setSummen] = useState<Map<string, BuendelSumme>>(() => new Map());
   const [zuteilung, setZuteilung] = useState<Map<string, Zuteilung>>(() => new Map());
@@ -197,7 +195,6 @@ export default function Heute() {
   // Rezepte einmal laden; fehlt etwas, steht einfach kein Knopf «Rezept».
   useEffect(() => {
     rezeptSlugsLaden().then(setRezeptSlugs, () => undefined);
-    patisserieLaden().then(setPatisserie, () => undefined);
     mitarbeiterLaden().then(setMitarbeiter, () => undefined);
   }, []);
 
@@ -550,7 +547,7 @@ export default function Heute() {
           }}
           options={[{ value: "person", label: "Nach Person" }, { value: "bereich", label: "Nach Bereich" }]}
         />
-        <SegmentedControl
+        {pat.zeigen ? <SegmentedControl
           label="Posten"
           value={posten}
           onChange={(v) => {
@@ -563,7 +560,7 @@ export default function Heute() {
             }
           }}
           options={POSTEN_OPTIONEN}
-        />
+        /> : null}
         {zuteilung.size || person ? (
           <Select
             id="heute-person"
@@ -596,6 +593,7 @@ export default function Heute() {
       ) : null}
       {fehler ? <Notice role="alert" title="Tagesliste nicht geladen">{fehler}</Notice> : null}
       {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Tagesliste wird geladen" /> : null}
+      {zeilen && !pat.zeigen ? <PatisserieHinweis anzahl={zeilen.filter((z) => istPatisserie(z, patisserie)).length} /> : null}
       {sicht && !sicht.length ? <p className="pl-muted" role="status">Für {formatDatum(tag)} steht {posten === "alle" ? "" : `für ${posten === "patisserie" ? "die Patisserie" : "die Küche"} `}nichts an.</p> : null}
 
       {sicht?.length ? (

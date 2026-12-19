@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Meldezeile, Notice, SegmentedControl, Select, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -29,7 +31,10 @@ async function laden(): Promise<LagerZeile[]> {
  */
 export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
   const heute = heuteZuerich();
-  const [zeilen, setZeilen] = useState<LagerZeile[] | undefined>(undefined);
+  const [alleZeilen, setZeilen] = useState<LagerZeile[] | undefined>(undefined);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige.
+  const pat = usePatisserie();
+  const zeilen = useMemo(() => (alleZeilen ? ohnePatisserie(alleZeilen, pat.zeigen, (z) => pat.komponente(z.komponente_id)) : undefined), [alleZeilen, pat]);
   const [fehler, setFehler] = useState<string | null>(null);
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
   const [filter, setFilter] = useState<PassFilter>("offen");
@@ -121,6 +126,7 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
       </header>
 
       {umschalter}
+      <PatisserieHinweis anzahl={ausgeblendet(alleZeilen ?? [], pat.zeigen, (z) => pat.komponente(z.komponente_id))} />
 
       {fehler ? <Notice role="alert" title="Lagerproduktion nicht geladen">{fehler}</Notice> : null}
       {zeilen === undefined && !fehler ? <Skeleton variant="zeile" label="Lagerproduktion wird geladen" /> : null}

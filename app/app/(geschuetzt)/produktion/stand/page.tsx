@@ -2,6 +2,7 @@
 
 // Stand pro Anlass (Wunsch Dominik 10.12.2026): pro Anlass auf einen Blick, was produziert ist und was noch produziert
 // werden muss. Zahlen und Herleitung aus den Views anlass_produktionsstand(_summe); abgehakt wird weiter im Küchenpass.
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -14,7 +15,7 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf,
+  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf, summeOhne,
   type StandSumme, type StandZeile,
 } from "@/lib/anlass-stand";
 
@@ -72,7 +73,25 @@ export default function StandProAnlass() {
   }, []);
   useEffect(neuLaden, [neuLaden]);
 
-  const anlaesse = useMemo(() => (daten ? anlaesseFuer(daten.summen, auswahl === "alle") : []), [daten, auswahl]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): Zeilen weglassen und die Summe pro Anlass gleich wie die Datenbank neu zählen.
+  const pat = usePatisserie();
+  const sicht = useMemo(() => {
+    if (!daten || pat.zeigen) return daten ? { ...daten, weg: 0 } : null;
+    let weg = 0;
+    const zeilen = new Map<string, StandZeile[]>();
+    for (const [id, liste] of daten.zeilen) {
+      const rest = liste.filter((z) => !pat.komponente(z.komponente_id));
+      zeilen.set(id, rest);
+    }
+    const summen = daten.summen.map((x) => {
+      const alle = daten.zeilen.get(x.anlass_id ?? "") ?? [];
+      const rest = zeilen.get(x.anlass_id ?? "") ?? [];
+      return summeOhne(x, rest, alle.length - rest.length);
+    });
+    for (const x of anlaesseFuer(summen, auswahl === "alle")) weg += (daten.zeilen.get(x.anlass_id ?? "")?.length ?? 0) - (zeilen.get(x.anlass_id ?? "")?.length ?? 0);
+    return { summen, zeilen, weg };
+  }, [daten, pat, auswahl]);
+  const anlaesse = useMemo(() => (sicht ? anlaesseFuer(sicht.summen, auswahl === "alle") : []), [sicht, auswahl]);
 
   return (
     <>
@@ -102,6 +121,7 @@ export default function StandProAnlass() {
         />
       </div>
 
+      <PatisserieHinweis anzahl={sicht?.weg ?? 0} was={["Komponente", "Komponenten"]} />
       {fehler ? <Notice role="alert" title="Stand nicht geladen">{fehler}</Notice> : null}
 
       {!daten && !fehler ? <Skeleton variant="zeile" rows={6} label="Stand wird geladen" /> : null}
@@ -111,7 +131,7 @@ export default function StandProAnlass() {
       ) : null}
 
       {anlaesse.map((s) => {
-        const gruppen = gruppieren(daten?.zeilen.get(s.anlass_id!) ?? []);
+        const gruppen = gruppieren(sicht?.zeilen.get(s.anlass_id!) ?? []);
         const nicht = nichtProduziertText(s);
         return (
           <details
