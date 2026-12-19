@@ -150,3 +150,20 @@ export function haltbarkeitText(z: StandZeile): string | null {
   else if (eigen && teile.length) teile.push("[Haltbarkeit]");
   return teile.length ? teile.join(" · ") : null;
 }
+
+/**
+ * Summe eines Anlasses ohne die ausgeblendeten Zeilen (Patisserie ausgeblendet, 19.12.2026). Zählt genau wie die View
+ * anlass_produktionsstand_summe, nur über die übrigen Zeilen; die Herleitung nennt, was weggelassen ist.
+ */
+export function summeOhne(s: StandSumme, zeilen: Pick<StandZeile, "stand">[], weg: number): StandSumme {
+  if (!weg) return s;
+  const n = (st: string) => zeilen.filter((z) => z.stand === st).length;
+  const produziert = n("produziert"), teilweise = n("teilweise"), offen = n("offen");
+  const vor_ort = n("vor_ort"), lager = n("lager"), zukauf = n("zukauf");
+  const zu = produziert + teilweise + offen;
+  return {
+    ...s,
+    zu_produzieren: zu, produziert, teilweise, offen, vor_ort, lager, zukauf,
+    herleitung: `${produziert} produziert + ${teilweise} teilweise + ${offen} offen = ${zu} Komponenten zu produzieren; nicht gezählt: ${vor_ort} vor Ort, ${lager} aus dem Lager, ${zukauf} Zukauf; ohne ${weg} Patisserie`,
+  };
+}

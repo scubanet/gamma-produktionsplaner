@@ -3,6 +3,8 @@
 // Vorausplanung (Wunsch Dominik 19.12.2026): pro Produkt über alle kommenden Anlässe, was noch zu produzieren ist und was
 // heute schon produziert werden kann, mit Zeitfenster aus Haltbarkeit und Vorlauf. Zahlen und Herleitung aus den Views
 // vorausplanung_uebersicht und vorausplanung_bedarf; eingeplant wird weiter über «Heute», Stand und Küchenpass.
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -87,10 +89,18 @@ export default function Vorausplanung() {
   }, []);
   useEffect(neuLaden, [neuLaden]);
 
-  const bedarfe = useMemo(() => nachProdukt(daten?.bedarfe ?? []), [daten]);
-  const zahlen = useMemo(() => zaehlen(daten?.produkte ?? []), [daten]);
-  const anlaesse = useMemo(() => anlassOptionen(daten?.bedarfe ?? []), [daten]);
-  const liste = useMemo(() => (daten ? produkteFuer(daten.produkte, auswahl, anlassId, bedarfe) : []), [daten, auswahl, anlassId, bedarfe]);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): Produkte der Patisserie weglassen; Mengen rechnet weiter die Datenbank.
+  const pat = usePatisserie();
+  const produkte = useMemo(() => ohnePatisserie(daten?.produkte ?? [], pat.zeigen, (p) => pat.produkt(p.produkt_id)), [daten, pat]);
+  const bedarfListe = useMemo(() => ohnePatisserie(daten?.bedarfe ?? [], pat.zeigen, (b) => pat.produkt(b.produkt_id)), [daten, pat]);
+  const bedarfe = useMemo(() => nachProdukt(bedarfListe), [bedarfListe]);
+  const zahlen = useMemo(() => zaehlen(produkte), [produkte]);
+  const anlaesse = useMemo(() => anlassOptionen(bedarfListe), [bedarfListe]);
+  const liste = useMemo(() => (daten ? produkteFuer(produkte, auswahl, anlassId, bedarfe) : []), [daten, produkte, auswahl, anlassId, bedarfe]);
+  const weg = useMemo(
+    () => (daten && !pat.zeigen ? produkteFuer(daten.produkte, auswahl, anlassId, nachProdukt(daten.bedarfe)).length - liste.length : 0),
+    [daten, pat.zeigen, auswahl, anlassId, liste],
+  );
 
   return (
     <>
@@ -127,6 +137,7 @@ export default function Vorausplanung() {
         <Select label="Anlass" value={anlassId} onChange={setAnlassId} options={[{ value: "", label: "Alle Anlässe" }, ...anlaesse]} />
       </div>
 
+      <PatisserieHinweis anzahl={weg} was={["Produkt", "Produkte"]} />
       {fehler ? <Notice role="alert" title="Vorausplanung nicht geladen">{fehler}</Notice> : null}
       {!daten && !fehler ? <Skeleton variant="zeile" rows={8} label="Vorausplanung wird gerechnet" /> : null}
       {daten && !liste.length ? (

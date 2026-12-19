@@ -1,5 +1,7 @@
 "use client";
 
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Card, Checkbox, DataTable, Dialog, KpiTile, Notice, SegmentedControl, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -87,8 +89,12 @@ export default function Wellen() {
   const u = daten?.uebersicht ?? null;
   const hatPlan = (u?.plan_wellen ?? 0) > 0;
   const zeigt = ansicht || (hatPlan ? "plan" : "vorschlag");
-  const planWellen = planNachWelle(daten?.plan ?? []);
-  const vorschlagWellen = vorschlagNachTag(daten?.vorschlag ?? []);
+  // Patisserie ausgeblendet (Knopf in der Kopfzeile): nur die Anzeige; Wellen und Mengen rechnet weiter die Datenbank.
+  const pat = usePatisserie();
+  const patIst = (z: { komponente_id: string | null }) => pat.komponente(z.komponente_id);
+  const planWellen = planNachWelle(ohnePatisserie(daten?.plan ?? [], pat.zeigen, patIst));
+  const vorschlagWellen = vorschlagNachTag(ohnePatisserie(daten?.vorschlag ?? [], pat.zeigen, patIst));
+  const patWeg = ausgeblendet(zeigt === "plan" ? daten?.plan ?? [] : daten?.vorschlag ?? [], pat.zeigen, patIst);
 
   async function uebernehmen() {
     if (!u?.saison_id) return;
@@ -247,6 +253,7 @@ export default function Wellen() {
             </div>
           ) : null}
 
+          <PatisserieHinweis anzahl={patWeg} />
           {zeigt === "plan"
             ? planWellen.map((w) => (
                 <Card
