@@ -1164,6 +1164,48 @@ export type Database = {
           },
         ]
       }
+      besetzung: {
+        Row: {
+          beginn: string
+          bemerkung: string | null
+          ende: string
+          erfasst_am: string
+          erfasst_von: string | null
+          mitarbeiter_id: string
+          pause_min: number
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          beginn: string
+          bemerkung?: string | null
+          ende: string
+          erfasst_am?: string
+          erfasst_von?: string | null
+          mitarbeiter_id: string
+          pause_min: number
+          tag: string
+        }
+        Update: {
+          beginn?: string
+          bemerkung?: string | null
+          ende?: string
+          erfasst_am?: string
+          erfasst_von?: string | null
+          mitarbeiter_id?: string
+          pause_min?: number
+          tag?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "besetzung_mitarbeiter_id_fkey"
+            columns: ["mitarbeiter_id"]
+            isOneToOne: false
+            referencedRelation: "mitarbeiter"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bestell_position: {
         Row: {
           artikel_id: string | null
@@ -4223,6 +4265,46 @@ export type Database = {
           },
         ]
       }
+      mitarbeiter: {
+        Row: {
+          aktiv: boolean
+          art: string
+          beginn: string
+          bemerkung: string | null
+          ende: string
+          id: string
+          name: string
+          pause_min: number
+          posten: string
+          reihenfolge: number
+        }
+        ComputedFields: never
+        Insert: {
+          aktiv?: boolean
+          art?: string
+          beginn?: string
+          bemerkung?: string | null
+          ende?: string
+          id?: string
+          name: string
+          pause_min?: number
+          posten?: string
+          reihenfolge?: number
+        }
+        Update: {
+          aktiv?: boolean
+          art?: string
+          beginn?: string
+          bemerkung?: string | null
+          ende?: string
+          id?: string
+          name?: string
+          pause_min?: number
+          posten?: string
+          reihenfolge?: number
+        }
+        Relationships: []
+      }
       offener_punkt: {
         Row: {
           erledigt: boolean
@@ -6570,6 +6652,39 @@ export type Database = {
         }
         Relationships: []
       }
+      tageszuteilung: {
+        Row: {
+          erfasst_am: string
+          erfasst_von: string | null
+          mitarbeiter_id: string
+          schluessel: string
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          mitarbeiter_id: string
+          schluessel: string
+          tag: string
+        }
+        Update: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          mitarbeiter_id?: string
+          schluessel?: string
+          tag?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tageszuteilung_mitarbeiter_id_fkey"
+            columns: ["mitarbeiter_id"]
+            isOneToOne: false
+            referencedRelation: "mitarbeiter"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teilproduktion: {
         Row: {
           anlass_id: string | null
@@ -8611,6 +8726,43 @@ export type Database = {
             referencedColumns: ["komponente_id"]
           },
         ]
+      }
+      besetzung_tag: {
+        Row: {
+          arbeit_min: number | null
+          art: string | null
+          beginn: string | null
+          bemerkung: string | null
+          ende: string | null
+          herleitung: string | null
+          mitarbeiter_id: string | null
+          name: string | null
+          pause_min: number | null
+          posten: string | null
+          reihenfolge: number | null
+          tag: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "besetzung_mitarbeiter_id_fkey"
+            columns: ["mitarbeiter_id"]
+            isOneToOne: false
+            referencedRelation: "mitarbeiter"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      besetzung_tag_summe: {
+        Row: {
+          arbeit_min: number | null
+          herleitung: string | null
+          personen: number | null
+          posten: string | null
+          tag: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       betrieb_mit_faktor: {
         Row: {
@@ -14813,6 +14965,10 @@ export type Database = {
         Args: { p_gebinde: string; p_kiste: string }
         Returns: Json
       }
+      besetzung_kopieren: {
+        Args: { p_nach: string; p_von: string }
+        Returns: number
+      }
       bestell_personen: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -15344,6 +15500,24 @@ export type Database = {
           titel: string
           welle_nr: number
           zustaendig: string
+        }[]
+      }
+      tagesplan: { Args: { p_tag?: string }; Returns: Json }
+      tagesplan_personen: {
+        Args: { p_tag: string; p_zeilen: Json }
+        Returns: {
+          arbeit_min: number
+          art: string
+          da: boolean
+          frei_min: number
+          herleitung: string
+          hinweis: string
+          mitarbeiter_id: string
+          name: string
+          ohne_zeit: number
+          posten: string
+          zeilen: number
+          zugeteilt_min: number
         }[]
       }
       teilproduktion_erfassen: {

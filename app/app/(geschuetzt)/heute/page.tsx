@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Checkbox, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
+import { Button, Checkbox, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import * as Warteschlange from "@/lib/haken-warteschlange";
@@ -24,9 +24,12 @@ import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { ZuteilenDialog } from "@/components/kueche/ZuteilenDialog";
+import { nurPerson, personText, stammFolge, zuteilungAnwenden, type Mitarbeiter, type PersonTag, type Zuteilung } from "@/lib/tagesplan";
 
 const GRUPPIERUNG_SPEICHER = "gamma.heute.gruppierung";
 const POSTEN_SPEICHER = "gamma.heute.posten";
+const PERSON_SPEICHER = "gamma.heute.person";
 const MELDE_DAUER = 6000;
 
 /** Meldung unten; z fehlt bei «Meine Aufgaben» (dort ohne Rückgängig); b beim Sammel-Häkchen einer Gruppe. */
@@ -45,22 +48,36 @@ async function tageslisteLaden(tag: string) {
   return r.error && istZeitlimit(r.error) ? supabase.rpc("tagesliste", { p_tag: tag }) : r;
 }
 
-type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: string } | null; summen: Map<string, BuendelSumme> };
+type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: string } | null; summen: Map<string, BuendelSumme>; zuteilung: Map<string, Zuteilung>; personen: PersonTag[] };
 
 /**
  * Tagesliste und Totale in einem Aufruf: tagesliste_mit_summen rechnet die Liste nur einmal (Migration 20261212155408,
  * halbe Last gegenüber zwei Aufrufen). Fehlt die Funktion (älterer Datenbankstand), die zwei bisherigen Aufrufe.
  */
 async function heuteLaden(tag: string): Promise<Geladen> {
+  // Tagesplan = dieselbe Liste mit Summen, dazu Zuteilung und Stunden pro Person (Migration 20261219093700). Fehlt er, die bisherige Liste.
+  let p = await supabase.rpc("tagesplan", { p_tag: tag });
+  if (p.error && istZeitlimit(p.error)) p = await supabase.rpc("tagesplan", { p_tag: tag });
+  if (p.error?.code !== "PGRST202") {
+    if (p.error) return { data: null, error: p.error, summen: new Map(), zuteilung: new Map(), personen: [] };
+    const d = (p.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[]; zuteilung?: Zuteilung[]; personen?: PersonTag[] };
+    return {
+      data: ohnePackliste(d.zeilen ?? []),
+      error: null,
+      summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])),
+      zuteilung: new Map((d.zuteilung ?? []).map((x) => [x.schluessel, x])),
+      personen: d.personen ?? [],
+    };
+  }
   let r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
   if (r.error && istZeitlimit(r.error)) r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
   if (r.error?.code === "PGRST202") {
     const [z, summen] = await Promise.all([tageslisteLaden(tag), summenLaden(tag)]);
-    return { data: z.data ? ohnePackliste(z.data) : z.data, error: z.error, summen };
+    return { data: z.data ? ohnePackliste(z.data) : z.data, error: z.error, summen, zuteilung: new Map(), personen: [] };
   }
-  if (r.error) return { data: null, error: r.error, summen: new Map() };
+  if (r.error) return { data: null, error: r.error, summen: new Map(), zuteilung: new Map(), personen: [] };
   const d = (r.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[] };
-  return { data: ohnePackliste(d.zeilen ?? []), error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])) };
+  return { data: ohnePackliste(d.zeilen ?? []), error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])), zuteilung: new Map(), personen: [] };
 }
 
 /** Rezept je Komponente (komponente.rezept_id → rezept.slug), für den Knopf «Rezept». Ändert sich selten: einmal pro Besuch. */
@@ -77,6 +94,20 @@ async function rezeptSlugsLaden(): Promise<Map<string, string>> {
 async function patisserieLaden(): Promise<Set<string>> {
   const k = await alleSeiten<{ id: string }>((von, bis) => supabase.from("komponente").select("id").eq("posten", "Patisserie").order("id").range(von, bis));
   return new Set(k.map((x) => x.id));
+}
+
+/** Stammliste Produktion (Personen zum Zuteilen). Ändert sich selten: einmal pro Besuch. */
+async function mitarbeiterLaden(): Promise<Mitarbeiter[]> {
+  const r = await supabase.from("mitarbeiter").select("*").order("reihenfolge").order("name");
+  return r.error ? [] : [...r.data].sort(stammFolge);
+}
+
+function personStart(): string {
+  try {
+    return window.localStorage.getItem(PERSON_SPEICHER) ?? "";
+  } catch {
+    return "";
+  }
 }
 
 function postenStart(): PostenWahl {
@@ -148,6 +179,11 @@ export default function Heute() {
   const [patisserie, setPatisserie] = useState<Set<string>>(() => new Set());
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
   const [summen, setSummen] = useState<Map<string, BuendelSumme>>(() => new Map());
+  const [zuteilung, setZuteilung] = useState<Map<string, Zuteilung>>(() => new Map());
+  const [personen, setPersonen] = useState<PersonTag[]>([]);
+  const [mitarbeiter, setMitarbeiter] = useState<Mitarbeiter[]>([]);
+  const [person, setPerson] = useState<string>(personStart);
+  const [zuteilen, setZuteilen] = useState<{ titel: string; zeilen: TagesZeile[]; aktuell: string | null } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [melde, setMelde] = useState<Melde | null>(null);
   const [wartet, setWartet] = useState(0);
@@ -162,6 +198,7 @@ export default function Heute() {
   useEffect(() => {
     rezeptSlugsLaden().then(setRezeptSlugs, () => undefined);
     patisserieLaden().then(setPatisserie, () => undefined);
+    mitarbeiterLaden().then(setMitarbeiter, () => undefined);
   }, []);
 
   // Mehrere Tage: drucken, sobald alle Listen da sind; danach wieder die Liste des gewählten Tags.
@@ -186,6 +223,8 @@ export default function Heute() {
       return heuteLaden(fuer).then((r) => {
         if (r.error) return setFehler(fehlerText(r.error));
         setSummen(r.summen);
+        setZuteilung(r.zuteilung);
+        setPersonen(r.personen);
         setFehler(null);
         // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
         // Häkchen, die ohne Netz gemerkt sind, überlagern den geladenen Stand, bis sie nachgesendet sind.
@@ -304,6 +343,8 @@ export default function Heute() {
     if (neu !== tag) {
       setZeilen(undefined);
       setSummen(new Map());
+      setZuteilung(new Map());
+      setPersonen([]);
     }
     setTag(neu);
     window.history.replaceState(null, "", neu === heute ? "/heute/" : tageslisteHref(neu));
@@ -311,13 +352,14 @@ export default function Heute() {
 
   function drucken() {
     const alt = document.title;
-    document.title = `${druckTitel(tag)}${postenTitel(posten)}`;
+    document.title = `${druckTitel(tag)}${postenTitel(posten)}${person ? ` · ${person}` : ""}`;
     window.addEventListener("afterprint", () => (document.title = alt), { once: true });
     window.print();
   }
 
   // Posten-Filter: nur die Anzeige, Häkchen und Laden bleiben gleich.
-  const sicht = useMemo(() => (zeilen ? nachPosten(zeilen, posten, patisserie) : undefined), [zeilen, posten, patisserie]);
+  // Zuteilung des Tages vor «zuständig»; mit gewählter Person nur deren Zeilen (ihr Zettel).
+  const sicht = useMemo(() => (zeilen ? nachPosten(nurPerson(zuteilungAnwenden(zeilen, zuteilung), person, zuteilung), posten, patisserie) : undefined), [zeilen, zuteilung, person, posten, patisserie]);
   const gruppen = useMemo(() => gruppieren(sicht ?? [], nach), [sicht, nach]);
   const s = stand(sicht ?? []);
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
@@ -373,6 +415,11 @@ export default function Heute() {
             {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
           </div>
         )}
+        {planen ? (
+          <button type="button" className="pl-pass__rezept" onClick={() => setZuteilen({ titel: imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel, zeilen: [z], aktuell: zuteilung.get(z.schluessel)?.name ?? null })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} zuteilen`}>
+            {zuteilung.get(z.schluessel)?.name ?? "Zuteilen"}
+          </button>
+        ) : null}
         {planen && verschiebbar(z) ? (
           <button type="button" className="pl-pass__rezept" onClick={() => setVerschieben({ titel: z.titel, zeilen: [z] })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} auf einen späteren Tag verschieben`}>
             Verschieben
@@ -432,6 +479,13 @@ export default function Heute() {
             {rezeptKnopf(b.schluessel, b.titel, rezeptSlugVon(b.zeilen[0], rezeptSlugs))}
           </div>
         )}
+        {planen ? (
+          <div className="pl-actions pl-print-hide">
+            <Button onClick={() => setZuteilen({ titel: b.titel, zeilen: b.zeilen, aktuell: null })} ariaLabel={`${b.titel} für alle Anlässe zuteilen`}>
+              Alle zuteilen
+            </Button>
+          </div>
+        ) : null}
         {planen && b.zeilen.filter(verschiebbar).length > 1 ? (
           <div className="pl-actions pl-print-hide">
             <Button onClick={() => setVerschieben({ titel: b.titel, zeilen: b.zeilen.filter(verschiebbar) })} ariaLabel={`${b.titel} für alle offenen Anlässe verschieben`}>
@@ -461,6 +515,7 @@ export default function Heute() {
           </div>
         ) : null}
         <div className="pl-actions pl-actions--unten pl-print-hide">
+          <Button href={`/heute/besetzung/?tag=${tag}`}>Besetzung</Button>
           <Button href="/heute/routinen/">Routinen</Button>
           <Button href="/einkauf/morgen/">Einkauf morgen</Button>
           <Button icon="print" onClick={drucken} disabled={!zeilen}>Drucken / PDF</Button>
@@ -509,7 +564,26 @@ export default function Heute() {
           }}
           options={POSTEN_OPTIONEN}
         />
+        {zuteilung.size || person ? (
+          <Select
+            id="heute-person"
+            label="Person"
+            value={person}
+            onChange={(v) => {
+              setPerson(v);
+              try {
+                window.localStorage.setItem(PERSON_SPEICHER, v);
+              } catch {
+                // Ohne Speicher gilt die Wahl bis zum Neuladen.
+              }
+            }}
+            options={[{ value: "", label: "Alle Personen" }, ...[...new Set([...zuteilung.values()].map((x) => x.name)), person].filter(Boolean).filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a.localeCompare(b, "de-CH")).map((n) => ({ value: n, label: n }))]}
+            hint="Nur die Zeilen, die dieser Person zugeteilt sind, z. B. als Zettel zum Drucken."
+          />
+        ) : null}
       </div>
+
+      {personen.length ? <Tagesbesetzung personen={personen} tag={tag} /> : null}
 
       <KontrolleKurz aktiv={tag === heute} />
       <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
@@ -584,6 +658,23 @@ export default function Heute() {
           zeileMenge={mengeVon(einplanen.z)}
           onClose={() => setEinplanen(null)}
           onGeaendert={() => void laden(tag)}
+        />
+      ) : null}
+
+      {zuteilen ? (
+        <ZuteilenDialog
+          key={zuteilen.zeilen.map((z) => z.schluessel).join(",")}
+          tag={tag}
+          titel={zuteilen.titel}
+          zeilen={zuteilen.zeilen}
+          aktuell={zuteilen.aktuell}
+          mitarbeiter={mitarbeiter}
+          personen={personen}
+          onClose={() => setZuteilen(null)}
+          onZugeteilt={(text) => {
+            melden({ art: "ok", text, an: false });
+            void laden(tag);
+          }}
         />
       ) : null}
 
@@ -691,7 +782,7 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
     setLaedt(false);
     const f = r.find((x) => x.error);
     if (f?.error) return setFehler(fehlerText(f.error));
-    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: r[i].data ?? [], summen: r[i].summen })));
+    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: zuteilungAnwenden(r[i].data ?? [], r[i].zuteilung), summen: r[i].summen })));
   }
 
   return (
@@ -717,5 +808,31 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
       <Checkbox label="Samstag und Sonntag je als eigene Liste (Wochenendeinsatz)" checked={mitWochenende} onChange={(e) => setMitWochenende((e as { target: HTMLInputElement }).target.checked)} />
       <p className="pl-small" role="status">{"fehler" in tage ? tage.fehler : `${tage.length} ${tage.length === 1 ? "Liste" : "Listen"}: ${tage.map(tagKurz).join(", ")}`}</p>
     </Dialog>
+  );
+}
+
+/** Wer an dem Tag da ist und wie viel zugeteilt ist; zu viel ist nur ein Hinweis (info). Zeit aus Rezept bzw. Routine. */
+function Tagesbesetzung({ personen, tag }: { personen: PersonTag[]; tag: string }) {
+  return (
+    <section className="pl-print-hide" aria-label="Besetzung und Zuteilung">
+      <h2 className="pl-section-title">Besetzung {formatDatum(tag)}</h2>
+      <DataTable
+        columns={[
+          { key: "name", label: "Person", subKey: "unter" },
+          { key: "stand", label: "Zugeteilt" },
+          { key: "hinweis", label: "Hinweis", render: (row) => (row.hinweis ? <StatusPill status="info">{row.hinweis as string}</StatusPill> : null) },
+          { key: "herleitung", label: "Herleitung", detail: true, render: (row) => <span className="pl-small">{row.herleitung as string}</span> },
+        ]}
+        rows={personen.map((p) => ({
+          id: p.mitarbeiter_id,
+          name: p.name,
+          unter: [p.posten, p.art === "freelancer" ? "Freelancer" : null].filter(Boolean).join(" · "),
+          stand: personText(p),
+          hinweis: p.hinweis,
+          herleitung: p.herleitung,
+        }))}
+      />
+      <p className="pl-small">Zeiten pro Aufgabe kommen aus dem Rezept oder der Routine und sind oft noch geschätzt.</p>
+    </section>
   );
 }
