@@ -8737,6 +8737,16 @@ export type Database = {
           },
         ]
       }
+      etikett_haltbarkeit: {
+        Row: {
+          haltbarkeit_tage: number | null
+          herleitung: string | null
+          komponente_id: string | null
+          quelle: string | null
+          standard_kurz: boolean | null
+        }
+        Relationships: []
+      }
       etikett_kiste: {
         Row: {
           anlass: string | null
