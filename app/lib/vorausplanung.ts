@@ -188,14 +188,21 @@ export function aufWerktag(iso: string): string {
 }
 
 /**
- * Vorgeschlagener Produktionstag: der nächste Werktag nach heute (wie sonst beim Einplanen), aber nicht vor «frühestens»
- * (sonst hält es nicht bis zum Anlass). Ist der Anlass vor dem nächsten Werktag, heute.
+ * Vorgeschlagener Produktionstag: der nächste Werktag nach heute (wie sonst beim Einplanen), aber
+ *  - nicht nach dem spätesten Produktionstag (sonst meldet die Kontrolle den eigenen Vorschlag als «zu spät eingeplant»;
+ *    Befund Code-Review 19.12.2026). Ist der späteste Tag heute oder schon vorbei: heute («so bald wie möglich»).
+ *  - nicht vor «frühestens» (sonst hält es nicht bis zum Anlass). Das geht vor, wenn sich beides widerspricht.
+ * Ist der Anlass vor dem nächsten Werktag, heute.
  */
-export function einplanenTag(b: Pick<VorausBedarf, "fruehestens" | "datum">, heute: string): string {
-  const naechster = aufWerktag(plusTage(heute, 1));
-  if (b.fruehestens && b.fruehestens > naechster) return aufWerktag(b.fruehestens);
-  // Kommt der nächste Werktag erst am oder nach dem Anlass (z. B. Samstag für Sonntag), dann heute (Wochenendarbeit bei Spezialanlässen).
-  return b.datum && naechster >= b.datum ? heute : naechster;
+export function einplanenTag(b: Pick<VorausBedarf, "fruehestens" | "spaetestens" | "datum">, heute: string): string {
+  let tag = aufWerktag(plusTage(heute, 1));
+  if (b.spaetestens) {
+    const grenze = b.spaetestens > heute ? b.spaetestens : heute;
+    if (tag > grenze) tag = grenze;
+  }
+  if (b.fruehestens && b.fruehestens > tag) return aufWerktag(b.fruehestens);
+  // Kommt der Tag erst am oder nach dem Anlass (z. B. Samstag für Sonntag), dann heute (Wochenendarbeit bei Spezialanlässen).
+  return b.datum && tag >= b.datum ? heute : tag;
 }
 
 /** Fehlmenge als Vorschlag im Feld «Menge» (Punkt als Dezimaltrenner, ohne Nullen am Ende). */
