@@ -169,5 +169,5 @@ test("Wächter: Neustart nach dem Ruhezustand", async () => {
   const w = erstelleWaechter({ jetzt: () => t });
   t += 15_000; w.runde(); assert.equal(w.pruefen(), null);
   t += 2 * 3600_000; // Deckel zu, zwei Stunden später
-  assert.equal(w.pruefen(), "Mac war im Ruhezustand");
+  assert.equal(w.pruefen(), "Rechner war im Ruhezustand");
 });
