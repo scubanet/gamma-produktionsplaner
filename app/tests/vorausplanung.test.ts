@@ -69,14 +69,24 @@ describe("Vorausplanung", () => {
 describe("Einplanen aus der Vorausplanung", () => {
   it("schlägt den nächsten Werktag vor, aber nicht vor frühestens", () => {
     // Sa 19.12.2026 → Mo 21.12.
-    expect(einplanenTag({ fruehestens: "2026-12-10", datum: "2026-12-28" }, "2026-12-19")).toBe("2026-12-21");
+    expect(einplanenTag({ fruehestens: "2026-12-10", spaetestens: "2026-12-24", datum: "2026-12-28" }, "2026-12-19")).toBe("2026-12-21");
     // Anlass So 20.12., heute Sa: heute produzieren, nicht erst am Montag
-    expect(einplanenTag({ fruehestens: "2026-12-13", datum: "2026-12-20" }, "2026-12-19")).toBe("2026-12-19");
-    expect(einplanenTag({ fruehestens: null, datum: null }, "2026-12-17")).toBe("2026-12-18");
+    expect(einplanenTag({ fruehestens: "2026-12-13", spaetestens: "2026-12-18", datum: "2026-12-20" }, "2026-12-19")).toBe("2026-12-19");
+    expect(einplanenTag({ fruehestens: null, spaetestens: null, datum: null }, "2026-12-17")).toBe("2026-12-18");
     // frühestens Mi 30.12. liegt später
-    expect(einplanenTag({ fruehestens: "2026-12-30", datum: "2027-01-05" }, "2026-12-19")).toBe("2026-12-30");
+    expect(einplanenTag({ fruehestens: "2026-12-30", spaetestens: "2027-01-04", datum: "2027-01-05" }, "2026-12-19")).toBe("2026-12-30");
     // frühestens auf einem Samstag → Montag
-    expect(einplanenTag({ fruehestens: "2027-01-02", datum: "2027-01-08" }, "2026-12-19")).toBe("2027-01-04");
+    expect(einplanenTag({ fruehestens: "2027-01-02", spaetestens: "2027-01-07", datum: "2027-01-08" }, "2026-12-19")).toBe("2027-01-04");
+  });
+  it("schlägt nie einen Tag nach dem spätesten Produktionstag vor", () => {
+    // Mo 21.12., Anlass Mi 23.12. mit 2 Tagen Vorlauf: spätestens Mo 21.12. → heute, nicht Di 22.12.
+    expect(einplanenTag({ fruehestens: "2026-12-10", spaetestens: "2026-12-21", datum: "2026-12-23" }, "2026-12-21")).toBe("2026-12-21");
+    // spätestens schon vorbei (Fr 18.12.), heute Mo 21.12.: heute, so bald wie möglich
+    expect(einplanenTag({ fruehestens: "2026-12-10", spaetestens: "2026-12-18", datum: "2026-12-23" }, "2026-12-21")).toBe("2026-12-21");
+    // spätestens = nächster Werktag: der bleibt
+    expect(einplanenTag({ fruehestens: "2026-12-10", spaetestens: "2026-12-22", datum: "2026-12-24" }, "2026-12-21")).toBe("2026-12-22");
+    // frühestens nach spätestens (Haltbarkeit kürzer als Vorlauf): frühestens geht vor, damit es bis zum Anlass hält
+    expect(einplanenTag({ fruehestens: "2026-12-23", spaetestens: "2026-12-22", datum: "2026-12-25" }, "2026-12-21")).toBe("2026-12-23");
   });
   it("nimmt den ersten Bedarf, der noch fehlt", () => {
     const b = [

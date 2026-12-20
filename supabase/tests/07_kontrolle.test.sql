@@ -14,8 +14,10 @@
 --                                                                               → gelb «ohne Gäste», gelb «ohne Produkt»
 --   Anlass K Offerte, Datum Mo 11.03.                                           → gelb «noch Offerte»
 --   Anlass L Mo 15.04., Service ohne Gäste: ausserhalb der 21 Tage              → kein Hinweis
+--   Anlass N Fr 08.03., 40 Gäste, Vorlauf 1, «Test Kontrolle Jus»: der Termin vom Do 07.03. ist für H eingeplant,
+--     nicht für N                                                               → gelb «nächste 2 Werktage», fehlt 2 kg
 begin;
-select plan(13);
+select plan(14);
 
 -- Die Prüf-Datenbank hat keine Stammdaten: Regeln und Produktionssystem anlegen, falls sie fehlen
 insert into pruefregel (code, farbe, text) values
@@ -52,10 +54,11 @@ insert into anlass (id, name, status, produktion, vorlauf_tage, datum) values
   ('00000000-0000-4000-d000-000000000108', 'Test K H', 'bestaetigt', 'anlass', 1, null),
   ('00000000-0000-4000-d000-000000000110', 'Test K J', 'bestaetigt', 'anlass', 1, null),
   ('00000000-0000-4000-d000-000000000111', 'Test K K', 'offerte', 'anlass', 1, '2030-03-11'),
-  ('00000000-0000-4000-d000-000000000112', 'Test K L', 'bestaetigt', 'anlass', 1, null);
+  ('00000000-0000-4000-d000-000000000112', 'Test K L', 'bestaetigt', 'anlass', 1, null),
+  ('00000000-0000-4000-d000-000000000113', 'Test K N', 'bestaetigt', 'anlass', 1, null);
 insert into menuelinie (id, anlass_id, name, reihenfolge)
   select ('00000000-0000-4000-d000-000000000' || (200 + n)::text)::uuid, ('00000000-0000-4000-d000-000000000' || (100 + n)::text)::uuid, 'Test Linie', 1
-  from unnest(array[1, 2, 3, 4, 5, 8, 10, 12]) n;
+  from unnest(array[1, 2, 3, 4, 5, 8, 10, 12, 13]) n;
 insert into service (anlass_id, menuelinie_id, name, datum, gaeste, reihenfolge) values
   ('00000000-0000-4000-d000-000000000101', '00000000-0000-4000-d000-000000000201', 'Abendessen', '2030-03-07', 100, 1),
   ('00000000-0000-4000-d000-000000000102', '00000000-0000-4000-d000-000000000202', 'Abendessen', '2030-03-11', 40, 1),
@@ -64,10 +67,11 @@ insert into service (anlass_id, menuelinie_id, name, datum, gaeste, reihenfolge)
   ('00000000-0000-4000-d000-000000000105', '00000000-0000-4000-d000-000000000205', 'Abendessen', '2030-03-18', 40, 1),
   ('00000000-0000-4000-d000-000000000108', '00000000-0000-4000-d000-000000000208', 'Abendessen', '2030-03-08', 100, 1),
   ('00000000-0000-4000-d000-000000000110', '00000000-0000-4000-d000-000000000210', 'Abendessen', '2030-03-15', 0, 1),
-  ('00000000-0000-4000-d000-000000000112', '00000000-0000-4000-d000-000000000212', 'Abendessen', '2030-04-15', 0, 1);
+  ('00000000-0000-4000-d000-000000000112', '00000000-0000-4000-d000-000000000212', 'Abendessen', '2030-04-15', 0, 1),
+  ('00000000-0000-4000-d000-000000000113', '00000000-0000-4000-d000-000000000213', 'Abendessen', '2030-03-08', 40, 1);
 insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, reihenfolge)
   select ('00000000-0000-4000-d000-000000000' || (300 + n)::text)::uuid, ('00000000-0000-4000-d000-000000000' || (200 + n)::text)::uuid, 'Hauptgang', 'Test', 1, 1
-  from unnest(array[1, 2, 3, 4, 5, 8, 10, 12]) n;
+  from unnest(array[1, 2, 3, 4, 5, 8, 10, 12, 13]) n;
 insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge)
   select ('00000000-0000-4000-d000-000000000' || (300 + n)::text)::uuid, '00000000-0000-4000-d000-000000000011', 'Test Kontrolle Sauce', 50, 'g', 1
   from unnest(array[1, 2, 3, 4, 5]) n;
@@ -75,7 +79,8 @@ insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung,
   ('00000000-0000-4000-d000-000000000308', '00000000-0000-4000-d000-000000000012', 'Test Kontrolle Jus', 50, 'g', 1),
   ('00000000-0000-4000-d000-000000000308', '00000000-0000-4000-d000-000000000013', 'Test Kontrolle Creme', 50, 'g', 2),
   ('00000000-0000-4000-d000-000000000310', '00000000-0000-4000-d000-000000000014', 'Test Kontrolle Garnitur', 50, 'g', 1),
-  ('00000000-0000-4000-d000-000000000312', '00000000-0000-4000-d000-000000000014', 'Test Kontrolle Garnitur', 50, 'g', 1);
+  ('00000000-0000-4000-d000-000000000312', '00000000-0000-4000-d000-000000000014', 'Test Kontrolle Garnitur', 50, 'g', 1),
+  ('00000000-0000-4000-d000-000000000313', '00000000-0000-4000-d000-000000000012', 'Test Kontrolle Jus', 50, 'g', 1);
 
 -- Auf «Heute» eingeplant: Jus rechtzeitig (Do 07.03.), Creme erst nach dem spätesten Tag (Mo 11.03.)
 insert into produktion_termin (komponente_id, anlass_id, tag) values
@@ -108,6 +113,9 @@ select is((select bezuege from k where anlass = 'Test K J' and code = 'kontrolle
   'J: die Komponente ohne Produkt wird genannt');
 select is((select farbe || ' ' || code from k where anlass = 'Test K K'), 'gelb kontrolle_offerte', 'K: Offerte am 11.03.: gelb, noch nicht bestätigt');
 select is((select count(*)::int from k where anlass = 'Test K L'), 0, 'L: 15.04. liegt ausserhalb der 21 Tage: kein Hinweis');
+select is((select farbe || ' ' || code || ' ' || bezuege[1] from k where anlass = 'Test K N'),
+  'gelb kontrolle_fenster_knapp Test Kontrolle Jus 2 kg (08.03., spätestens 07.03.)',
+  'N: Jus-Termin vom 07.03. gehört zu H, nicht zu N: N ist nicht eingeplant, 40 × 50 g = 2 kg');
 select ok((select bool_and(rang < 100) = true from k where farbe = 'rot') and (select bool_and(rang >= 100) from k where farbe = 'gelb'),
   'Rote Hinweise kommen vor den gelben');
 
