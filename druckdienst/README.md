@@ -33,39 +33,47 @@ App (Küchenpass, Packliste, Scan-App)  →  Tabelle druckauftrag  →  Druckdie
 
 Passwort und Adresse kommen nur auf den Druck-PC, nie ins Repo.
 
-### 3. Druck-PC
+### 3. Druck-PC (Windows, ohne Adminrechte)
 
-1. Node.js LTS installieren (https://nodejs.org, Version 22 oder neuer).
-2. Den Ordner `druckdienst/` nach `C:\GAMMA\druckdienst` kopieren (`prod-ca-2021.crt` ist dabei).
-3. `druckdienst.config.beispiel.json` kopieren als `druckdienst.config.json` und ausfüllen:
-   ```json
-   {
-     "datenbank": "postgresql://druckdienst.oqmtocxemtcsvtzmswwx:PASSWORT@aws-0-eu-central-2.pooler.supabase.com:5432/postgres",
-     "ca_datei": "prod-ca-2021.crt",
-     "drucker": "172.20.140.93",
-     "port": 9100,
-     "intervall_s": 3
-   }
-   ```
-   Die Pooler-Adresse genau so übernehmen, wie sie das Dashboard zeigt.
-4. In `C:\GAMMA\druckdienst` (Eingabeaufforderung):
-   ```
-   npm ci --omit=dev
-   node index.js --zustand        → «Drucker 172.20.140.93: bereit»
-   node index.js --probedruck     → druckt ein Probeetikett
-   ```
-5. Als Administrator in PowerShell: `powershell -ExecutionPolicy Bypass -File .\einrichten.ps1`. Damit startet der Dienst mit Windows, ohne Anmeldung, und startet nach einem Absturz neu.
+Der Küchen-PC druckt dauernd, auch wenn das MacBook nicht da ist. Es braucht dafür keine Adminrechte und keine Installation: Node.js kommt als ZIP in den Ordner, der Autostart ist eine Verknüpfung im Autostart-Ordner des eigenen Benutzers.
 
-### Übergangsweise auf einem Mac
+1. Den Ordner `druckdienst/` auf den PC kopieren, z. B. nach `C:\Users\<Name>\GAMMA\druckdienst` (nicht in einen OneDrive-Ordner). Am einfachsten den ganzen Ordner vom MacBook nehmen (`~/Developer/Gamma/druckdienst`), dann sind `druckdienst.config.json` und `prod-ca-2021.crt` schon dabei. Sonst die Einstellungen wie unten anlegen.
+2. Auf dem MacBook **«Druckdienst beenden.command»** doppelklicken. Mac und PC nie gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Danach auf dem Mac die App «Druckdienst» nicht mehr doppelklicken, sie würde ihn dort wieder starten.
+3. Auf dem PC **«Druckdienst.cmd»** doppelklicken. Beim ersten Mal fragt es nach dem Mac, holt Node.js von nodejs.org (aktuelle LTS, Prüfsumme wird geprüft) in den Unterordner `node`, installiert die Programmteile, trägt den Autostart ein und startet den Dienst unsichtbar. Zum Schluss sagt ein Fenster, ob der Drucker bereit ist. Fragt Windows «Der Computer wurde durch Windows geschützt», auf «Weitere Informationen › Trotzdem ausführen» klicken.
+4. Später genügt derselbe Doppelklick zum Prüfen: Läuft der Dienst, startet er nichts neu (kein Abbruch mitten im Druck); hängt er, startet er ihn neu.
 
-Solange der Küchen-PC nicht bereit ist, läuft der Dienst auch auf einem Mac im Küchennetz (Stand 04.12.2026: Dominiks MacBook). Ordner nach `~/Developer/Gamma/druckdienst`, Node.js installieren, dann:
+Der Dienst läuft, solange ein Benutzer am PC angemeldet ist (gesperrter Bildschirm genügt). Nach einem Neustart des PCs druckt er erst wieder, wenn sich jemand anmeldet. Nach einem Absturz, nach dem Ruhezustand oder wenn er hängt, startet er nach 30 s von selbst neu. Damit er auch ohne Anmeldung läuft, braucht es die IT (siehe unten).
+
+Beenden und aus dem Autostart nehmen: **«Druckdienst-entfernen.cmd»** doppelklicken (z. B. wenn das MacBook wieder übernimmt). Ordner und Einstellungen bleiben.
+
+Die IT braucht es nur, wenn der PC Skripte sperrt (das Fenster meldet «Ausführung von Skripts ist deaktiviert» oder «durch Gruppenrichtlinie blockiert») oder Programme aus dem Benutzerordner sperrt (Node startet nicht). Dann der IT diese Anleitung geben, oder sie richtet die Variante mit Adminrechten ein.
+
+**Einstellungen** (`druckdienst.config.json` neben `index.js`, Vorlage `druckdienst.config.beispiel.json`):
+```json
+{
+  "datenbank": "postgresql://druckdienst.oqmtocxemtcsvtzmswwx:PASSWORT@aws-0-eu-central-2.pooler.supabase.com:5432/postgres",
+  "ca_datei": "prod-ca-2021.crt",
+  "drucker": "172.20.140.93",
+  "port": 9100,
+  "intervall_s": 3
+}
+```
+Die Pooler-Adresse genau so übernehmen, wie sie das Dashboard zeigt.
+
+Von Hand prüfen (Eingabeaufforderung im Ordner): `node\node.exe index.js --zustand` → «Drucker 172.20.140.93: bereit»; `node\node.exe index.js --probedruck` druckt ein Probeetikett.
+
+**Variante mit Adminrechten (IT):** Node.js LTS normal installieren, dann als Administrator in PowerShell im Ordner `powershell -ExecutionPolicy Bypass -File .\einrichten.ps1`. Der Dienst startet dann mit Windows, ohne Anmeldung, als SYSTEM. Vorher «Druckdienst-entfernen.cmd» ausführen, damit er nicht doppelt läuft.
+
+### Auf einem Mac
+
+Der Dienst läuft auch auf einem Mac im Küchennetz (Stand 04.12.2026: Dominiks MacBook). Ordner nach `~/Developer/Gamma/druckdienst`, Node.js installieren, dann:
 
 ```
 cd ~/Developer/Gamma/druckdienst
 bash einrichten-mac.sh
 ```
 
-Danach braucht es kein Terminal mehr. Der Dienst startet bei der Anmeldung, nach einem Absturz, nach dem Ruhezustand und wenn er hängt (keine Runde seit 3 Minuten) von selbst neu. Gedruckt wird nur, solange der Mac wach und im Küchennetz ist; sonst bleiben die Aufträge offen und kommen, sobald er zurück ist. Nie Mac und PC gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Mac abmelden: `launchctl bootout gui/$(id -u)/ch.gamma.druckdienst`.
+Danach braucht es kein Terminal mehr. Der Dienst startet bei der Anmeldung, nach einem Absturz, nach dem Ruhezustand und wenn er hängt (keine Runde seit 3 Minuten) von selbst neu. Gedruckt wird nur, solange der Mac wach und im Küchennetz ist; sonst bleiben die Aufträge offen und kommen, sobald er zurück ist. Nie Mac und PC gleichzeitig laufen lassen (das Lebenszeichen springt hin und her). Mac abmelden: «Druckdienst beenden.command» doppelklicken.
 
 **App «Druckdienst»** (im Ordner, kann ins Dock gezogen werden): Doppelklick prüft, ob der Dienst läuft (Datei `druckdienst.lebt`, wird alle 20 s erneuert). Läuft er nicht oder hängt er, richtet sie ihn ein bzw. startet ihn neu. Zum Schluss sagt sie in einem Fenster, ob der Drucker bereit ist. Läuft der Dienst schon, startet sie nichts neu (kein Abbruch mitten im Druck).
 
