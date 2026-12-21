@@ -6,7 +6,7 @@
 begin;
 select plan(6);
 
-create temp table vorher on commit drop as select count(*) as n, max(nr) as max_nr from produkt;
+create temp table vorher on commit drop as select count(*) as n, coalesce(max(nr), 0) as max_nr from produkt;
 
 insert into kollektion (id, name) values ('00000000-0000-4000-f000-000000000001', 'Test Kollektion Produkt');
 insert into produkt (id, nr, name, kategorie)
