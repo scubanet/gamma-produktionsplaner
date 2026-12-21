@@ -44,6 +44,9 @@ insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name, produk
   ('00000000-0000-4000-d000-000000000012', '00000000-0000-4000-d000-000000000001', 'Test', 2, 'Test Kontrolle Jus', array['SV'], true, 21, '00000000-0000-4000-d000-000000000003'),
   ('00000000-0000-4000-d000-000000000013', '00000000-0000-4000-d000-000000000001', 'Test', 3, 'Test Kontrolle Creme', array['SV'], true, 21, '00000000-0000-4000-d000-000000000004'),
   ('00000000-0000-4000-d000-000000000014', '00000000-0000-4000-d000-000000000001', 'Test', 4, 'Test Kontrolle Garnitur', array['SV'], true, 21, null);
+-- Neue Komponenten bekommen seit 21.12. automatisch ein Produkt (Trigger komponente_produkt_anlegen); für die Regel
+-- «ohne Produkt» die Zuordnung wieder entfernen.
+update komponente set produkt_id = null where id = '00000000-0000-4000-d000-000000000014';
 
 insert into anlass (id, name, status, produktion, vorlauf_tage, datum) values
   ('00000000-0000-4000-d000-000000000101', 'Test K A', 'bestaetigt', 'anlass', 1, null),
