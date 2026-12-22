@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, summeOhne, type StandSumme, type StandZeile } from "../lib/anlass-stand";
+import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, summeOhne, type StandSumme, type StandZeile } from "../lib/anlass-stand";
 
 const summe = (x: Partial<StandSumme>): StandSumme => ({
   anlass_id: "a", anlass: "Anlass", datum: "2026-12-20", datum_bis: null, status: "bestaetigt", produktion: "anlass",
@@ -105,5 +105,16 @@ describe("Summe ohne Patisserie", () => {
   it("ohne weggelassene Zeilen bleibt die Summe der Datenbank", () => {
     const s = summe({ zu_produzieren: 1, offen: 1, herleitung: "DB" });
     expect(summeOhne(s, [zeile("x", "offen")], 0)).toBe(s);
+  });
+
+  it("Gericht pro Komponente: alle Gerichte des Anlasses, nicht wenn es gleich heisst", () => {
+    const g = gerichteNach([
+      { anlass_id: "a", komponente_id: "Fenchel", gerichte: ["Rigatoni mit Salsiccia", "Fenchelsalat"] },
+      { anlass_id: "b", komponente_id: "Fenchel", gerichte: ["Suppe"] },
+      { anlass_id: "a", komponente_id: "Geschmorter Fenchel", gerichte: ["Geschmorter Fenchel"] },
+    ]);
+    expect(gerichteText(zeile("Fenchel", "offen", "Basiskomponenten"), g)).toBe("Für: Rigatoni mit Salsiccia · Fenchelsalat");
+    expect(gerichteText(zeile("Geschmorter Fenchel", "offen"), g)).toBeNull();
+    expect(gerichteText(zeile("Jus", "offen"), g)).toBeNull();
   });
 });

@@ -7893,6 +7893,14 @@ export type Database = {
           },
         ]
       }
+      anlass_komponente_gericht: {
+        Row: {
+          anlass_id: string | null
+          gerichte: string[] | null
+          komponente_id: string | null
+        }
+        Relationships: []
+      }
       anlass_kostenart: {
         Row: {
           anlass_id: string | null

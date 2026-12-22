@@ -15,19 +15,20 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf, summeOhne,
-  type StandSumme, type StandZeile,
+  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf, summeOhne,
+  type GerichtZeile, type StandSumme, type StandZeile,
 } from "@/lib/anlass-stand";
 
-type Daten = { summen: StandSumme[]; zeilen: Map<string, StandZeile[]> };
+type Daten = { summen: StandSumme[]; zeilen: Map<string, StandZeile[]>; gerichte: Map<string, string[]> };
 
 async function laden(): Promise<Daten> {
-  const [s, z] = await Promise.all([
+  const [s, z, g] = await Promise.all([
     supabase.from("anlass_produktionsstand_summe").select("*").order("datum"),
     alleSeiten<StandZeile>((von, bis) => supabase.from("anlass_produktionsstand").select("*").order("anlass_id").order("komponente_id").order("einheit").range(von, bis)),
+    alleSeiten<GerichtZeile>((von, bis) => supabase.from("anlass_komponente_gericht").select("*").order("anlass_id").order("komponente_id").range(von, bis)),
   ]);
   if (s.error) throw s.error;
-  return { summen: (s.data ?? []) as StandSumme[], zeilen: nachAnlass(z) };
+  return { summen: (s.data ?? []) as StandSumme[], zeilen: nachAnlass(z), gerichte: gerichteNach(g) };
 }
 
 const zeitraum = (s: StandSumme) => (s.datum_bis && s.datum_bis !== s.datum ? `${formatDatum(s.datum)}–${formatDatum(s.datum_bis)}` : formatDatum(s.datum));
@@ -176,10 +177,17 @@ export default function StandProAnlass() {
                   </h3>
                   {g.zeilen.map((z) => {
                     const h = planen ? einplanenHerkunft(z, s) : null;
+                    const fuer = gerichteText(z, daten!.gerichte);
                     return (
                       <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
                         <span className="pl-list-row__titel">
                           {z.komponente ?? "[Komponente]"}
+                          {fuer ? (
+                            <>
+                              <br />
+                              <span className="pl-small">{fuer}</span>
+                            </>
+                          ) : null}
                           <br />
                           <span className="pl-small">{zeileText(z)}</span>
                           {haltbarkeitText(z) ? (
@@ -222,7 +230,7 @@ export default function StandProAnlass() {
 
       {daten && anlaesse.length ? (
         <p className="pl-small">
-          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. Unter jedem Produkt stehen Produktionssystem, Lagerung (TK, 0–2 °C, Economat) und Haltbarkeit aus der Systemzuteilung. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
+          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. Unter jedem Produkt steht, für welche Gerichte es gebraucht wird, dazu Produktionssystem, Lagerung (TK, 0–2 °C, Economat) und Haltbarkeit aus der Systemzuteilung. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
         </p>
       ) : null}
     </>
