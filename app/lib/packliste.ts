@@ -346,6 +346,9 @@ export type AuswahlService = {
   grund: string;
   /** «wellen»: Saison mit Wellen (Spengler Cup), «anlass»: Kleinanlass. Bestimmt die Beschriftung, siehe begriff(). */
   produktion: string;
+  anlassId: string | null;
+  /** Kisten, die weder abgeschlossen noch aufgelöst sind. */
+  kistenOffen: number;
   anlass: { name: string; status: string; sicherheitskontrolle: boolean };
 };
 
@@ -360,6 +363,8 @@ export function auswahlAus(zeilen: AuswahlZeile[]): AuswahlService[] {
           vorbei: !!z.vorbei,
           grund: z.grund ?? "offen",
           produktion: z.produktion ?? "anlass",
+          anlassId: z.anlass_id,
+          kistenOffen: z.kisten_offen ?? 0,
           anlass: { name: z.anlass ?? "[Anlass]", status: z.anlass_status ?? "", sicherheitskontrolle: !!z.sicherheitskontrolle },
         }]
       : [],
@@ -397,7 +402,15 @@ export function startService(liste: AuswahlService[]): string {
   return (liste.find((s) => !s.vorbei) ?? liste[liste.length - 1])?.id ?? "";
 }
 
+/** Service zum Abschliessen eines Anlasses: der erste vergangene mit offenen Kisten, sonst sein erster; null ohne Anlass oder Treffer. */
+export function serviceFuerAnlass(liste: AuswahlService[], anlassId: string | null): string | null {
+  const l = anlassId ? liste.filter((s) => s.anlassId === anlassId) : [];
+  return (l.find((s) => s.vorbei && s.kistenOffen > 0) ?? l[0])?.id ?? null;
+}
+
 /** Zusatz in der Auswahl für Services, die vorbei sind (Rückschub, Kisten offen). */
 export function auswahlZusatz(s: AuswahlService): string | null {
-  return s.vorbei && s.grund !== "offen" ? s.grund : null;
+  if (!s.vorbei) return null;
+  if (s.kistenOffen > 0) return `${s.kistenOffen} ${s.kistenOffen === 1 ? "Kiste" : "Kisten"} nicht abgeschlossen`;
+  return s.grund !== "offen" ? s.grund : null;
 }

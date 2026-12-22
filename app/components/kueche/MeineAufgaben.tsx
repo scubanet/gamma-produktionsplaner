@@ -23,6 +23,7 @@ type Props = {
 /**
  * «Meine Aufgaben» auf «Heute»: persönliche Aufgaben des angemeldeten Zugangs (Tabelle persoenliche_aufgabe).
  * Jeder sieht nur seine eigenen; auf dem gemeinsamen Küchenzugang sind es die Aufgaben dieses Zugangs. Nicht im Druck.
+ * Zugeklappt auf eine Zeile mit der Anzahl offener (22.12.2026), damit die Tagesliste zuerst kommt.
  */
 export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
   const [liste, setListe] = useState<Aufgabe[] | undefined>(undefined);
@@ -120,9 +121,10 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
   }
 
   return (
-    <section className="pl-print-hide" aria-labelledby="meine-aufgaben">
-      <h2 className="pl-section-title" id="meine-aufgaben">Meine Aufgaben{liste ? ` · ${e.faellig.length} offen` : ""}</h2>
-      {fehler ? <Notice role="alert" title="Meine Aufgaben">{fehler}</Notice> : null}
+    <div className="pl-print-hide">
+    {fehler ? <Notice role="alert" title="Meine Aufgaben">{fehler}</Notice> : null}
+    <details className="pl-details">
+      <summary>Meine Aufgaben{liste ? ` · ${e.faellig.length} offen` : ""}</summary>
       <form
         className="pl-grid-2"
         onSubmit={(ev) => {
@@ -174,7 +176,8 @@ export function MeineAufgaben({ tag, heute, kuerzel, onMeldung }: Props) {
           onMeldung={onMeldung}
         />
       ) : null}
-    </section>
+    </details>
+    </div>
   );
 }
 

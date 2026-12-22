@@ -3,16 +3,49 @@
 // Tägliche Kontrolle (Wunsch Dominik 19.12.2026): eine feste Prüfung über alle kommenden Anlässe, damit nichts vergessen,
 // verpasst oder zu wenig produziert wird. Rechnet bei jedem Laden neu (View kontrolle_heute); die App zeigt nur an.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EmptyState, Notice, Skeleton, StatusPill } from "@/lib/planer";
+import { Button, DataTable, EmptyState, Notice, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
-import { formatDatum } from "@/lib/format";
+import { formatDatum, formatZahl } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
-import { istProduktion, pill, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis } from "@/lib/kontrolle";
+import { tagKurz } from "@/lib/tagesliste";
+import { istProduktion, pill, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis, type KontrollTag } from "@/lib/kontrolle";
 
-async function laden(): Promise<KontrollHinweis[]> {
-  const { data, error } = await supabase.from("kontrolle_heute").select("*");
-  if (error) throw error;
-  return sortieren((data ?? []) as KontrollHinweis[]);
+async function laden(): Promise<{ liste: KontrollHinweis[]; tage: KontrollTag[] }> {
+  const [hinweise, tage] = await Promise.all([
+    supabase.from("kontrolle_heute").select("*"),
+    supabase.from("kontrolle_tage_heute").select("*").order("tag").order("posten"),
+  ]);
+  if (hinweise.error) throw hinweise.error;
+  if (tage.error) throw tage.error;
+  return { liste: sortieren(hinweise.data ?? []), tage: tage.data ?? [] };
+}
+
+/** Was pro spätestem Produktionstag noch nicht eingeplant ist, getrennt nach Küche und Patisserie. */
+function Tage({ tage }: { tage: KontrollTag[] }) {
+  return (
+    <section aria-labelledby="kontrolle-tage">
+      <h2 className="pl-section-title" id="kontrolle-tage">Noch nicht eingeplant, pro Tag</h2>
+      <DataTable
+        columns={[
+          { key: "tag", label: "Spätestens" },
+          { key: "posten", label: "Posten" },
+          { key: "produkte", label: "Produkte", numeric: true },
+          { key: "kg", label: "Menge", numeric: true },
+          { key: "stueck", label: "Stück", numeric: true },
+          { key: "herleitung", label: "Herleitung", detail: true },
+        ]}
+        rows={tage.map((t) => ({
+          id: `${t.tag}|${t.posten}`,
+          tag: t.tag ? tagKurz(t.tag) : "[Datum]",
+          posten: t.posten,
+          produkte: formatZahl(t.produkte ?? 0),
+          kg: t.kg ? `${formatZahl(t.kg, 1)} kg` : "–",
+          stueck: t.stueck ? formatZahl(t.stueck) : "–",
+          herleitung: t.herleitung,
+        }))}
+      />
+    </section>
+  );
 }
 
 function Hinweis({ h }: { h: KontrollHinweis }) {
@@ -58,13 +91,15 @@ function Hinweis({ h }: { h: KontrollHinweis }) {
 
 export default function Kontrolle() {
   const [liste, setListe] = useState<KontrollHinweis[] | null>(null);
+  const [tage, setTage] = useState<KontrollTag[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
 
   const neuLaden = useCallback(() => {
     laden().then(
       (l) => {
         setFehler(null);
-        setListe(l);
+        setListe(l.liste);
+        setTage(l.tage);
       },
       (e: Error) => setFehler(fehlerText(e)),
     );
@@ -92,15 +127,17 @@ export default function Kontrolle() {
 
       <p className="pl-lead">
         Prüft bei jedem Öffnen alle kommenden Anlässe: wo noch Menge fehlt und der späteste Produktionstag naht oder vorbei ist,
-        was zu spät eingeplant ist und welchen Anlässen in den nächsten 3 Wochen noch Angaben fehlen. Rot heisst heute handeln, gelb heisst prüfen. Nichts wird gesperrt.
+        was zu spät eingeplant ist, was nach dem Anlass noch nicht abgeschlossen ist und welchen Anlässen in den nächsten 3 Wochen noch Angaben fehlen. Rot heisst heute handeln, gelb heisst prüfen. Nichts wird gesperrt.
       </p>
 
       {fehler ? <Notice role="alert" title="Kontrolle nicht geladen">{fehler}</Notice> : null}
       {!liste && !fehler ? <Skeleton variant="zeile" rows={6} label="Kontrolle wird gerechnet" /> : null}
       {liste ? <p className="pl-small" role="status">{zaehlText(zahlen)}</p> : null}
       {liste && !liste.length ? (
-        <EmptyState title="Nichts übersehen" text="Für alle kommenden Anlässe fehlt nichts, das heute oder in den nächsten 2 Werktagen produziert werden muss, und die Anlässe der nächsten 3 Wochen sind vollständig." />
+        <EmptyState title="Nichts übersehen" text="Für alle kommenden Anlässe fehlt nichts, das heute oder in den nächsten 5 Werktagen produziert werden muss, und die Anlässe der nächsten 3 Wochen sind vollständig." />
       ) : null}
+
+      {tage.length ? <Tage tage={tage} /> : null}
 
       {produktion.length ? (
         <section aria-labelledby="kontrolle-produktion">
@@ -122,7 +159,7 @@ export default function Kontrolle() {
 
       {liste?.length ? (
         <p className="pl-small">
-          Mengen und Zeitfenster kommen aus der Vorausplanung (Bedarf minus Lager, erstes Event zuerst). Spätestens = Anlass minus Vorlauf, auf den Werktag davor.
+          Mengen und Zeitfenster kommen aus der Vorausplanung (Bedarf minus Lager, erstes Event zuerst). Spätestens = Anlass minus Vorlauf, auf den Werktag davor; fährt die Ware früher ab, der Werktag vor der Abfahrt.
           Als eingeplant zählt ein offener Termin auf «Heute» oder eine Lagerproduktion bis zum spätesten Tag. Am Anlasstag selbst bleibt es gelb, weil manches bewusst im letzten Moment produziert wird.
           Vollständigkeit: bestätigte Anlässe mit erstem Service in den nächsten 21 Tagen und Anlässe ohne Datum.
         </p>

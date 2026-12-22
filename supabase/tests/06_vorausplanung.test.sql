@@ -13,7 +13,7 @@
 --      spätestens 14.04. (So) → Fr 12.04.
 --   Produkt: fehlt 14 kg, jetzt 4 kg (deckt bis 10.03.), später 10 kg ab 25.03., im Lager 4 kg.
 begin;
-select plan(18);
+select plan(21);
 
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
 -- Die Prüfung läuft auf dem Schema ohne Stammdaten: Produktionssystem SV anlegen, falls es fehlt (Haltbarkeit kommt hier aus lager_tage)
@@ -99,6 +99,20 @@ select is((select array_to_string(gerichte, ' | ') from vorausplanung_gerichte('
   'Test Hauptgang | Test Beilage', 'Gerichte A: ohne Aufbau-Zusatz, doppeltes Gericht einmal, Reihenfolge der Menülinie');
 select is((select count(*)::int from vorausplanung_gerichte('2030-03-09') where produkt_id = '00000000-0000-4000-c000-000000000002'), 2,
   'Ab 09.03. fehlt Anlass C (08.03.): nur A und B');
+
+-- Abfahrt (22.12.2026): die Ware für A (So 10.03.) verlässt Hünenberg schon am Fr 08.03.
+--   frühere der beiden Grenzen: 10.03. − 1 Tag Vorlauf = 09.03., 08.03. − 1 Tag = Do 07.03. → spätestens Do 07.03.
+update service set abfahrt_am = '2030-03-08' where id = '00000000-0000-4000-c000-000000000301';
+select is((select spaetestens from vorausplanung('2030-03-04') where anlass = 'Test Anlass A'), date '2030-03-07',
+  'A mit Abfahrt Fr 08.03.: spätestens Do 07.03. statt Fr 08.03.');
+-- Abfahrt Mo 11.03. − 1 = So 10.03. ist später als der Vorlauf (09.03.): es bleibt bei Fr 08.03.
+update service set abfahrt_am = '2030-03-11' where id = '00000000-0000-4000-c000-000000000301';
+select is((select spaetestens from vorausplanung('2030-03-04') where anlass = 'Test Anlass A'), date '2030-03-08',
+  'A mit späterer Abfahrt: der Vorlauf gilt weiter, spätestens Fr 08.03.');
+-- Abfahrt Mo 04.03. − 1 = So 03.03. → Werktag davor Fr 01.03.
+update service set abfahrt_am = '2030-03-04' where id = '00000000-0000-4000-c000-000000000301';
+select is((select spaetestens from vorausplanung('2030-03-04') where anlass = 'Test Anlass A'), date '2030-03-01',
+  'A mit Abfahrt am Montag: spätestens der Freitag davor');
 
 select * from finish();
 rollback;

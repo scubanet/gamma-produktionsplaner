@@ -1,7 +1,11 @@
+import type { Database } from "./database.types";
+
 // Tägliche Kontrolle (Wunsch Dominik 19.12.2026): «dass wir nicht irgendwo etwas vergessen, verpassen oder zu wenig
 // produziert haben». Die Prüfhinweise rechnet die Datenbank (Funktion kontrolle, View kontrolle_heute,
 // Migration 20261219092113) aus der Vorausplanung und den Prüfhinweisen der Anlässe; hier wird nur sortiert,
 // gezählt und verlinkt. Hinweise sperren nichts.
+
+export type KontrollTag = Database["public"]["Views"]["kontrolle_tage_heute"]["Row"];
 
 export type KontrollHinweis = {
   farbe: string | null;
@@ -22,6 +26,9 @@ const PRODUKTION = new Set([
   "kontrolle_spaetestens_vorbei", "kontrolle_spaetestens_heute", "kontrolle_fenster_knapp", "kontrolle_zu_spaet_eingeplant",
   "kontrolle_anlasstag", "kontrolle_ohne_werktag", "kontrolle_ohne_haltbarkeit",
 ]);
+
+/** Vorbei, aber Kisten nicht abgeschlossen: Erinnerung auf «Heute» ab dem Tag danach (22.12.2026). */
+export const istAbschluss = (h: Pick<KontrollHinweis, "code">) => h.code === "kontrolle_abschluss_offen";
 
 export const istProduktion = (h: Pick<KontrollHinweis, "code">) => PRODUKTION.has(h.code ?? "");
 
@@ -50,6 +57,7 @@ export function zaehlText({ rot, gelb }: { rot: number; gelb: number }): string 
 export function ziel(h: Pick<KontrollHinweis, "code" | "anlass_id">): { href: string; label: string } | null {
   if (!h.anlass_id) return null;
   if (istProduktion(h)) return { href: `/produktion/vorausplanung/?anlass=${h.anlass_id}`, label: "In der Vorausplanung ansehen" };
+  if (istAbschluss(h)) return { href: `/packliste/?anlass=${h.anlass_id}`, label: "Auf der Packliste abschliessen" };
   if (h.code === "zuteilung_offen" || h.code === "kontrolle_ohne_produkt") return { href: `/systemzuteilung/?anlass=${h.anlass_id}`, label: "Systemzuteilung öffnen" };
   return { href: `/anlaesse/bearbeiten/?id=${h.anlass_id}`, label: "Anlass öffnen" };
 }

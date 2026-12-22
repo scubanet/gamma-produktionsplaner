@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FILTER, imFilter } from "../lib/anlass";
-import { abschlussTitel, auswahlAus, auswahlZusatz, begriff, startService, type AuswahlZeile } from "../lib/packliste";
+import { abschlussTitel, auswahlAus, auswahlZusatz, begriff, serviceFuerAnlass, startService, type AuswahlZeile } from "../lib/packliste";
 
 const zeile = (id: string, datum: string | null, vorbei: boolean, grund = "offen", status = "bestaetigt"): AuswahlZeile => ({
   id, name: "Apéro", datum, reihenfolge: 1, anlass_id: "a", anlass: "Leidessen Roffi", anlass_status: status,
@@ -21,6 +21,13 @@ describe("Auswahl der Services (service_auswahl)", () => {
     expect(auswahlZusatz(alt)).toBe("Rückschub bis 12.12.");
     expect(auswahlZusatz(neu)).toBeNull();
     expect(alt.anlass).toEqual({ name: "Leidessen Roffi", status: "durchgefuehrt", sicherheitskontrolle: false });
+  });
+  it("findet zum Abschliessen den vergangenen Service mit offenen Kisten", () => {
+    const liste = auswahlAus([zeile("s1", "2026-12-26", true), { ...zeile("s2", "2026-12-27", true), kisten_offen: 2 }, zeile("s3", "2026-12-28", false)]);
+    expect(serviceFuerAnlass(liste, "a")).toBe("s2");
+    expect(serviceFuerAnlass(liste, "b")).toBeNull();
+    expect(serviceFuerAnlass(liste, null)).toBeNull();
+    expect(liste.map(auswahlZusatz)).toEqual([null, "2 Kisten nicht abgeschlossen", null]);
   });
   it("lässt Zeilen ohne id weg und setzt Platzhalter", () => {
     const [z] = auswahlAus([{ ...zeile("x", null, false), name: null, anlass: null }, { ...zeile("y", null, false), id: null }]);
