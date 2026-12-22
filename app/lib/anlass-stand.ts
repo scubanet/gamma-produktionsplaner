@@ -74,6 +74,23 @@ export function nachAnlass(zeilen: StandZeile[]): Map<string, StandZeile[]> {
   return m;
 }
 
+export type GerichtZeile = { anlass_id: string | null; komponente_id: string | null; gerichte: string[] | null };
+
+const gerichtSchluessel = (z: Pick<StandZeile, "anlass_id" | "komponente_id">) => `${z.anlass_id}|${z.komponente_id}`;
+
+/** Gerichte nach Anlass und Komponente (View anlass_komponente_gericht). */
+export const gerichteNach = (zeilen: GerichtZeile[]): Map<string, string[]> => new Map(zeilen.map((z) => [gerichtSchluessel(z), z.gerichte ?? []]));
+
+/**
+ * Zu welchem Gericht eine Komponente gehört (Wunsch Dominik 22.12.2026): «Für: Rigatoni mit Salsiccia · Fenchelsalat».
+ * Alle Gerichte, ungekürzt. Heisst das einzige Gericht gleich wie die Komponente, sagt die Zeile nichts Neues: null.
+ */
+export function gerichteText(z: Pick<StandZeile, "anlass_id" | "komponente_id" | "komponente">, gerichte: Map<string, string[]>): string | null {
+  const g = gerichte.get(gerichtSchluessel(z)) ?? [];
+  if (!g.length || (g.length === 1 && g[0].trim().toLowerCase() === (z.komponente ?? "").trim().toLowerCase())) return null;
+  return `Für: ${g.join(" · ")}`;
+}
+
 /**
  * Anlässe für die Übersicht, nach Datum (ohne Datum zuletzt). «Kommende» blendet durchgeführte und abgerechnete aus
  * (Archiv) und Anlässe ohne etwas zu produzieren (z.B. nur Zukauf), damit die Liste kurz bleibt.
