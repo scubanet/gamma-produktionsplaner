@@ -257,6 +257,8 @@
 .pl-table__row--link:hover > td { background: var(--surface-sunken); }
 .pl-details { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .pl-details > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-3); cursor: pointer; font-weight: 600; }
+.pl-details:not(.pl-stand) > summary::before { content: "+"; flex: none; width: 1ch; font-family: var(--font-mono); color: var(--ink-muted); }
+.pl-details[open]:not(.pl-stand) > summary::before { content: "–"; }
 .pl-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pl-details[open] { padding-bottom: var(--space-4); }
 /* Stand pro Anlass: aufklappbare Zeile (details.pl-details) mit Name und Datum, Balken (pl-anteil) und Zahlen; schmal untereinander. */
@@ -357,10 +359,18 @@ label.pl-pass__haken { cursor: pointer; }
 label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pl-pass__lager { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
-.pl-pass__lager > span { white-space: nowrap; }
+.pl-pass__lager > span { min-width: 0; overflow-wrap: anywhere; }
 .pl-pass__rezept { flex: none; min-width: var(--control-height); min-height: var(--control-height); padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-family: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .pl-pass__rezept:hover { background: var(--surface-hover); }
 .pl-pass__rezept:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Mehrere Aktionen: schmal nur «Mehr» (pl-pass__mehr), aufgeklappt auf einer eigenen Zeile; ab 1200 px alle nebeneinander. */
+.pl-pass:has(> .pl-pass__aktionen) { flex-wrap: wrap; }
+.pl-pass__aktionen { display: none; flex-wrap: wrap; gap: var(--space-2); }
+.pl-pass__aktionen--offen { display: flex; flex: 1 0 100%; padding-bottom: var(--space-3); }
+@media (min-width: 1200px) {
+  .pl-pass__mehr { display: none; }
+  .pl-pass__aktionen { display: flex; flex: none; padding-bottom: 0; }
+}
 .pl-pass__name { font-size: 18px; line-height: 24px; font-weight: 600; }
 .pl-pass__menge { flex: none; font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pl-pass--erledigt .pl-pass__name { text-decoration: line-through; color: var(--ink-muted); }
@@ -376,6 +386,7 @@ label.pl-pass-gruppe__kopf { cursor: pointer; }
 label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass-gruppe__total { flex: none; margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
 .pl-pass-gruppe__total .pl-pass__menge { font-weight: 600; }
+.pl-pass-gruppe__aktionen { padding: var(--space-3); border-bottom: 1px solid var(--border); }
 .pl-pass-gruppe .pl-pass { padding-left: calc(var(--space-3) + 32px + var(--space-4)); padding-right: var(--space-3); }
 .pl-pass-gruppe .pl-pass:last-child { border-bottom: 0; }
 .pl-pass-gruppe .pl-pass .pl-pass__name { font-size: 16px; font-weight: 500; }

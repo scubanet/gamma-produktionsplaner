@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
-import { bezugText, sortieren, zaehlen, zaehlText, type KontrollHinweis } from "@/lib/kontrolle";
+import { bezugText, istAbschluss, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis } from "@/lib/kontrolle";
 
 /**
  * Kurzfassung der täglichen Kontrolle oben auf «Heute» (nur für den heutigen Tag, nicht im Druck): Anzahl Hinweise und
- * die roten mit Anlass, dazu der Link auf die Seite Kontrolle. Lädt getrennt von der Tagesliste, damit «Heute» nicht
+ * die roten mit Anlass, vergangene Anlässe mit nicht abgeschlossenen Kisten, dazu der Link auf die Seite Kontrolle. Lädt getrennt von der Tagesliste, damit «Heute» nicht
  * wartet; schlägt das Laden fehl, bleibt die Kurzfassung weg (die Seite Kontrolle zeigt den Fehler).
  */
 export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
@@ -38,6 +38,11 @@ export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
           ...rote.slice(0, 4).map((h) => (
             <span key={`${h.code}|${h.anlass_id}`}>
               <strong>{h.text}</strong> · {h.anlass}: {bezugText(h.bezuege)}
+            </span>
+          )),
+          ...liste.filter(istAbschluss).slice(0, 3).map((h) => (
+            <span key={`${h.code}|${h.anlass_id}`}>
+              <strong>Noch abschliessen</strong> · {h.anlass}: {bezugText(h.bezuege)} · <a href={ziel(h)?.href}>Packliste öffnen</a>
             </span>
           )),
           <a key="seite" href="/produktion/kontrolle/">Kontrolle öffnen</a>,

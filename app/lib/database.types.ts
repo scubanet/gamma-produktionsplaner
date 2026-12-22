@@ -6461,6 +6461,7 @@ export type Database = {
       }
       service: {
         Row: {
+          abfahrt_am: string | null
           anlass_id: string
           datum: string | null
           gaeste: number
@@ -6471,6 +6472,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abfahrt_am?: string | null
           anlass_id: string
           datum?: string | null
           gaeste: number
@@ -6480,6 +6482,7 @@ export type Database = {
           reihenfolge: number
         }
         Update: {
+          abfahrt_am?: string | null
           anlass_id?: string
           datum?: string | null
           gaeste?: number
@@ -10292,6 +10295,18 @@ export type Database = {
           rang: number | null
           spaetestens: string | null
           text: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      kontrolle_tage_heute: {
+        Row: {
+          herleitung: string | null
+          kg: number | null
+          posten: string | null
+          produkte: number | null
+          stueck: number | null
+          tag: string | null
         }
         ComputedFields: never
         Relationships: []

@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMengeLesbar } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
-import { naechsterArbeitstag, schonEingeplant, terminZeile, type Termin } from "@/lib/termin";
+import { doppeltHinweis, naechsterArbeitstag, schonEingeplant, terminZeile, type Termin } from "@/lib/termin";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 
 type Props = {
@@ -43,6 +43,8 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  /** Warnung «schon eingeplant» steht; der nächste Klick speichert trotzdem. */
+  const [doppelt, setDoppelt] = useState<string | null>(null);
   const [loeschen, setLoeschen] = useState<string | null>(null);
   // Sperre gegen Doppelklick: der State «speichert» kommt erst nach dem nächsten Rendern an.
   const laeuft = useRef(false);
@@ -74,6 +76,12 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     if ("fehler" in zeile) return setFehler(zeile.fehler);
     if (laeuft.current) return;
     if (schonEingeplant(termine ?? [], zeile)) return setFehler(`Für ${formatDatum(tag)} ist das schon eingeplant${zeile.menge != null ? " (gleiche Menge)" : ""}.`);
+    const warnung = doppeltHinweis(termine ?? [], alles);
+    if (warnung && !doppelt) {
+      setFehler(null);
+      setMeldung(null);
+      return setDoppelt(warnung);
+    }
     laeuft.current = true;
     setSpeichert(true);
     setFehler(null);
@@ -84,6 +92,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
       return setFehler(fehlerText(r.error));
     }
     setMeldung(`${komponente} ist auf ${formatDatum(tag)} eingeplant${zeile.menge !== null ? ` (${formatMengeLesbar(zeile.menge ?? null, einheit ?? "")})` : ""}.`);
+    setDoppelt(null);
     setMenge("");
     setBemerkung("");
     uebernehmen(await abfragen());
@@ -97,6 +106,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     setLoeschen(null);
     if (r.error) return setFehler(fehlerText(r.error));
     if (!r.data?.length) return setFehler("Nicht gelöscht: keine Berechtigung oder schon weg.");
+    setDoppelt(null);
     setMeldung("Termin gelöscht.");
     uebernehmen(await abfragen());
     onGeaendert?.();
@@ -114,13 +124,14 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
         <>
           <Button onClick={() => setOffen(false)} disabled={speichert}>Schliessen</Button>
           <Button variant="primary" onClick={einplanen} disabled={speichert || termine === undefined}>
-            {speichert ? "Wird gespeichert …" : "Einplanen"}
+            {speichert ? "Wird gespeichert …" : doppelt ? "Trotzdem einplanen" : "Einplanen"}
           </Button>
         </>
       }
     >
       {hinweis ? <p className="pl-small">{hinweis}</p> : null}
       {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
+      {doppelt ? <Notice role="alert" title="Schon eingeplant">{doppelt}</Notice> : null}
       {meldung ? <Notice role="status" title="Gespeichert">{meldung}</Notice> : null}
 
       {termine === undefined ? (

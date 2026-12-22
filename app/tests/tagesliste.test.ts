@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
-import { naechsterArbeitstag, schonEingeplant, terminZeile } from "../lib/termin";
+import { naechsterArbeitstag, doppeltHinweis, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
@@ -226,6 +226,17 @@ describe("Doppelt einplanen", () => {
     expect(schonEingeplant([offen], { tag: "2026-12-07", menge: 2 })).toBe(false);
     expect(schonEingeplant([{ ...offen, erledigt_am: "2026-12-07T10:00:00Z" }], { tag: "2026-12-07", menge: null })).toBe(false);
     expect(schonEingeplant([{ tag: "2026-12-07", menge: 2 as unknown as number, erledigt_am: null }], { tag: "2026-12-07", menge: 2 })).toBe(true);
+  });
+});
+
+describe("Warnung vor dem doppelten Einplanen", () => {
+  const t = { tag: "2026-12-22", menge: null, einheit: null, erledigt_am: null };
+  it("nennt die offenen Termine, Teilmengen mit ihrer Menge", () => {
+    expect(doppeltHinweis([t, { ...t, tag: "2026-12-23", menge: 2, einheit: "kg" }], "alles (5 kg)")).toBe("22.12.2026: alles (5 kg), 23.12.2026: 2.00 kg. Zusätzlich einplanen?");
+  });
+  it("schweigt ohne Termin und bei erledigten", () => {
+    expect(doppeltHinweis([], "alles")).toBeNull();
+    expect(doppeltHinweis([{ ...t, erledigt_am: "2026-12-22T10:00:00Z" }], "alles")).toBeNull();
   });
 });
 

@@ -20,6 +20,7 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
+import { PassAktionen } from "@/components/kueche/PassAktionen";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
@@ -412,23 +413,25 @@ export default function Heute() {
             {imBuendel ? <span className="pl-pass__menge">{mengeVon(z)}</span> : null}
           </div>
         )}
-        {planen ? (
-          <button type="button" className="pl-pass__rezept" onClick={() => setZuteilen({ titel: imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel, zeilen: [z], aktuell: zuteilung.get(z.schluessel)?.name ?? null })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} zuteilen`}>
-            {zuteilung.get(z.schluessel)?.name ?? "Zuteilen"}
-          </button>
-        ) : null}
-        {planen && verschiebbar(z) ? (
-          <button type="button" className="pl-pass__rezept" onClick={() => setVerschieben({ titel: z.titel, zeilen: [z] })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} auf einen späteren Tag verschieben`}>
-            Verschieben
-          </button>
-        ) : null}
-        {planen && herkunftVon(z) ? (
-          <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
-            Einplanen
-          </button>
-        ) : null}
-        {!imBuendel ? rezeptKnopf(z.komponente_id, z.titel, rezeptSlugVon(z, rezeptSlugs)) : null}
-        {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
+        <PassAktionen titel={imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel}>
+          {planen ? (
+            <button type="button" className="pl-pass__rezept" onClick={() => setZuteilen({ titel: imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel, zeilen: [z], aktuell: zuteilung.get(z.schluessel)?.name ?? null })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} zuteilen`}>
+              {zuteilung.get(z.schluessel)?.name ?? "Zuteilen"}
+            </button>
+          ) : null}
+          {planen && verschiebbar(z) ? (
+            <button type="button" className="pl-pass__rezept" onClick={() => setVerschieben({ titel: z.titel, zeilen: [z] })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} auf einen späteren Tag verschieben`}>
+              Verschieben
+            </button>
+          ) : null}
+          {planen && herkunftVon(z) ? (
+            <button type="button" className="pl-pass__rezept" onClick={() => setEinplanen({ z, h: herkunftVon(z)! })} aria-label={`${z.titel} auf einen Tag einplanen`}>
+              Einplanen
+            </button>
+          ) : null}
+          {!imBuendel ? rezeptKnopf(z.komponente_id, z.titel, rezeptSlugVon(z, rezeptSlugs)) : null}
+          {z.link ? <a className="pl-pass__rezept" href={zielVon(z) ?? undefined}>{z.link.startsWith("/kueche/") ? "Im Küchenpass" : "Öffnen"}</a> : null}
+        </PassAktionen>
       </div>
     );
   }
@@ -477,17 +480,15 @@ export default function Heute() {
           </div>
         )}
         {planen ? (
-          <div className="pl-actions pl-print-hide">
+          <div className="pl-actions pl-pass-gruppe__aktionen pl-print-hide">
             <Button onClick={() => setZuteilen({ titel: b.titel, zeilen: b.zeilen, aktuell: null })} ariaLabel={`${b.titel} für alle Anlässe zuteilen`}>
               Alle zuteilen
             </Button>
-          </div>
-        ) : null}
-        {planen && b.zeilen.filter(verschiebbar).length > 1 ? (
-          <div className="pl-actions pl-print-hide">
-            <Button onClick={() => setVerschieben({ titel: b.titel, zeilen: b.zeilen.filter(verschiebbar) })} ariaLabel={`${b.titel} für alle offenen Anlässe verschieben`}>
-              Alle verschieben
-            </Button>
+            {b.zeilen.filter(verschiebbar).length > 1 ? (
+              <Button onClick={() => setVerschieben({ titel: b.titel, zeilen: b.zeilen.filter(verschiebbar) })} ariaLabel={`${b.titel} für alle offenen Anlässe verschieben`}>
+                Alle verschieben
+              </Button>
+            ) : null}
           </div>
         ) : null}
         {b.zeilen.map((z) => zeile(z, true))}
@@ -809,11 +810,11 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
   );
 }
 
-/** Wer an dem Tag da ist und wie viel zugeteilt ist; zu viel ist nur ein Hinweis (info). Zeit aus Rezept bzw. Routine. */
+/** Wer an dem Tag da ist und wie viel zugeteilt ist, zugeklappt auf eine Zeile (die Aufgaben kommen zuerst, 22.12.2026); zu viel ist nur ein Hinweis (info). Zeit aus Rezept bzw. Routine. */
 function Tagesbesetzung({ personen, tag }: { personen: PersonTag[]; tag: string }) {
   return (
-    <section className="pl-print-hide" aria-label="Besetzung und Zuteilung">
-      <h2 className="pl-section-title">Besetzung {formatDatum(tag)}</h2>
+    <details className="pl-details pl-print-hide">
+      <summary>Besetzung {formatDatum(tag)} · {personen.length} {personen.length === 1 ? "Person" : "Personen"}</summary>
       <DataTable
         columns={[
           { key: "name", label: "Person", subKey: "unter" },
@@ -831,6 +832,6 @@ function Tagesbesetzung({ personen, tag }: { personen: PersonTag[]; tag: string 
         }))}
       />
       <p className="pl-small">Zeiten pro Aufgabe kommen aus dem Rezept oder der Routine und sind oft noch geschätzt.</p>
-    </section>
+    </details>
   );
 }

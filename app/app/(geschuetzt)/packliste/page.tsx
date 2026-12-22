@@ -12,7 +12,7 @@ import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
-  auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, standText, startService, transportartText,
+  auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, serviceFuerAnlass, standText, startService, transportartText,
   type AuswahlService, type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
   abschlussTitel, begriff,
 } from "@/lib/packliste";
@@ -46,6 +46,8 @@ function Seite() {
   const router = useRouter();
   const stufe = useStufe();
   const gewaehlt = useSearchParams().get("service") ?? "";
+  /** Aus der Erinnerung «noch abschliessen»: der erste vergangene Service dieses Anlasses mit offenen Kisten. */
+  const anlassWahl = useSearchParams().get("anlass");
   const [spiele, setSpiele] = useState<Spiel[] | null>(null);
   const [gebinde, setGebinde] = useState<Gebinde[]>([]);
   const [daten, setDaten] = useState<{ fuer: string; d: Daten } | null>(null);
@@ -65,9 +67,9 @@ function Seite() {
 
   useEffect(() => {
     Promise.all([
-      // Nur offene Anlässe (Option, Bestätigt): Durchgeführte sind abgeschlossen und erscheinen hier nicht mehr
-      // (Dominik, 13.12.2026). Rückschub und offene Kisten laufen weiter über Scannen.
-      supabase.from("service_auswahl").select("*").in("anlass_status", ["option", "bestaetigt"]).order("datum", { nullsFirst: false }).order("reihenfolge"),
+      // Offene Anlässe (Option, Bestätigt). Durchgeführte erscheinen nicht mehr (Dominik, 13.12.2026), ausser es sind
+      // noch Kisten offen: sonst liesse sich ein vergangener Anlass nicht mehr abschliessen (22.12.2026).
+      supabase.from("service_auswahl").select("*").or("anlass_status.in.(option,bestaetigt),kisten_offen.gt.0").order("datum", { nullsFirst: false }).order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
     ]).then(
       ([s, g]) => {
@@ -79,7 +81,10 @@ function Seite() {
     );
   }, []);
 
-  const spielId = gewaehlt && (!spiele || spiele.some((s) => s.id === gewaehlt)) ? gewaehlt : startService(spiele ?? []);
+  const spielId = useMemo(() => {
+    if (gewaehlt && (!spiele || spiele.some((s) => s.id === gewaehlt))) return gewaehlt;
+    return serviceFuerAnlass(spiele ?? [], anlassWahl) ?? startService(spiele ?? []);
+  }, [gewaehlt, spiele, anlassWahl]);
   const spiel = spiele?.find((s) => s.id === spielId) ?? null;
   /** «Spiel» beim Spengler Cup, sonst «Anlass». */
   const b = begriff(spiel);
@@ -301,7 +306,7 @@ function Seite() {
                   router.replace(`/packliste/?service=${v}`);
                 }}
                 options={spiele.map((s) => ({ value: s.id, label: [s.anlass.name, s.name, s.datum ? formatDatum(s.datum) : null, auswahlZusatz(s)].filter(Boolean).join(" · ") }))}
-                hint="Vergangene Anlässe bleiben bis zum Rückschub und bis alle Kisten abgeschlossen sind."
+                hint="Vergangene Anlässe bleiben, bis alle Kisten abgeschlossen sind."
               />
             ) : fehler ? null : (
               <Skeleton variant="zeile" label="Anlässe werden geladen" />

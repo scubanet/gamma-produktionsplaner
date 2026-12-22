@@ -1,6 +1,7 @@
 // Eingeplante Produktion (Tabelle produktion_termin, Wunsch Dominik 04.12.2026): eine Zeile des Küchenpasses an einem
 // bestimmten Tag, optional mit Menge. Erscheint in «Heute»; abhaken erfasst die Menge als Teilmenge.
 import type { Database } from "./database.types";
+import { formatDatum, formatMengeLesbar } from "./format";
 import { teilMenge, type TeilHerkunft } from "./teilproduktion";
 
 export type Termin = Database["public"]["Tables"]["produktion_termin"]["Row"];
@@ -40,6 +41,17 @@ export function terminZeile(
     einheit: menge === null ? null : einheit,
     bemerkung,
   };
+}
+
+/**
+ * Warnung vor dem doppelten Einplanen: welche offenen Termine diese Zeile schon hat (Durchsicht 22.12.2026,
+ * Stangensellerie zweimal am gleichen Tag). null = nichts offen, ohne Rückfrage speichern. Sperrt nicht: Teilmengen
+ * auf mehreren Tagen sind normal.
+ */
+export function doppeltHinweis(termine: Pick<Termin, "tag" | "menge" | "einheit" | "erledigt_am">[], alles: string): string | null {
+  const offen = termine.filter((t) => !t.erledigt_am);
+  if (!offen.length) return null;
+  return `${offen.map((t) => `${formatDatum(t.tag)}: ${t.menge === null ? alles : formatMengeLesbar(t.menge, t.einheit ?? "")}`).join(", ")}. Zusätzlich einplanen?`;
 }
 
 /**
