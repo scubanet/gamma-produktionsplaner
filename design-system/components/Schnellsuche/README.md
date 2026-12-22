@@ -8,6 +8,7 @@ Ein Suchfeld für die ganze App: tippen, mit den Pfeiltasten wählen, mit Enter 
 - Der gewählte Treffer hat den Hintergrund `accent-tint` und links einen Strich in `accent`, wie `pl-pass--aktiv`. Maus und Pfeiltasten bewegen dieselbe Auswahl.
 - Ohne Eingabe steht `hint` (was man eingeben kann), ohne Treffer `emptyText`, beim ersten Laden ein Skeleton.
 - Die Komponente sucht nicht selbst: Die App liefert `groups` passend zu `query`. `onSelect(item, e)` bekommt den Treffer und ob Cmd/Ctrl gedrückt war (neuer Tab).
+- Mikrofon: `mic={ active, onToggle }` zeigt einen Knopf im Feld. Beim Zuhören ist er in `accent` gefüllt und im leeren Feld steht «Ich höre zu …». Die Komponente nimmt nicht selbst auf: Die App startet die Erkennung und schreibt den Text in `query`. Ohne Spracherkennung im Browser `mic` weglassen. `note` steht unter dem Feld, z.B. warum das Mikrofon nicht geht.
 - Zugänglichkeit: Feld als `combobox` mit `aria-activedescendant`, Treffer als `listbox` mit `option`; die Anzahl Treffer wird höflich vorgelesen.
 - Im Druck ausgeblendet. Bewegung wie Dialog (`motion-base`, bei reduzierter Bewegung keine).
 

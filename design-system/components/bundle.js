@@ -12,6 +12,7 @@
     plus: ['M12 5v14', 'M5 12h14'],
     edit: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
     close: ['M6 6l12 12', 'M18 6L6 18'],
+    mic: ['M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M6 11a6 6 0 0 0 12 0', 'M12 17v4'],
     'sort-up': ['M12 19V5', 'M6 11l6-6l6 6'],
     'sort-down': ['M12 5v14', 'M6 13l6 6l6-6']
   };
@@ -22,8 +23,10 @@
 
   function Button(p) {
     var variant = p.variant || 'secondary';
-    var cls = cx('pl-btn', 'pl-btn--' + variant, p.className);
-    var inhalt = p.icon ? [h(Icon, { key: 'i', name: p.icon }), h('span', { key: 't' }, p.children)] : p.children;
+    // Nur ein Icon (0.44): quadratisch, ariaLabel ist dann Pflicht.
+    var nurIcon = p.icon && (p.children === undefined || p.children === null);
+    var cls = cx('pl-btn', 'pl-btn--' + variant, nurIcon && 'pl-btn--icon', p.className);
+    var inhalt = nurIcon ? h(Icon, { name: p.icon }) : p.icon ? [h(Icon, { key: 'i', name: p.icon }), h('span', { key: 't' }, p.children)] : p.children;
     if (p.href) return h('a', { className: cls, href: p.href, 'aria-label': p.ariaLabel }, inhalt);
     return h('button', { type: p.type || 'button', className: cls, disabled: p.disabled, onClick: p.onClick, 'aria-label': p.ariaLabel }, inhalt);
   }
@@ -455,10 +458,12 @@
 
 
   // Schnellsuche (0.42): Dialog mit einem Suchfeld und Treffern in Gruppen, öffnet aus der Kopfzeile oder mit Cmd/Ctrl+K.
+  // Mikrofon (0.44): mic = { active, onToggle } zeigt den Knopf im Feld; note ist eine Meldung unter dem Feld. Die Erkennung macht die App.
   // Tastatur: Pfeile wählen, Enter öffnet, Escape schliesst. Die Treffer liefert die App (groups); die Komponente sucht nicht selbst.
   var sid = 0;
   function Schnellsuche(p) {
-    var ref = React.useRef(null), feld = React.useRef(null);
+    var ref = React.useRef(null), feld = React.useRef(null), mik = React.useRef(null);
+    var hoert = !!(p.mic && p.mic.active);
     var id = React.useMemo(function () { return 'pl-s-' + (++sid); }, []);
     var st = React.useState(0), aktiv = st[0], setAktiv = st[1];
     var flach = [];
@@ -466,7 +471,13 @@
     React.useEffect(function () {
       var d = ref.current;
       if (!d) return;
-      if (p.open && !d.open) { d.showModal(); if (feld.current) feld.current.focus(); }
+      if (p.open && !d.open) {
+        // Mit dem Mikrofon geöffnet: Fokus auf dessen Knopf, sonst schiebt sich am iPad die Tastatur über die Treffer.
+        var ziel = hoert && mik.current ? mik.current : feld.current;
+        if (ziel) ziel.setAttribute('autofocus', '');
+        d.showModal();
+        if (ziel) { ziel.focus(); ziel.removeAttribute('autofocus'); }
+      }
       if (!p.open && d.open) d.close();
     }, [p.open]);
     // Neue Suche: wieder beim ersten Treffer beginnen.
@@ -514,12 +525,14 @@
       p.open ? [
         h('div', { key: 'f', className: 'pl-suche__feld' },
           h(Icon, { name: 'search' }),
-          h('input', { ref: feld, className: 'pl-suche__eingabe', type: 'search', value: p.query || '', placeholder: p.placeholder || 'Suchen',
+          h('input', { ref: feld, className: 'pl-suche__eingabe', type: 'search', value: p.query || '', placeholder: hoert ? 'Ich höre zu …' : p.placeholder || 'Suchen',
             role: 'combobox', 'aria-label': p.label || 'Suchen', 'aria-expanded': flach.length > 0, 'aria-controls': id + '-liste',
             'aria-autocomplete': 'list', 'aria-activedescendant': flach.length ? id + '-o-' + Math.min(aktiv, flach.length - 1) : undefined,
             autoComplete: 'off', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'go',
             onChange: function (e) { if (p.onQueryChange) p.onQueryChange(e.target.value); }, onKeyDown: taste }),
+          p.mic ? h('button', { ref: mik, type: 'button', className: cx('pl-suche__zu', 'pl-suche__mik', hoert && 'pl-suche__mik--aktiv'), 'aria-label': 'Suche sprechen', 'aria-pressed': hoert, onClick: p.mic.onToggle }, h(Icon, { name: 'mic' })) : null,
           h('button', { type: 'button', className: 'pl-suche__zu', 'aria-label': 'Suche schliessen', onClick: function () { if (ref.current) ref.current.close(); } }, h(Icon, { name: 'close' }))),
+        h('div', { key: 'n', role: 'status' }, p.note ? h('p', { className: 'pl-suche__notiz' }, p.note) : null),
         h('div', { key: 'b', className: 'pl-suche__body' }, inhalt),
         h('span', { key: 's', className: 'pl-sr', role: 'status' }, p.loading || !String(p.query || '').trim() ? '' : flach.length + ' Treffer')
       ] : null);

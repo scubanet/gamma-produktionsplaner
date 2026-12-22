@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Schnellsuche, type SchnellsucheTreffer } from "@/lib/planer";
 import { suchSeiten } from "@/lib/navigation";
 import { trefferGruppen, type SuchAnlass, type SuchDaten, type SuchGericht, type SuchKomponente, type SuchRezept } from "@/lib/schnellsuche";
 import { alleSeiten } from "@/lib/seiten";
+import { spracheVerfuegbar, zuhoeren } from "@/lib/sprache";
 import { supabase } from "@/lib/supabase";
 import type { Stufe } from "@/lib/stufe";
 
@@ -31,11 +32,14 @@ function laden(): Promise<Omit<SuchDaten, "seiten">> {
   return zwischenspeicher;
 }
 
+const ohneAenderung = () => () => {};
+
 const istMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /**
  * Knopf «Suchen» in der Kopfzeile und Cmd/Ctrl+K: springt zu Seite, Anlass, Rezept, Gericht oder Komponente
  * (Idee aus dem UI-Libraries-Guide, Entscheid Dominik 17.12.2026).
+ * Das Mikrofon daneben öffnet dieselbe Suche und hört gleich zu (Entscheid Dominik 22.12.2026).
  */
 export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
   const router = useRouter();
@@ -43,9 +47,44 @@ export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
   const [suche, setSuche] = useState("");
   const [daten, setDaten] = useState<Omit<SuchDaten, "seiten"> | null>(null);
   const [kuerzel, setKuerzel] = useState("Ctrl K");
+  const [hoert, setHoert] = useState(false);
+  const [meldung, setMeldung] = useState<string | null>(null);
   const knopf = useRef<HTMLSpanElement>(null);
+  const aufnahme = useRef<ReturnType<typeof zuhoeren> | null>(null);
+  // Beim statischen Export gibt es keinen Browser: dort kein Mikrofon.
+  const mitMikrofon = useSyncExternalStore(ohneAenderung, spracheVerfuegbar, () => false);
+
+  /** Aufnahme verwerfen; was danach noch erkannt wird, zählt nicht mehr. */
+  const abbrechen = useCallback(() => {
+    aufnahme.current?.abbrechen();
+    aufnahme.current = null;
+    setHoert(false);
+  }, []);
+  useEffect(() => () => aufnahme.current?.abbrechen(), []);
+
+  const sprechen = () => {
+    abbrechen();
+    setSuche("");
+    setMeldung(null);
+    setHoert(true);
+    aufnahme.current = zuhoeren({
+      text: setSuche,
+      ende: (fehler) => {
+        setHoert(false);
+        setMeldung(fehler);
+      },
+    });
+  };
+
+  const mikrofon = () => {
+    if (!hoert) return sprechen();
+    // Fertig gesprochen: der letzte Text kommt noch.
+    aufnahme.current?.fertig();
+    setHoert(false);
+  };
 
   const oeffnen = useCallback(() => {
+    setMeldung(null);
     setSuche("");
     setKuerzel(istMac() ? "⌘K" : "Ctrl K");
     setOffen(true);
@@ -74,11 +113,13 @@ export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
       window.open(t.href, "_blank", "noopener");
       return;
     }
+    abbrechen();
     setOffen(false);
     router.push(t.href);
   };
 
   const schliessen = () => {
+    abbrechen();
     setOffen(false);
     // Fokus zurück auf den Knopf, sonst landet er nach Escape am Seitenanfang.
     knopf.current?.querySelector("button")?.focus();
@@ -86,20 +127,38 @@ export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
 
   return (
     <>
-      <span ref={knopf} className="pl-print-hide">
+      <span ref={knopf} className="pl-print-hide pl-knopfpaar">
         <Button icon="search" onClick={oeffnen} ariaLabel="Suchen (Cmd oder Ctrl + K)">
           Suchen
         </Button>
+        {mitMikrofon ? (
+          <Button
+            icon="mic"
+            ariaLabel="Suche sprechen"
+            onClick={() => {
+              // Zuerst zuhören: Safari erlaubt das Mikrofon nur direkt aus dem Antippen heraus.
+              oeffnen();
+              sprechen();
+            }}
+          />
+        ) : null}
       </span>
       <Schnellsuche
         open={offen}
         query={suche}
-        onQueryChange={setSuche}
+        onQueryChange={(v) => {
+          // Wer tippt, will nicht vom Mikrofon überschrieben werden.
+          abbrechen();
+          setMeldung(null);
+          setSuche(v);
+        }}
+        mic={mitMikrofon ? { active: hoert, onToggle: mikrofon } : undefined}
+        note={meldung}
         groups={gruppen}
         loading={offen && !daten && suche.trim() !== ""}
         label="Suchen"
         placeholder="Anlass, Rezept, Gericht, Komponente oder Seite"
-        hint={`Name, Produktnummer (P0627) oder Code eingeben. Pfeiltasten wählen, Enter öffnet. Öffnen mit ${kuerzel}.`}
+        hint={hoert ? "Sag zum Beispiel «Rezept Gulaschsuppe», «Etiketten drucken» oder «Was muss ich heute machen?»." : `Name, Produktnummer (P0627) oder Code eingeben. Pfeiltasten wählen, Enter öffnet. Öffnen mit ${kuerzel}.`}
         emptyText={`Nichts gefunden zu «${suche.trim()}».`}
         onSelect={waehlen}
         onClose={schliessen}
