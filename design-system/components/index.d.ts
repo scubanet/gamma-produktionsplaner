@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type IconName = 'search' | 'print' | 'plus' | 'edit' | 'close' | 'sort-up' | 'sort-down';
+export type IconName = 'search' | 'print' | 'plus' | 'edit' | 'close' | 'mic' | 'sort-up' | 'sort-down';
 export interface IconProps { name: IconName; }
 export interface SkeletonProps { variant?: 'text' | 'zahl' | 'zeile' | 'karte'; rows?: number; label?: string; }
 export interface EtikettProps { kopf: ReactNode; zaehler?: ReactNode; titel: ReactNode; marke?: string; unterzeile?: ReactNode; felder: { label: string; wert: ReactNode }[]; datumLabel: string; datum: ReactNode; code: ReactNode; label?: string; }
@@ -10,7 +10,7 @@ export interface QrBildProps { matrix: boolean[][]; label?: string; size?: 'md' 
 export interface MeldezeileProps { tone?: 'status' | 'fehler'; actionLabel?: string; onAction?: () => void; onClose?: () => void; children?: ReactNode; }
 export interface EmptyStateProps { title: ReactNode; text?: ReactNode; actionLabel?: string; icon?: IconName; href?: string; onAction?: () => void; }
 export interface UserMenuProps { name?: string; email?: string; signOutLabel?: string; onSignOut: () => void; }
-export interface ButtonProps { variant?: 'primary' | 'secondary' | 'dashed'; icon?: IconName; href?: string; ariaLabel?: string; type?: 'button' | 'submit'; disabled?: boolean; onClick?: () => void; children: ReactNode; }
+export interface ButtonProps { variant?: 'primary' | 'secondary' | 'dashed'; icon?: IconName; href?: string; ariaLabel?: string; type?: 'button' | 'submit'; disabled?: boolean; onClick?: () => void; /** Ohne Text nur das Icon; dann ist ariaLabel Pflicht. */ children?: ReactNode; }
 export interface CardProps { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; tone?: 'default' | 'panel'; children?: ReactNode; }
 export interface KpiTileProps { label: ReactNode; value: ReactNode; detail?: ReactNode; tone?: 'default' | 'panel'; }
 export interface StatusPillProps { status?: 'ok' | 'info' | 'warn' | 'critical' | 'neutral'; children: ReactNode; }
@@ -73,5 +73,5 @@ export declare const QrBild: (p: QrBildProps) => JSX.Element;
 export declare const Druckkopf: (p: DruckkopfProps) => JSX.Element;
 export interface SchnellsucheTreffer { key: string; title: ReactNode; meta?: ReactNode; href: string; }
 export interface SchnellsucheGruppe { label: string; items: SchnellsucheTreffer[]; }
-export interface SchnellsucheProps { open: boolean; query: string; onQueryChange: (v: string) => void; groups: SchnellsucheGruppe[]; loading?: boolean; label?: string; placeholder?: string; hint?: ReactNode; emptyText?: ReactNode; onSelect?: (item: SchnellsucheTreffer, e: { metaKey: boolean; ctrlKey: boolean }) => void; onClose?: () => void; }
+export interface SchnellsucheProps { open: boolean; query: string; onQueryChange: (v: string) => void; groups: SchnellsucheGruppe[]; loading?: boolean; label?: string; placeholder?: string; hint?: ReactNode; emptyText?: ReactNode; mic?: { active: boolean; onToggle: () => void }; note?: ReactNode; onSelect?: (item: SchnellsucheTreffer, e: { metaKey: boolean; ctrlKey: boolean }) => void; onClose?: () => void; }
 export declare const Schnellsuche: (p: SchnellsucheProps) => JSX.Element;

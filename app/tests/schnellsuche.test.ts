@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRO_GRUPPE, rang, trefferGruppen, type SuchDaten } from "../lib/schnellsuche";
+import { kern, KUECHENWOERTER, PRO_GRUPPE, rang, trefferGruppen, type SuchDaten } from "../lib/schnellsuche";
 import { suchSeiten } from "../lib/navigation";
 
 const daten: SuchDaten = {
@@ -74,5 +74,41 @@ describe("Schnellsuche", () => {
     expect(rang("salz", "Meer-Salz")).toBe(2);
     expect(rang("alz", "Salz")).toBe(3);
     expect(rang("pfeffer", "Salz")).toBeNull();
+  });
+
+  it("Küchenwörter führen zur Seite, auch wenn sie anders heisst", () => {
+    expect(titel("etiketten")).toEqual([["Seiten", ["Küchenpass", "Lager"]]]);
+    expect(titel("Etiketten drucken")[0]).toEqual(["Seiten", ["Küchenpass"]]);
+    expect(titel("haltbarkeit")).toEqual([["Seiten", ["Systemzuteilung"]]]);
+    // Zu kurz für ein Küchenwort: «ei» zeigt nicht wegen «einpacken» die Packliste.
+    expect(titel("ein").flatMap(([, t]) => t)).toContain("Packen");
+    expect(titel("ei").flatMap(([, t]) => t)).not.toContain("Packen");
+  });
+
+  it("Küchenwörter nur für Seiten, die es im Menü gibt", () => {
+    const seiten = suchSeiten("admin").map((s) => s.href);
+    expect(Object.keys(KUECHENWOERTER).filter((h) => !seiten.includes(h))).toEqual([]);
+  });
+
+  it("gesprochene Sätze: Füllwörter und Satzzeichen zählen nicht", () => {
+    expect(kern("Zeig mir bitte das Rezept von Coq au Vin.")).toEqual({ woerter: ["coq", "au", "vin"], art: "Rezepte" });
+    expect(titel("Zeig mir bitte das Rezept von Coq au Vin.")).toEqual([["Rezepte", ["Coq au Vin"]]]);
+    expect(titel("Was muss ich heute machen?")[0][1]).toContain("Heute");
+    expect(titel("Wo finde ich die Sauce für Tatar?")).toEqual([["Komponenten", ["Sauce für Tatar"]]]);
+    expect(titel("Produkt 627")).toEqual([["Komponenten", ["Tatarfleisch Rind"]]]);
+    expect(titel("Bitte zeig mir")).toEqual([]);
+  });
+
+  it("zwei Dinge in einem Satz: beide kommen, pro Gruppe die besten", () => {
+    expect(titel("Kalbshackbraten für den Spengler Cup 2026")).toEqual([
+      ["Anlässe", ["Spengler Cup 2026"]],
+      ["Rezepte", ["Kalbshackbraten"]],
+    ]);
+    // Mit «Rezept» nur das Rezept.
+    expect(titel("Rezept Kalbshackbraten Spengler Cup")).toEqual([["Rezepte", ["Kalbshackbraten"]]]);
+  });
+
+  it("gesperrte Seiten auch über Küchenwörter nicht", () => {
+    expect(titel("Zeig mir die Preise", "kueche")).toEqual([]);
   });
 });
