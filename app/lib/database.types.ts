@@ -10322,6 +10322,23 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      kontrolle_heute_kueche: {
+        Row: {
+          anlass: string | null
+          anlass_id: string | null
+          anzahl: number | null
+          bezuege: string[] | null
+          code: string | null
+          datum: string | null
+          farbe: string | null
+          herleitung: string | null
+          rang: number | null
+          spaetestens: string | null
+          text: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       kontrolle_tage_heute: {
         Row: {
           herleitung: string | null
@@ -11090,7 +11107,9 @@ export type Database = {
       leitstand_rezepte: {
         Row: {
           freigegeben: number | null
+          freigegeben_kueche: number | null
           rezepte: number | null
+          rezepte_kueche: number | null
           saison_id: string | null
         }
         ComputedFields: never
@@ -11128,7 +11147,9 @@ export type Database = {
       leitstand_wellen: {
         Row: {
           aufgaben: number | null
+          aufgaben_kueche: number | null
           erledigt: number | null
+          erledigt_kueche: number | null
           saison_id: string | null
           welle_nr: number | null
         }
@@ -15323,22 +15344,43 @@ export type Database = {
           tara_g: number
         }[]
       }
-      kontrolle: {
-        Args: { p_heute: string; p_tage?: number }
-        Returns: {
-          anlass: string
-          anlass_id: string
-          anzahl: number
-          bezuege: string[]
-          code: string
-          datum: string
-          farbe: string
-          herleitung: string
-          rang: number
-          spaetestens: string
-          text: string
-        }[]
-      }
+      kontrolle:
+        | {
+            Args: { p_heute: string; p_tage?: number }
+            Returns: {
+              anlass: string
+              anlass_id: string
+              anzahl: number
+              bezuege: string[]
+              code: string
+              datum: string
+              farbe: string
+              herleitung: string
+              rang: number
+              spaetestens: string
+              text: string
+            }[]
+          }
+        | {
+            Args: {
+              p_heute: string
+              p_ohne_patisserie: boolean
+              p_tage: number
+            }
+            Returns: {
+              anlass: string
+              anlass_id: string
+              anzahl: number
+              bezuege: string[]
+              code: string
+              datum: string
+              farbe: string
+              herleitung: string
+              rang: number
+              spaetestens: string
+              text: string
+            }[]
+          }
       lager_deckung: {
         Args: { p_heute: string }
         Returns: {
