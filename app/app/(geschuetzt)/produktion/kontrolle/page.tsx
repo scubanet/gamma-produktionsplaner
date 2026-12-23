@@ -2,17 +2,19 @@
 
 // Tägliche Kontrolle (Wunsch Dominik 19.12.2026): eine feste Prüfung über alle kommenden Anlässe, damit nichts vergessen,
 // verpasst oder zu wenig produziert wird. Rechnet bei jedem Laden neu (View kontrolle_heute); die App zeigt nur an.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, DataTable, EmptyState, Notice, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
 import { tagKurz } from "@/lib/tagesliste";
 import { istProduktion, pill, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis, type KontrollTag } from "@/lib/kontrolle";
+import { ohnePatisserie } from "@/lib/patisserie";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 
-async function laden(): Promise<{ liste: KontrollHinweis[]; tage: KontrollTag[] }> {
+async function laden(mitPatisserie: boolean): Promise<{ liste: KontrollHinweis[]; tage: KontrollTag[] }> {
   const [hinweise, tage] = await Promise.all([
-    supabase.from("kontrolle_heute").select("*"),
+    mitPatisserie ? supabase.from("kontrolle_heute").select("*") : supabase.from("kontrolle_heute_kueche").select("*"),
     supabase.from("kontrolle_tage_heute").select("*").order("tag").order("posten"),
   ]);
   if (hinweise.error) throw hinweise.error;
@@ -90,23 +92,32 @@ function Hinweis({ h }: { h: KontrollHinweis }) {
 }
 
 export default function Kontrolle() {
+  const { zeigen } = usePatisserie();
   const [liste, setListe] = useState<KontrollHinweis[] | null>(null);
-  const [tage, setTage] = useState<KontrollTag[]>([]);
+  const [alleTage, setTage] = useState<KontrollTag[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
 
+  const anfrage = useRef(0);
   const neuLaden = useCallback(() => {
-    laden().then(
+    const nr = ++anfrage.current;
+    laden(zeigen).then(
       (l) => {
+        if (nr !== anfrage.current) return;
         setFehler(null);
         setListe(l.liste);
         setTage(l.tage);
       },
-      (e: Error) => setFehler(fehlerText(e)),
+      (e: Error) => {
+        if (nr === anfrage.current) setFehler(fehlerText(e));
+      },
     );
-  }, []);
+  }, [zeigen]);
   useEffect(neuLaden, [neuLaden]);
 
   const zahlen = useMemo(() => zaehlen(liste ?? []), [liste]);
+  const istPat = (t: KontrollTag) => t.posten === "Patisserie";
+  const tage = ohnePatisserie(alleTage, zeigen, istPat);
+  const weg = zeigen ? 0 : alleTage.filter(istPat).reduce((n, t) => n + (t.produkte ?? 0), 0);
   const produktion = (liste ?? []).filter(istProduktion);
   const anlaesse = (liste ?? []).filter((h) => !istProduktion(h));
 
@@ -137,6 +148,7 @@ export default function Kontrolle() {
         <EmptyState title="Nichts übersehen" text="Für alle kommenden Anlässe fehlt nichts, das heute oder in den nächsten 5 Werktagen produziert werden muss, und die Anlässe der nächsten 3 Wochen sind vollständig." />
       ) : null}
 
+      <PatisserieHinweis anzahl={weg} was={["Produkt", "Produkte"]} />
       {tage.length ? <Tage tage={tage} /> : null}
 
       {produktion.length ? (

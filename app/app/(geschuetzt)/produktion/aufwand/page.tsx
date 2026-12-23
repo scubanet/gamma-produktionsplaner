@@ -13,6 +13,8 @@ import {
 } from "@/lib/planung";
 import { fehlerText } from "@/lib/fehler";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 
 type Daten = { saison: string; produktion: ProduktionZeile[]; rollen: RolleZeile[]; geraete: GeraetZeile[]; service: ServiceZeile[] };
 
@@ -53,7 +55,8 @@ const ausRezept = (key: string) => (r: Record<string, unknown>) => gestrichelt(r
 const statusZelle = (r: Record<string, unknown>) => <StatusPill status={statusPill(r.status as string)}>{r.status as string}</StatusPill>;
 
 export default function Aufwand() {
-  const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
+  const [alles, setDaten] = useState<Daten | null | undefined>(undefined);
+  const { zeigen, komponente } = usePatisserie();
   const [fehler, setFehler] = useState<string | null>(null);
   const [bezug, setBezug] = useState("");
   const [serviceId, setServiceId] = useState("");
@@ -62,6 +65,13 @@ export default function Aufwand() {
     laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, []);
 
+  const daten = useMemo(() => {
+    const ist = (z: { komponente_id: string | null }) => komponente(z.komponente_id);
+    return alles && { ...alles, produktion: ohnePatisserie(alles.produktion, zeigen, ist), service: ohnePatisserie(alles.service, zeigen, ist) };
+  }, [alles, zeigen, komponente]);
+  const weg = ausgeblendet(alles?.produktion ?? [], zeigen, (z) => komponente(z.komponente_id));
+  /** Rollen und Geräte zählt die Datenbank zusammen, dort ist die Patisserie immer dabei. */
+  const summenText = weg ? " · mit Patisserie" : "";
   const gruppen = useMemo(() => nachBezug(daten?.produktion ?? [], nachKategorie), [daten]);
   const gewaehlt = gruppen.find((g) => g.bezug === bezug) ?? gruppen[0] ?? null;
   const serviceListe = useMemo(() => services(daten?.service ?? []), [daten]);
@@ -100,6 +110,7 @@ export default function Aufwand() {
 
       {daten ? (
         <>
+          <PatisserieHinweis anzahl={weg} />
           <div className="pl-grid-4">
             <KpiTile label="Komponenten mit Berechnung" value={`${formatZahl(prod.gerechnet)} von ${formatZahl(prod.alle)}`} detail="Zeilen über alle Wellen und Anlässe der Saison" />
             <KpiTile label={`Aktive Zeit · ${gewaehlt?.bezug ?? "–"}`} value={gestrichelt(minuten(summe(gewaehlt?.zeilen ?? [], (z) => (z.status === "gerechnet" ? z.aktiv_min : null))), entwurfBezug.anzahl > 0)} detail={proBezug.text + entwurfBezug.text} />
@@ -157,7 +168,7 @@ export default function Aufwand() {
           </Card>
 
           <div className="pl-grid-2">
-            <Card title="Stunden pro Rolle" meta={`${gewaehlt?.bezug ?? "–"} · nur gerechnete Schritte`}>
+            <Card title="Stunden pro Rolle" meta={`${gewaehlt?.bezug ?? "–"} · nur gerechnete Schritte${summenText}`}>
               {rollen.length ? (
                 <DataTable
                   columns={[{ key: "rolle", label: "Rolle" }, { key: "aktiv", label: "aktive Zeit", numeric: true, render: ausRezept("aktiv") }, { key: "komponenten", label: "Komponenten", numeric: true }, { key: "offen", label: "nicht freigegeben", numeric: true }]}
@@ -167,7 +178,7 @@ export default function Aufwand() {
                 <EmptyState title="Noch keine gerechneten Schritte" />
               )}
             </Card>
-            <Card title="Belegung der Geräte" meta={`${gewaehlt?.bezug ?? "–"} · Durchgänge × Zeit pro Durchgang`}>
+            <Card title="Belegung der Geräte" meta={`${gewaehlt?.bezug ?? "–"} · Durchgänge × Zeit pro Durchgang${summenText}`}>
               {geraete.length ? (
                 <DataTable
                   columns={[{ key: "geraet", label: "Gerät" }, { key: "zeit", label: "belegt", numeric: true, render: ausRezept("zeit") }, { key: "durchgaenge", label: "Durchgänge", numeric: true, render: ausRezept("durchgaenge") }, { key: "offen", label: "nicht freigegeben", numeric: true }]}

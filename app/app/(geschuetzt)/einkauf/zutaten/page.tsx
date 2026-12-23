@@ -12,6 +12,8 @@ import { ArtikelWaehlen } from "@/components/einkauf/ArtikelWaehlen";
 import { useBestaetigen } from "@/components/Bestaetigen";
 import { fehlerText } from "@/lib/fehler";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 
 type Verknuepft = { schluessel: string; bezeichnung: string; artikel_id: string; artikel: string; artikel_einheit: string | null; preis_pro_einheit: number | null; anzahl: number; rezepte_anzahl: number };
 /** Ab so vielen Zutaten fragt ein Vorschlag-Knopf nach, bevor er verknüpft. */
@@ -151,7 +153,12 @@ export default function ZutatenZuordnenSeite() {
     await neuLaden();
   }
 
-  const alle = useMemo(() => daten?.offen ?? [], [daten]);
+  // Nur Zutaten, die ausschliesslich in Rezepten der Patisserie vorkommen; sonst braucht sie auch die Küche.
+  const { zeigen, kennung } = usePatisserie();
+  const alle = useMemo(
+    () => ohnePatisserie(daten?.offen ?? [], zeigen, (z) => z.rezepte.length > 0 && z.rezepteAnzahl <= z.rezepte.length && z.rezepte.every((r) => kennung.rezeptNamen.has(r))),
+    [daten, zeigen, kennung],
+  );
   const liste = filtern(alle, { suche, treffer });
   const offeneZutaten = alle.reduce((n, z) => n + z.anzahl, 0);
 
@@ -191,6 +198,7 @@ export default function ZutatenZuordnenSeite() {
 
       {daten ? (
         <>
+          <PatisserieHinweis anzahl={daten.offen.length - alle.length} was={["Zutat", "Zutaten"]} />
           <div className="pl-grid-3">
             <KpiTile label="Zutaten der Saison verknüpft" value={`${formatZahl(daten.mitArtikel)} von ${formatZahl(daten.zutaten)}`} detail="in den Rezepten der Komponenten dieser Saison, ohne Unterrezepte" />
             <KpiTile label="Offene Bezeichnungen" value={formatZahl(alle.length)} detail={`${formatZahl(offeneZutaten)} Zutaten; gleiche Bezeichnung wird einmal entschieden`} />

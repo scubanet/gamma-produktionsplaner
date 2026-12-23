@@ -10,6 +10,8 @@ import { anteilAus, anteilText } from "@/lib/offerte";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { dezimal, fehlerText, gerichteNachGang, komponenteAufruf, komponenteSuchen, type KomponenteForm, type KomponenteWahl, type LinieGericht, type LinieKomponente, type Menuelinie } from "@/lib/anlass";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { istDessert, istPatisserieGericht, ohnePatisserie } from "@/lib/patisserie";
 
 export type LinieGaeste = { menuelinie_id: string | null; gaeste: number | null; herleitung: string | null; services: number | null };
 export type KatalogGericht = { id: string; name: string; gang: string | null; kategorie: string };
@@ -54,14 +56,17 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
 
   const g = linie ? gaeste.find((x) => x.menuelinie_id === linie.id) : undefined;
   const linienGerichte = linie ? gerichte.filter((x) => x.menuelinie_id === linie.id) : [];
+  const { zeigen, komponente: patKomponente } = usePatisserie();
+  const komponentenVon = (id: string) => komponenten.filter((k) => k.linie_gericht_id === id);
+  const sichtbareGerichte = ohnePatisserie(linienGerichte, zeigen, (x) => istPatisserieGericht(x, komponentenVon(x.id).map((k) => k.komponente_id), patKomponente));
   const vorhanden = new Set(linienGerichte.map((x) => x.gericht_id));
   const gaenge = [...new Set(katalog.map((x) => x.gang).filter((x): x is string => !!x))];
   // Gänge für ein eigenes Gericht: die des Katalogs und die, die in Menülinien schon vorkommen (z.B. «Brunch»).
   const alleGaenge = [...new Set([...gaenge, ...gerichte.map((x) => x.gang)])];
   const komponenteName = new Map(komponentenWahl.map((k) => [k.id, k]));
   const s = suche.trim().toLocaleLowerCase("de-CH");
-  const auswahl = katalog.filter((x) => !vorhanden.has(x.id) && (!gangFilter || x.gang === gangFilter) && (!s || x.name.toLocaleLowerCase("de-CH").includes(s)));
-  const ohneMenge = komponenten.filter((k) => linienGerichte.some((x) => x.id === k.linie_gericht_id) && k.menge_pro_gast === null).length;
+  const auswahl = ohnePatisserie(katalog, zeigen, istDessert).filter((x) => !vorhanden.has(x.id) && (!gangFilter || x.gang === gangFilter) && (!s || x.name.toLocaleLowerCase("de-CH").includes(s)));
+  const ohneMenge = komponenten.filter((k) => sichtbareGerichte.some((x) => x.id === k.linie_gericht_id) && k.menge_pro_gast === null).length;
 
   const oeffnen = (x: Bearbeitung) => {
     setB(x);
@@ -181,7 +186,8 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
           </p>
           {ohneMenge ? <Notice title={`${ohneMenge} Komponente(n) ohne Menge`}>In der Systemzuteilung fehlt die Menge pro Portion. {planen ? "Bitte unten mit «Menge» eintragen; bis dahin" : "Bis dahin"} zeigt die Produktionsliste für diese Komponente kein Total, sondern [Menge].</Notice> : null}
 
-          {gerichteNachGang(linienGerichte).map((gr) => (
+          <PatisserieHinweis anzahl={linienGerichte.length - sichtbareGerichte.length} was={["Gericht", "Gerichte"]} />
+          {gerichteNachGang(sichtbareGerichte).map((gr) => (
             <div key={gr.gang}>
               <div className="pl-eyebrow">{gr.gang}</div>
               {gr.gerichte.map((x) => (

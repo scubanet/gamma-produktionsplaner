@@ -12,6 +12,8 @@ import { fehlerText } from "@/lib/fehler";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar, ohnePreis } from "@/lib/stufe";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { nurPatisserieNamen, ohnePatisserie, patisserieNamen } from "@/lib/patisserie";
 
 type Daten = { summe: Summe; artikel: ArtikelZeile[]; positionen: Position[]; zutaten: { zutaten: number | null; verknuepft: number | null } | null };
 
@@ -43,7 +45,8 @@ export default function Einkauf() {
   const zutatenLink = sichtbar(stufe, "/einkauf/zutaten");
   const [anlass, setAnlass] = useState<string>(anlassStart);
   const [kleinanlaesse, setKleinanlaesse] = useState<Kleinanlass[]>([]);
-  const [daten, setDaten] = useState<Daten | null | undefined>(undefined);
+  const [alles, setDaten] = useState<Daten | null | undefined>(undefined);
+  const { zeigen, komponente: patKomponente } = usePatisserie();
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
   const [bezug, setBezug] = useState("");
@@ -91,6 +94,17 @@ export default function Einkauf() {
     window.history.replaceState(null, "", id ? `/einkauf/?anlass=${encodeURIComponent(id)}` : "/einkauf/");
   };
 
+  const daten = useMemo(() => {
+    if (!alles) return alles;
+    const namen = patisserieNamen(alles.positionen, patKomponente);
+    return {
+      ...alles,
+      positionen: ohnePatisserie(alles.positionen, zeigen, (p) => patKomponente(p.komponente_id)),
+      artikel: ohnePatisserie(alles.artikel, zeigen, (a) => nurPatisserieNamen(a.komponenten_namen, namen)),
+    };
+  }, [alles, zeigen, patKomponente]);
+  const weg = alles && daten ? alles.positionen.length - daten.positionen.length : 0;
+  const zaehlen = (typ: string) => (daten?.positionen ?? []).filter((p) => p.typ === typ).length;
   const s = daten?.summe ?? null;
   const bezuege = useMemo(() => {
     const alle = [...(daten?.artikel ?? []), ...(daten?.positionen ?? [])];
@@ -178,6 +192,8 @@ export default function Einkauf() {
 
       {s ? (
         <>
+          <PatisserieHinweis anzahl={weg} was={["Position", "Positionen"]} />
+          {weg ? <p className="pl-small">Artikel, die Küche und Patisserie brauchen, stehen mit der ganzen Menge in der Liste.{preise ? " Die Warenkosten zählen die Patisserie mit." : ""}</p> : null}
           <div className="pl-grid-4">
             {preise ? <KpiTile
               label="Warenkosten verknüpfter Artikel"
@@ -189,8 +205,8 @@ export default function Einkauf() {
               value={s.naechster_bestellschluss ? bestellschlussText(s.naechster_bestellschluss) : "[Bestelltermin]"}
               detail={`aus Liefertagen und Vorlauf der Lieferanten${(s.bestellschluesse_vorbei ?? 0) > 0 ? `; ${s.bestellschluesse_vorbei} Termin(e) schon vorbei` : ""}`}
             />
-            <KpiTile label="Zukauf ohne Artikel" value={formatZahl(s.positionen_zukauf ?? 0)} detail={<>CF-Stufe 4 oder 5, Artikel noch zuordnen. <a className="pl-link pl-print-hide" href="#zukauf">Zur Liste</a></>} />
-            <KpiTile label="Noch nicht verknüpft" value={formatZahl(s.positionen_offen ?? 0)} detail={<>weder Rezept mit verknüpften Zutaten noch Hauptartikel. <a className="pl-link pl-print-hide" href="#offen">Zur Liste</a></>} />
+            <KpiTile label="Zukauf ohne Artikel" value={formatZahl(zaehlen("zukauf"))} detail={<>CF-Stufe 4 oder 5, Artikel noch zuordnen. <a className="pl-link pl-print-hide" href="#zukauf">Zur Liste</a></>} />
+            <KpiTile label="Noch nicht verknüpft" value={formatZahl(zaehlen("offen"))} detail={<>weder Rezept mit verknüpften Zutaten noch Hauptartikel. <a className="pl-link pl-print-hide" href="#offen">Zur Liste</a></>} />
           </div>
           <p className="pl-small pl-print-hide">
             {zutatenLink ? <a href="/einkauf/zutaten/">{standText(daten?.zutaten ?? null)}</a> : standText(daten?.zutaten ?? null)}
