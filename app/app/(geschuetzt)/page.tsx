@@ -12,11 +12,14 @@ import { darf, sichtbar } from "@/lib/stufe";
 import { balkenBreite, teilHref, type TeilStand } from "@/lib/teilproduktion";
 import { DruckZustand } from "@/components/DruckZustand";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
+import { alleSeiten } from "@/lib/seiten";
 
 type Anlass = LeitAnlass & { status: string; produktion: string; saison: { name: string } | null };
-type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null };
-type Rezepte = { saison_id: string | null; rezepte: number | null; freigegeben: number | null };
-type Daten = { ok: number; offen: number; zukauf: number; hinweise: number; anlaesse: Anlass[]; wellen: Welle[]; rezepte: Rezepte[] };
+type Welle = { saison_id: string | null; welle_nr: number | null; aufgaben: number | null; erledigt: number | null; aufgaben_kueche: number | null; erledigt_kueche: number | null };
+type Rezepte = { saison_id: string | null; rezepte: number | null; freigegeben: number | null; rezepte_kueche: number | null; freigegeben_kueche: number | null };
+type Daten = { ok: number; offen: number; zukauf: number; patisserie: number; hinweise: (string | null)[]; anlaesse: Anlass[]; wellen: Welle[]; rezepte: Rezepte[] };
 /** Zusätze, die einzeln geladen werden: scheitert einer, bleibt der Leitstand stehen und zeigt dort einen Platzhalter. */
 type Zusatz = {
   services: Map<string, number> | null;
@@ -47,23 +50,29 @@ async function zusatzLaden(): Promise<Zusatz> {
   };
 }
 
-async function laden(): Promise<Daten> {
-  const zaehlen = (status: string) => supabase.from("komponente_zuteilung").select("id", { count: "exact", head: true }).eq("status", status);
-  const [ok, offen, zukauf, hinweise, anlaesse, wellen, rezepte] = await Promise.all([
+/** Zuteilung ohne Patisserie, wenn sie ausgeblendet ist; Wellen und Rezepte kommen mit beiden Zahlen. */
+async function laden(mitPatisserie: boolean): Promise<Daten> {
+  const zaehlen = (status: string) => {
+    const q = supabase.from("komponente_zuteilung").select("id", { count: "exact", head: true }).eq("status", status);
+    return mitPatisserie ? q : q.or("posten.is.null,posten.neq.Patisserie");
+  };
+  const [ok, offen, zukauf, patisserie, hinweise, anlaesse, wellen, rezepte] = await Promise.all([
     zaehlen("ok"),
     zaehlen("offen"),
     zaehlen("Zukauf"),
-    supabase.from("komponente_pruefhinweis").select("komponente_id", { count: "exact", head: true }),
+    supabase.from("komponente_zuteilung").select("id", { count: "exact", head: true }).eq("posten", "Patisserie"),
+    alleSeiten<{ komponente_id: string | null }>((von, bis) => supabase.from("komponente_pruefhinweis").select("komponente_id").order("komponente_id").order("code").range(von, bis)),
     supabase.from("anlass").select("id, name, datum, datum_bis, saison_id, status, produktion, saison(name)").order("datum"),
     supabase.from("leitstand_wellen").select("*").order("welle_nr"),
     supabase.from("leitstand_rezepte").select("*"),
   ]);
-  for (const r of [ok, offen, zukauf, hinweise, anlaesse, wellen, rezepte]) if (r.error) throw r.error;
+  for (const r of [ok, offen, zukauf, patisserie, anlaesse, wellen, rezepte]) if (r.error) throw r.error;
   return {
     ok: ok.count ?? 0,
     offen: offen.count ?? 0,
     zukauf: zukauf.count ?? 0,
-    hinweise: hinweise.count ?? 0,
+    patisserie: patisserie.count ?? 0,
+    hinweise: hinweise.map((h) => h.komponente_id),
     anlaesse: (anlaesse.data ?? []) as unknown as Anlass[],
     wellen: wellen.data ?? [],
     rezepte: rezepte.data ?? [],
@@ -74,12 +83,26 @@ const zeitraum = (a: LeitAnlass) => (a.datum_bis && a.datum_bis !== a.datum ? `$
 
 export default function Leitstand() {
   const stufe = useStufe();
+  const pat = usePatisserie();
   const [d, setD] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [zusatz, setZusatz] = useState<Zusatz | null>(null);
 
   useEffect(() => {
-    laden().then(setD, (e: Error) => setFehler(fehlerText(e)));
+    let ab = false;
+    laden(pat.zeigen).then(
+      (x) => {
+        if (!ab) setD(x);
+      },
+      (e: Error) => {
+        if (!ab) setFehler(fehlerText(e));
+      },
+    );
+    return () => {
+      ab = true;
+    };
+  }, [pat.zeigen]);
+  useEffect(() => {
     zusatzLaden().then(setZusatz, () => setZusatz({ services: null, linien: null, zutaten: null, teile: null }));
   }, []);
 
@@ -89,12 +112,15 @@ export default function Leitstand() {
   // Kleinanlässe haben keine Saison: Wellen, Rezepte und Liste zeigen die Saison des nächsten Anlasses mit Saison.
   const naechsterSaison = d ? naechsterAnlass(anlaesse.filter((a) => a.saison_id !== null)) : null;
   const saisonId = naechsterSaison?.saison_id ?? null;
-  const wellen = d ? d.wellen.filter((w) => saisonId !== null && w.saison_id === saisonId) : [];
+  const wellen = (d ? d.wellen.filter((w) => saisonId !== null && w.saison_id === saisonId) : [])
+    .map((w) => (pat.zeigen ? w : { ...w, aufgaben: w.aufgaben_kueche, erledigt: w.erledigt_kueche }))
+    .filter((w) => (w.aufgaben ?? 0) > 0);
   const stand = summe(wellen);
-  const rez = rezepteStand(d?.rezepte ?? [], saisonId);
+  const rez = rezepteStand((d?.rezepte ?? []).map((r) => (pat.zeigen ? r : { ...r, rezepte: r.rezepte_kueche, freigegeben: r.freigegeben_kueche })), saisonId);
   const saisonAnlaesse = d ? anlaesse.filter((a) => (saisonId ? a.saison_id === saisonId : true)) : [];
   // Teilweise produziert: Zeilen der Saison des nächsten Anlasses und der Kleinanlässe.
-  const teile = (zusatz?.teile ?? []).filter((t) => t.anlass_id !== null || t.saison_id === saisonId);
+  const teile = ohnePatisserie((zusatz?.teile ?? []).filter((t) => t.anlass_id !== null || t.saison_id === saisonId), pat.zeigen, (t) => pat.komponente(t.komponente_id));
+  const hinweise = d ? d.hinweise.length - ausgeblendet(d.hinweise, pat.zeigen, pat.komponente) : undefined;
   const kleinanlaesse = d ? kleinanlaesseKommend(anlaesse) : [];
   const woche = d ? dieseWoche(anlaesse) : [];
   const zahl = (n: number | undefined) => (d ? formatZahl(n ?? 0) : fehler ? "–" : <Skeleton variant="zahl" />);
@@ -112,13 +138,13 @@ export default function Leitstand() {
 
   const aufgaben = [
     { zahl: zahl(d?.offen), titel: "Komponenten ohne Systemzuteilung", text: "Ohne Zuteilung keine Haltbarkeit, keine Welle, kein Startdatum", href: "/systemzuteilung/?status=offen", ziel: darf(stufe, "planen") ? "Zuteilen" : "Ansehen", herleitung: "Komponenten mit Status offen" },
-    { zahl: zahl(d?.hinweise), titel: "Prüfhinweise", text: "Plausibilitätsregeln rot oder gelb, sperren nichts", href: "/systemzuteilung/?hinweis=mit", ziel: "Prüfen", herleitung: "Alle Prüfhinweise der Systemzuteilung" },
+    { zahl: zahl(hinweise), titel: "Prüfhinweise", text: "Plausibilitätsregeln rot oder gelb, sperren nichts", href: "/systemzuteilung/?hinweis=mit", ziel: "Prüfen", herleitung: "Alle Prüfhinweise der Systemzuteilung" },
     { zahl: d ? `${formatZahl(stand.erledigt)} / ${formatZahl(stand.aufgaben)}` : zahl(undefined), titel: "Aufgaben in der Checkliste erledigt", text: "Eine Aufgabe pro Komponente und Welle", href: "/produktion/", ziel: "Produktion", herleitung: "Checkliste der Saison des nächsten Anlasses" },
     { zahl: d ? `${formatZahl(rez.freigegeben)} / ${formatZahl(rez.rezepte)}` : zahl(undefined), titel: "Rezepte der Saison freigegeben", text: "Werte aus nicht freigegebenen Rezepten sind gestrichelt wie Annahmen", href: "/rezepte/?status=offen", ziel: "Rezepte", herleitung: "Rezepte der Komponenten im Bedarf der Saison des nächsten Anlasses" },
     {
       zahl: zusatz && (d || fehler) ? (zutatenOffen === null ? "–" : formatZahl(zutatenOffen)) : <Skeleton variant="zahl" />,
       titel: "Zutaten ohne Artikel",
-      text: "Ohne Artikel keine Menge im Einkauf und keine Warenkosten aus dem Rezept",
+      text: `Ohne Artikel keine Menge im Einkauf und keine Warenkosten aus dem Rezept${pat.zeigen ? "" : " (mit Patisserie gezählt)"}`,
       href: saisonId ? `/einkauf/zutaten/?saison=${saisonId}` : "/einkauf/zutaten/",
       ziel: "Zuordnen",
       herleitung: "Zutaten in den Rezepten der Saison minus verknüpfte (ohne Unterrezepte)",
@@ -144,6 +170,7 @@ export default function Leitstand() {
 
       {fehler ? <Notice role="alert" title="Daten nicht geladen">{fehler}</Notice> : null}
       <DruckZustand />
+      <PatisserieHinweis anzahl={pat.zeigen ? 0 : d?.patisserie ?? 0} was={["Komponente", "Komponenten"]} />
 
       <div className="pl-row">
         <div className="pl-col-main">

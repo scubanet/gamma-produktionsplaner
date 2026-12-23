@@ -10,6 +10,8 @@ import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import { darf } from "@/lib/stufe";
 import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
   auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, serviceFuerAnlass, standText, startService, transportartText,
@@ -107,7 +109,14 @@ function Seite() {
   }, [neuLaden]);
 
   const d = daten && daten.fuer === spielId ? daten.d : null;
-  const kpi = kennzahlen(d?.zeilen ?? [], d?.kisten ?? []);
+  // Nur die Tabellen und Kennzahlen blenden die Patisserie aus. Scannen, Kistenwahl, Gewicht und Abschluss rechnen mit
+  // allen Kisten: im Lastwagen fahren auch die Desserts mit.
+  const { zeigen, produkt: patProdukt, komponente: patKomponente } = usePatisserie();
+  const zeilen = ohnePatisserie(d?.zeilen ?? [], zeigen, (z) => patProdukt(z.produkt_id));
+  const kisten = ohnePatisserie(d?.kisten ?? [], zeigen, (k) => patProdukt(k.produkt_id));
+  const ohneEtikett = ohnePatisserie(d?.ohne ?? [], zeigen, (o) => patKomponente(o.komponente_id));
+  const weg = d ? d.zeilen.length - zeilen.length + d.kisten.length - kisten.length + d.ohne.length - ohneEtikett.length : 0;
+  const kpi = kennzahlen(zeilen, kisten);
   const gewichtVon = useMemo(() => new Map((d?.gewicht ?? []).map((g) => [g.kiste_id, g])), [d]);
   const aktiveKiste = d?.kisten.find((k) => k.code === aktiv && k.zustand === "offen") ?? null;
   const beutelAktiv = aktiveKiste ? (d?.beutel ?? []).filter((b) => b.kiste_id === aktiveKiste.kiste_id) : [];
@@ -313,6 +322,7 @@ function Seite() {
             )}
           </div>
 
+          {nurGewicht ? null : <PatisserieHinweis anzahl={weg} imDruck />}
           <div className={`pl-grid-4${nurGewicht ? " pl-print-hide" : ""}`}>
             <KpiTile label="Produkte gepackt" value={d ? `${formatZahl(kpi.gepackt)} von ${formatZahl(kpi.imSoll)}` : warten} detail="Soll erreicht, nach Menge" />
             <KpiTile label="Kisten" value={d ? formatZahl(kpi.kisten) : warten} detail={d ? `${formatZahl(kpi.verladen)} verladen · ${formatZahl(kpi.angekommen)} angekommen` : undefined} />
@@ -401,8 +411,8 @@ function Seite() {
           <div className={rest}>
             <Card title="Soll und Ist" meta="Mengen in der Einheit des Bedarfs. Das Soll ist erreicht, sobald die gescannte Menge reicht.">
               {d ? (
-                d.zeilen.length ? (
-                  <DataTable columns={zeilenSpalten} rows={d.zeilen.map((x) => ({ ...x, id: `${x.produkt_id}-${x.einheit}` }))} />
+                zeilen.length ? (
+                  <DataTable columns={zeilenSpalten} rows={zeilen.map((x) => ({ ...x, id: `${x.produkt_id}-${x.einheit}` }))} />
                 ) : (
                   <EmptyState title="Nichts zu packen" text={`Für ${b.diesen} steht kein Produkt mit Etikett im Bedarf. Was ohne Etikett mitgeht, steht unten.`} />
                 )
@@ -415,8 +425,8 @@ function Seite() {
 
             <Card title="Kisten" meta={`Jede Kiste gehört ${b.zuDiesem} und enthält ein Produkt.`}>
               {d ? (
-                d.kisten.length ? (
-                  <DataTable columns={kistenSpalten} rows={d.kisten.map((x) => ({ ...x, id: x.kiste_id }))} isSelected={(r) => !!aktiveKiste && r.code === aktiveKiste.code} />
+                kisten.length ? (
+                  <DataTable columns={kistenSpalten} rows={kisten.map((x) => ({ ...x, id: x.kiste_id }))} isSelected={(r) => !!aktiveKiste && r.code === aktiveKiste.code} />
                 ) : (
                   <EmptyState title="Noch keine Kiste" text="«Kiste anlegen» erzeugt die Kiste mit Code und den Druckauftrag für ihr Etikett." actionLabel="Kiste anlegen" onAction={() => setAnlegen(true)} />
                 )
@@ -480,14 +490,14 @@ function Seite() {
           <div className={rest}>
             <Card title="Ohne Etikett" meta={`Im Bedarf ${b.des}, aber nicht gescannt: Zukauf, offene Zuteilung oder nur vor Ort.`}>
               {d ? (
-                d.ohne.length ? (
+                ohneEtikett.length ? (
                   <DataTable
                     columns={[
                       { key: "komponente", label: "Komponente", subKey: "kategorie" },
                       { key: "menge", label: "Bedarf", numeric: true, render: (r) => formatMengeLesbar(r.menge as number | null, r.einheit as string) },
                       { key: "grund", label: "Grund" },
                     ]}
-                    rows={d.ohne.map((x) => ({ ...x, id: `${x.komponente_id}-${x.einheit}` }))}
+                    rows={ohneEtikett.map((x) => ({ ...x, id: `${x.komponente_id}-${x.einheit}` }))}
                   />
                 ) : (
                   <p className="pl-muted">Alle Komponenten {b.des} bekommen ein Etikett.</p>
@@ -518,7 +528,7 @@ function Seite() {
         <Abschluss
           spiel={spiel}
           kisten={d.kisten}
-          zuKlaeren={kpi.zuKlaeren}
+          zuKlaeren={kennzahlen(d.zeilen, d.kisten).zuKlaeren}
           onClose={() => setAbschluss(false)}
           onFertig={async (text) => {
             setAktiv("");

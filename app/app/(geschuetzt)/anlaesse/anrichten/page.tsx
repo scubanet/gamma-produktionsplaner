@@ -4,6 +4,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Card, Dialog, EmptyState, Notice, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { istDessert, ohnePatisserie } from "@/lib/patisserie";
 import { alleSeitenInTeilen } from "@/lib/seiten";
 import { formatDatum } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
@@ -69,6 +71,7 @@ function Anrichten() {
   const [hinweis, setHinweis] = useState<{ titel: string; text: string } | null>(null);
   const [meldung, setMeldung] = useState("");
   const [laedt, setLaedt] = useState<string | null>(null);
+  const { zeigen } = usePatisserie();
   const [gross, setGross] = useState<AnrichteFoto | null>(null);
   const [fragen, rueckfrage] = useBestaetigen();
   const eingabe = useRef<HTMLInputElement>(null);
@@ -143,7 +146,9 @@ function Anrichten() {
   }
 
   const a = daten?.anlass ?? null;
-  const gruppen = daten ? anrichteGruppen(daten.gerichte) : [];
+  const alleGruppen = daten ? anrichteGruppen(daten.gerichte) : [];
+  const gruppen = ohnePatisserie(alleGruppen, zeigen, istDessert);
+  const zahl = (g: typeof alleGruppen) => g.reduce((n, x) => n + x.gerichte.length, 0);
   const fotos = daten ? fotosNachGericht(daten.fotos) : new Map<string, AnrichteFoto[]>();
 
   return (
@@ -177,9 +182,11 @@ function Anrichten() {
         }}
       />
 
+      <PatisserieHinweis anzahl={zahl(alleGruppen) - zahl(gruppen)} was={["Gericht", "Gerichte"]} />
+
       {!daten ? (
         hinweis ? null : <Skeleton variant="zeile" label="Fotos werden geladen" />
-      ) : gruppen.length === 0 ? (
+      ) : alleGruppen.length === 0 ? (
         <EmptyState title="Keine Gerichte" text="Dieser Anlass hat noch keine Gerichte in einer Menülinie." />
       ) : (
         gruppen.map((gr) => (

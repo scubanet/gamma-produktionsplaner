@@ -36,12 +36,13 @@ describe("Gerichte und Rubriken", () => {
     expect(p.map((g) => g.id)).toEqual(["g1"]);
     expect(p[0].komponenten.map((k) => k.name)).toEqual(["Pickles"]);
   });
-  it("ohne Patisserie: markierte Komponenten fehlen, Gericht ohne Komponenten bleibt", () => {
+  it("ohne Patisserie: markierte Komponenten und der Gang Dessert fehlen (Dominik 23.12.2026: Desserts überall aus)", () => {
     const g = mepGerichte(zeilen, "s1");
     const o = mepOhnePatisserie(g);
-    expect(o.map((x) => x.id)).toEqual(["g1", "g2", "g3", "g4"]);
+    expect(o.map((x) => x.id)).toEqual(["g1", "g2", "g3"]);
     expect(o[0].komponenten.map((k) => k.name)).toEqual(["Rindstatar", "Pommery-Senf"]);
-    expect(mepPatisserieZahl(g)).toBe(1);
+    // Pickles und das Dessert g4 ohne Komponenten.
+    expect(mepPatisserieZahl(g)).toBe(2);
     // Gericht nur aus Patisserie fällt weg.
     const nurPat = mepGerichte([zeile({ linie_gericht_id: "d", gericht: "Dessert", komponente: "Mousse", posten: "Patisserie" })], "s1");
     expect(mepOhnePatisserie(nurPat)).toEqual([]);

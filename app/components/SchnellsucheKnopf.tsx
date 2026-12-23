@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useRouter } from "next/navigation";
 import { Button, Schnellsuche, type SchnellsucheTreffer } from "@/lib/planer";
 import { suchSeiten } from "@/lib/navigation";
+import { istDessert, ohnePatisserie } from "@/lib/patisserie";
+import { usePatisserie } from "@/components/Patisserie";
 import { trefferGruppen, type SuchAnlass, type SuchDaten, type SuchGericht, type SuchKomponente, type SuchRezept } from "@/lib/schnellsuche";
 import { alleSeiten } from "@/lib/seiten";
 import { spracheVerfuegbar, zuhoeren } from "@/lib/sprache";
@@ -17,8 +19,8 @@ function laden(): Promise<Omit<SuchDaten, "seiten">> {
   const sicher = <T,>(p: Promise<T[]>) => p.catch(() => [] as T[]);
   zwischenspeicher ??= Promise.all([
     sicher(alleSeiten<SuchAnlass>((von, bis) => supabase.from("anlass").select("id, name, nummer, kunde, datum, status").order("id").range(von, bis))),
-    sicher(alleSeiten<SuchRezept>((von, bis) => supabase.from("rezept").select("slug, name, untertitel, status").order("id").range(von, bis))),
-    sicher(alleSeiten<SuchGericht>((von, bis) => supabase.from("gericht_katalog").select("id, name, code, kategorie").order("id").range(von, bis))),
+    sicher(alleSeiten<SuchRezept>((von, bis) => supabase.from("rezept").select("id, slug, name, untertitel, status, kategorie").order("id").range(von, bis))),
+    sicher(alleSeiten<SuchGericht>((von, bis) => supabase.from("gericht_katalog").select("id, name, code, kategorie, gang").order("id").range(von, bis))),
     sicher(
       alleSeiten<{ id: string; name: string; kategorie: string; produkt: { nr: number | null } | null }>((von, bis) =>
         supabase.from("komponente").select("id, name, kategorie, produkt(nr)").order("id").range(von, bis),
@@ -102,9 +104,21 @@ export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
     return () => window.removeEventListener("keydown", taste);
   }, [oeffnen]);
 
+  const { zeigen, komponente, rezept } = usePatisserie();
   const gruppen = useMemo(
-    () => trefferGruppen({ seiten: suchSeiten(stufe), anlaesse: daten?.anlaesse ?? [], rezepte: daten?.rezepte ?? [], gerichte: daten?.gerichte ?? [], komponenten: daten?.komponenten ?? [] }, suche, stufe),
-    [daten, suche, stufe],
+    () =>
+      trefferGruppen(
+        {
+          seiten: suchSeiten(stufe),
+          anlaesse: daten?.anlaesse ?? [],
+          rezepte: ohnePatisserie(daten?.rezepte ?? [], zeigen, (r) => rezept(r.id) || istDessert(r)),
+          gerichte: ohnePatisserie(daten?.gerichte ?? [], zeigen, istDessert),
+          komponenten: ohnePatisserie(daten?.komponenten ?? [], zeigen, (k) => komponente(k.id)),
+        },
+        suche,
+        stufe,
+      ),
+    [daten, suche, stufe, zeigen, komponente, rezept],
   );
 
   const waehlen = (t: SchnellsucheTreffer, e: { metaKey: boolean; ctrlKey: boolean }) => {
@@ -159,7 +173,7 @@ export function SchnellsucheKnopf({ stufe }: { stufe: Stufe }) {
         label="Suchen"
         placeholder="Anlass, Rezept, Gericht, Komponente oder Seite"
         hint={hoert ? "Sag zum Beispiel «Rezept Gulaschsuppe», «Etiketten drucken» oder «Was muss ich heute machen?»." : `Name, Produktnummer (P0627) oder Code eingeben. Pfeiltasten wählen, Enter öffnet. Öffnen mit ${kuerzel}.`}
-        emptyText={`Nichts gefunden zu «${suche.trim()}».`}
+        emptyText={`Nichts gefunden zu «${suche.trim()}».${zeigen ? "" : " Desserts sind ausgeblendet, oben mit «Patisserie einblenden» zeigen."}`}
         onSelect={waehlen}
         onClose={schliessen}
       />

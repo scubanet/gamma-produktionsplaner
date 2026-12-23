@@ -14,8 +14,8 @@ import { sichtbar, type Stufe } from "./stufe";
 
 export type SuchSeite = { label: string; href: string; gruppe: string };
 export type SuchAnlass = { id: string; name: string; nummer: string | null; kunde: string | null; datum: string | null; status: string };
-export type SuchRezept = { slug: string; name: string; untertitel: string | null; status: string };
-export type SuchGericht = { id: string; name: string; code: string | null; kategorie: string };
+export type SuchRezept = { id?: string; slug: string; name: string; untertitel: string | null; status: string; kategorie?: string | null };
+export type SuchGericht = { id: string; name: string; code: string | null; kategorie: string; gang?: string | null };
 export type SuchKomponente = { id: string; name: string; kategorie: string; nr: number | null };
 
 export type SuchDaten = {

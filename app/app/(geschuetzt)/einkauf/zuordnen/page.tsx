@@ -9,6 +9,8 @@ import { filtern, gruppieren, vorschlagDetail, type ArtikelVorschlag, type Kompo
 import { ArtikelZuordnen, type Ziel } from "@/components/einkauf/ArtikelZuordnen";
 import { fehlerText } from "@/lib/fehler";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { ohnePatisserie } from "@/lib/patisserie";
 
 type Daten = { saison: string; liste: KomponenteOffen[] };
 
@@ -76,7 +78,8 @@ export default function ArtikelZuordnenSeite() {
     melden(`${k.komponente}: Hauptartikel ${v.artikel} zugeordnet. Ändern unter Einkauf, «Verknüpfte Komponenten».`);
   }
 
-  const alle = useMemo(() => daten?.liste ?? [], [daten]);
+  const { zeigen, komponente: patKomponente } = usePatisserie();
+  const alle = useMemo(() => ohnePatisserie(daten?.liste ?? [], zeigen, (k) => patKomponente(k.komponenteId)), [daten, zeigen, patKomponente]);
   const kategorien = useMemo(() => [...new Set(alle.map((k) => k.kategorie))].filter(Boolean).sort((a, b) => a.localeCompare(b, "de-CH")), [alle]);
   const liste = filtern(alle, { kategorie, treffer });
   const mitTreffer = alle.filter((k) => k.vorschlaege.length).length;
@@ -96,6 +99,7 @@ export default function ArtikelZuordnenSeite() {
       {fehler ? <Notice role="alert" title={fehler.titel}>{fehler.text}</Notice> : null}
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
       {daten === null ? <Notice title="Keine Saison">Es gibt noch keine Saison mit Anlässen.</Notice> : null}
+      <PatisserieHinweis anzahl={(daten?.liste.length ?? 0) - alle.length} was={["Komponente", "Komponenten"]} />
 
       {daten ? (
         <>

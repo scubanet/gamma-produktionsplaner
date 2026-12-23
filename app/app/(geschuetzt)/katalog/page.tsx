@@ -15,6 +15,8 @@ import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { Seitenzweck } from "@/components/Seitenzweck";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { istPatisserieGericht, ohnePatisserie } from "@/lib/patisserie";
 
 type Daten = {
   gerichte: Gericht[];
@@ -70,7 +72,14 @@ function Katalogansicht() {
     laden(preise).then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, [preise]);
 
-  const treffer = useMemo(() => (daten ? suchen(daten.gerichte, suche, kategorie) : []), [daten, suche, kategorie]);
+  const { zeigen, komponente: patKomponente } = usePatisserie();
+  const sichtbar = useMemo(() => {
+    if (!daten) return [];
+    const teile = new Map<string, (string | null)[]>();
+    for (const k of daten.komponenten) teile.set(k.gericht_id, [...(teile.get(k.gericht_id) ?? []), k.komponente_id]);
+    return ohnePatisserie(daten.gerichte, zeigen, (g) => istPatisserieGericht(g, teile.get(g.id) ?? [], patKomponente));
+  }, [daten, zeigen, patKomponente]);
+  const treffer = useMemo(() => suchen(sichtbar, suche, kategorie), [sichtbar, suche, kategorie]);
   const gruppen = useMemo(() => (daten ? gruppieren(treffer, daten.kategorien) : []), [daten, treffer]);
   const komponentenZahl = useMemo(() => {
     const m = new Map<string, number>();
@@ -90,13 +99,15 @@ function Katalogansicht() {
     <>
       <header className="pl-head">
         <div>
-          <div className="pl-crumb">Katalog · {daten ? `${daten.kollektion} · ${formatZahl(daten.gerichte.length)} Gerichte` : <Skeleton variant="zahl" />}</div>
+          <div className="pl-crumb">Katalog · {daten ? `${daten.kollektion} · ${formatZahl(sichtbar.length)} Gerichte` : <Skeleton variant="zahl" />}</div>
           <h1 className={gericht ? "pl-h1 pl-h1--name" : "pl-h1"}>{gericht?.name ?? "Gerichte"}</h1>
           {!gericht ? <Seitenzweck seite="/katalog/" /> : null}
         </div>
       </header>
 
       {fehler ? <Notice role="alert" title="Gerichte nicht geladen">{fehler}</Notice> : null}
+
+      <PatisserieHinweis anzahl={(daten?.gerichte.length ?? 0) - sichtbar.length} was={["Gericht", "Gerichte"]} />
 
       <div className="pl-row">
         <div className="pl-col-side">

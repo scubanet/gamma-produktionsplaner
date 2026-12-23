@@ -1,6 +1,7 @@
 // Mep-Liste pro Anlass (Vorschlag 11.12.2026, von Dominik freigegeben): das MEP-Sheet aus Bp Event im Planer.
 // Mengen, Herleitung, Stand und Häkchen rechnet die Datenbank (View mep_liste); hier nur Gruppieren und Beschriften.
 import { formatZahl } from "./format";
+import { istDessert } from "./patisserie";
 
 /** Zeile der View mep_liste: Service × Gericht × Komponente (Komponente leer bei einem Gericht ohne Komponenten). */
 export type MepZeile = {
@@ -142,17 +143,20 @@ export function mepNurPatisserie(gerichte: MepGericht[]): MepGericht[] {
 
 /**
  * Mep-Liste ohne Patisserie (Patisserie ausgeblendet, 19.12.2026): Komponenten der Patisserie fallen weg, ebenso Gerichte,
- * die nur aus solchen bestehen. Gerichte ohne Komponenten (noch nicht erfasst) bleiben stehen.
+ * die nur aus solchen bestehen, und der ganze Gang «Dessert» (23.12.2026). Andere Gerichte ohne Komponenten (noch nicht
+ * erfasst) bleiben stehen.
  */
 export function mepOhnePatisserie(gerichte: MepGericht[]): MepGericht[] {
   return gerichte
+    .filter((g) => !istDessert(g))
     .map((g) => ({ g, rest: g.komponenten.filter((k) => !k.patisserie) }))
     .filter(({ g, rest }) => rest.length > 0 || g.komponenten.length === 0)
     .map(({ g, rest }) => ({ ...g, komponenten: rest }));
 }
 
-/** Wie viele Komponenten der Patisserie in den Gerichten stehen. */
-export const mepPatisserieZahl = (gerichte: MepGericht[]) => gerichte.reduce((n, g) => n + g.komponenten.filter((k) => k.patisserie).length, 0);
+/** Wie viele Komponenten mepOhnePatisserie weglässt; ein Dessert ohne Komponenten zählt als eine. */
+export const mepPatisserieZahl = (gerichte: MepGericht[]) =>
+  gerichte.reduce((n, g) => n + (istDessert(g) ? Math.max(1, g.komponenten.length) : g.komponenten.filter((k) => k.patisserie).length), 0);
 
 const PRAEFIX = /^([^:()]{2,40}):\s+([\s\S]+)$/;
 const ANNAHME = /\s*\(([^()]*Annahme[^()]*)\)\s*$/i;

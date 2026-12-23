@@ -5,8 +5,8 @@ import { Button } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import {
-  hinweisText, istPatisserieKomponente, istPatisserieProdukt, istPatisserieRezept, kennungAus, KEINE_PATISSERIE, PATISSERIE_SPEICHER, patisserieLesen, patisserieSchreiben,
-  type PatisserieKennung,
+  hinweisText, istPatisserieKomponente, istPatisserieProdukt, istPatisserieRezept, kennungAus, kennungLesen, kennungSchreiben, KEINE_PATISSERIE, KENNUNG_SPEICHER, PATISSERIE_SPEICHER, patisserieLesen, patisserieSchreiben,
+  type PatisserieKennung, type PatisserieZeile,
 } from "@/lib/patisserie";
 
 type PatisserieWert = {
@@ -42,15 +42,40 @@ function startWahl(): boolean {
   }
 }
 
+function startKennung(): PatisserieKennung {
+  try {
+    return kennungLesen(window.localStorage.getItem(KENNUNG_SPEICHER));
+  } catch {
+    return KEINE_PATISSERIE;
+  }
+}
+
 /** Lädt einmal pro Besuch, welche Komponenten und Produkte zur Patisserie gehören (ändert sich selten). */
 export function PatisserieRahmen({ children }: { children: ReactNode }) {
   // Beim statischen Vorrendern gibt es kein window: dann gilt «ausgeblendet» (startWahl fängt den Fehler).
   const [zeigen, setZeigen] = useState(startWahl);
-  const [kennung, setKennung] = useState<PatisserieKennung>(KEINE_PATISSERIE);
+  const [kennung, setKennung] = useState<PatisserieKennung>(startKennung);
   const neuLaden = useCallback(() => {
-    alleSeiten<{ id: string; produkt_id: string | null; rezept_id: string | null }>((von, bis) =>
-      supabase.from("komponente").select("id, produkt_id, rezept_id").eq("posten", "Patisserie").order("id").range(von, bis),
-    ).then((z) => setKennung(kennungAus(z)), () => undefined);
+    const versuch = (rest: number) => {
+      alleSeiten<PatisserieZeile>((von, bis) =>
+        supabase.from("komponente").select("id, produkt_id, rezept_id, rezept(name)").eq("posten", "Patisserie").order("id").range(von, bis),
+      ).then(
+        (z) => {
+          const k = kennungAus(z);
+          setKennung(k);
+          try {
+            window.localStorage.setItem(KENNUNG_SPEICHER, kennungSchreiben(k));
+          } catch {
+            // Ohne Speicher wird sie beim nächsten Besuch neu geladen.
+          }
+        },
+        // Ohne Kennung wären Desserts sichtbar: nochmals versuchen, bis dahin gilt die zuletzt gespeicherte.
+        () => {
+          if (rest > 0) setTimeout(() => versuch(rest - 1), 5000);
+        },
+      );
+    };
+    versuch(3);
   }, []);
   useEffect(neuLaden, [neuLaden]);
   const umschalten = useCallback(() => {
@@ -89,14 +114,14 @@ export function PatisserieSchalter() {
   );
 }
 
-/** Zeile über einer Liste: wie viel ausgeblendet ist, mit Knopf zum Einblenden. Nichts, wenn nichts ausgeblendet ist. Nicht im Druck. */
-export function PatisserieHinweis({ anzahl, was }: { anzahl: number; was?: [string, string] }) {
+/** Zeile über einer Liste: wie viel ausgeblendet ist, mit Knopf zum Einblenden. Nichts, wenn nichts ausgeblendet ist. Im Druck nur mit imDruck (Packliste: das Blatt soll sagen, dass etwas fehlt). */
+export function PatisserieHinweis({ anzahl, was, imDruck = false }: { anzahl: number; was?: [string, string]; imDruck?: boolean }) {
   const { umschalten } = usePatisserie();
   if (!anzahl) return null;
   return (
-    <div className="pl-list-row pl-print-hide" role="status">
+    <div className={imDruck ? "pl-list-row" : "pl-list-row pl-print-hide"} role="status">
       <span className="pl-muted">{hinweisText(anzahl, was)}</span>
-      <Button variant="secondary" onClick={umschalten}>Einblenden</Button>
+      <span className="pl-print-hide"><Button variant="secondary" onClick={umschalten}>Einblenden</Button></span>
     </div>
   );
 }

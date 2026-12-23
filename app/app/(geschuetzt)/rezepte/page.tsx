@@ -1,7 +1,7 @@
 "use client";
 
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
-import { ohnePatisserie } from "@/lib/patisserie";
+import { istDessert, ohnePatisserie } from "@/lib/patisserie";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, Chip, DataTable, ItemList, Notice, RecipeGroups, SegmentedControl, Select, TextField, Skeleton, EmptyState } from "@/lib/planer";
@@ -109,10 +109,10 @@ function Rezeptbibliothek() {
     supabase.rpc("ist_admin").then((r) => setAdmin(r.data === true));
   }, []);
 
-  const rezept = useMemo(() => rezepte?.find((r) => r.slug === slug) ?? rezepte?.[0] ?? null, [rezepte, slug]);
   // Patisserie ausgeblendet (Knopf in der Kopfzeile): Rezepte der Patisserie fehlen in der Liste; ein Link öffnet sie trotzdem.
   const pat = usePatisserie();
-  const liste = useMemo(() => ohnePatisserie(rezepte ?? [], pat.zeigen, (r) => pat.rezept(r.id)), [rezepte, pat]);
+  const liste = useMemo(() => ohnePatisserie(rezepte ?? [], pat.zeigen, (r) => pat.rezept(r.id) || istDessert(r)), [rezepte, pat]);
+  const rezept = useMemo(() => rezepte?.find((r) => r.slug === slug) ?? liste[0] ?? rezepte?.[0] ?? null, [rezepte, liste, slug]);
   const gefunden = useMemo(() => suchen(nachStatus(liste, statusFilter), suche, (r) => [r.name, r.kategorie]), [liste, suche, statusFilter]);
   // Backformen kommen mit den Details; bis sie geladen sind, gelten nur die Standard-Voreinstellungen.
   const backformen = useMemo(

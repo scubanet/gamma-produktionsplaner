@@ -17,6 +17,8 @@ import {
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
+import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
+import { nurPatisserieNamen, ohnePatisserie, patisserieNamen } from "@/lib/patisserie";
 import { ArtikelBearbeiten } from "@/components/einkauf/ArtikelBearbeiten";
 import { ArtikelWaehlen, type GewaehlterArtikel } from "@/components/einkauf/ArtikelWaehlen";
 
@@ -50,7 +52,8 @@ export default function EinkaufMorgen() {
   const preise = darf(stufe, "preise");
   const heute = heuteZuerich();
   const [tag, setTag] = useState(() => tagStart(heute));
-  const [daten, setDaten] = useState<EinkaufTag | null>(null);
+  const [alles, setDaten] = useState<EinkaufTag | null>(null);
+  const { zeigen, komponente: patKomponente } = usePatisserie();
   const [haken, setHaken] = useState<Map<string, Haken>>(new Map());
   const [lieferanten, setLieferanten] = useState<Lieferant[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -99,6 +102,20 @@ export default function EinkaufMorgen() {
     window.history.replaceState(null, "", u);
   }
 
+  const daten = useMemo(() => {
+    if (!alles) return null;
+    const namen = patisserieNamen([...alles.produktion, ...alles.ohne_weg], patKomponente);
+    const nur = (z: { fuer: string | null }) => nurPatisserieNamen(z.fuer, namen);
+    const ist = (z: { komponente_id: string }) => patKomponente(z.komponente_id);
+    return {
+      ...alles,
+      produktion: ohnePatisserie(alles.produktion, zeigen, ist),
+      ohne_weg: ohnePatisserie(alles.ohne_weg, zeigen, ist),
+      positionen: ohnePatisserie(alles.positionen, zeigen, nur),
+      basiskomponenten: ohnePatisserie(alles.basiskomponenten ?? [], zeigen, nur),
+    };
+  }, [alles, zeigen, patKomponente]);
+  const weg = alles && daten ? alles.produktion.length - daten.produktion.length : 0;
   const gruppen = useMemo(() => nachLieferant(daten?.positionen ?? []), [daten]);
   const tagOptionen = useMemo(() => {
     const o = naechsteArbeitstage(heute, 4).map((t) => ({ value: t, label: tagKurz(t) }));
@@ -279,6 +296,8 @@ export default function EinkaufMorgen() {
 
       {daten ? (
         <>
+          <PatisserieHinweis anzahl={weg} was={["Produktion", "Produktionen"]} />
+          {weg ? <p className="pl-small">Artikel, die Küche und Patisserie brauchen, stehen mit der ganzen Menge in der Liste.</p> : null}
           <Card
             title="Was produziert wird"
             meta={daten.produktion.length ? `${daten.produktion.length} ${daten.produktion.length === 1 ? "Produkt" : "Produkte"} · Einplanen auf «Heute» oder im Küchenpass` : undefined}

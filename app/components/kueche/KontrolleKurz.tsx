@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Notice } from "@/lib/planer";
+import { usePatisserie } from "@/components/Patisserie";
 import { supabase } from "@/lib/supabase";
 import { bezugText, istAbschluss, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis } from "@/lib/kontrolle";
 
@@ -11,21 +12,19 @@ import { bezugText, istAbschluss, sortieren, zaehlen, zaehlText, ziel, type Kont
  * wartet; schlägt das Laden fehl, bleibt die Kurzfassung weg (die Seite Kontrolle zeigt den Fehler).
  */
 export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
+  const { zeigen } = usePatisserie();
   const [liste, setListe] = useState<KontrollHinweis[] | null>(null);
 
   useEffect(() => {
     if (!aktiv) return;
     let ab = false;
-    supabase
-      .from("kontrolle_heute")
-      .select("*")
-      .then(({ data, error }) => {
-        if (!ab && !error) setListe(sortieren((data ?? []) as KontrollHinweis[]));
-      });
+    (zeigen ? supabase.from("kontrolle_heute").select("*") : supabase.from("kontrolle_heute_kueche").select("*")).then(({ data, error }) => {
+      if (!ab && !error) setListe(sortieren((data ?? []) as KontrollHinweis[]));
+    });
     return () => {
       ab = true;
     };
-  }, [aktiv]);
+  }, [aktiv, zeigen]);
 
   if (!aktiv || !liste?.length) return null;
   const rote = liste.filter((h) => h.farbe === "rot");
