@@ -21,6 +21,7 @@ insert into anlass (id, name, status, produktion, vorlauf_tage) values
   ('00000000-0000-4000-f000-000000000101', 'Test Druck', 'bestaetigt', 'anlass', 1);
 insert into service (id, anlass_id, name, datum, gaeste, reihenfolge) values
   ('00000000-0000-4000-f000-000000000201', '00000000-0000-4000-f000-000000000101', 'Abendessen', '2030-03-06', 40, 1);
+insert into produktionssystem (code, name, haltbarkeit_tage, reihenfolge) values ('SV', 'Sous-vide', 21, 99) on conflict (code) do nothing;
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
 insert into kollektion (id, name) values ('00000000-0000-4000-f000-000000000002', 'Test Kollektion Druck');
 insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name, produktion, lager_0_2, lager_tage) values
