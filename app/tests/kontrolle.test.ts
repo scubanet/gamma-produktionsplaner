@@ -24,6 +24,7 @@ describe("Kontrolle", () => {
 
   it("verlinkt dorthin, wo der Hinweis behoben wird", () => {
     expect(ziel(hinweis({ code: "kontrolle_spaetestens_heute" }))?.href).toBe("/produktion/vorausplanung/?anlass=a1");
+    expect(ziel(hinweis({ code: "kontrolle_ohne_beutel" }))?.href).toBe("/produktion/vorausplanung/?anlass=a1");
     expect(ziel(hinweis({ code: "kontrolle_ohne_produkt" }))?.href).toBe("/systemzuteilung/?anlass=a1");
     expect(ziel(hinweis({ code: "kontrolle_abschluss_offen" }))?.href).toBe("/packliste/?anlass=a1");
     expect(istProduktion({ code: "kontrolle_abschluss_offen" })).toBe(false);

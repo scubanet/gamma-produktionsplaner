@@ -10,8 +10,6 @@ import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
 import { darf } from "@/lib/stufe";
 import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
-import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
-import { ohnePatisserie } from "@/lib/patisserie";
 import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
   auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, serviceFuerAnlass, standText, startService, transportartText,
@@ -109,13 +107,10 @@ function Seite() {
   }, [neuLaden]);
 
   const d = daten && daten.fuer === spielId ? daten.d : null;
-  // Nur die Tabellen und Kennzahlen blenden die Patisserie aus. Scannen, Kistenwahl, Gewicht und Abschluss rechnen mit
-  // allen Kisten: im Lastwagen fahren auch die Desserts mit.
-  const { zeigen, produkt: patProdukt, komponente: patKomponente } = usePatisserie();
-  const zeilen = ohnePatisserie(d?.zeilen ?? [], zeigen, (z) => patProdukt(z.produkt_id));
-  const kisten = ohnePatisserie(d?.kisten ?? [], zeigen, (k) => patProdukt(k.produkt_id));
-  const ohneEtikett = ohnePatisserie(d?.ohne ?? [], zeigen, (o) => patKomponente(o.komponente_id));
-  const weg = d ? d.zeilen.length - zeilen.length + d.kisten.length - kisten.length + d.ohne.length - ohneEtikett.length : 0;
+  // Die Packliste zeigt immer alles, auch Desserts (Dominik 23.12.2026): im Lastwagen fahren sie mit, sonst gehen sie vergessen.
+  const zeilen = d?.zeilen ?? [];
+  const kisten = d?.kisten ?? [];
+  const ohneEtikett = d?.ohne ?? [];
   const kpi = kennzahlen(zeilen, kisten);
   const gewichtVon = useMemo(() => new Map((d?.gewicht ?? []).map((g) => [g.kiste_id, g])), [d]);
   const aktiveKiste = d?.kisten.find((k) => k.code === aktiv && k.zustand === "offen") ?? null;
@@ -322,7 +317,6 @@ function Seite() {
             )}
           </div>
 
-          {nurGewicht ? null : <PatisserieHinweis anzahl={weg} imDruck />}
           <div className={`pl-grid-4${nurGewicht ? " pl-print-hide" : ""}`}>
             <KpiTile label="Produkte gepackt" value={d ? `${formatZahl(kpi.gepackt)} von ${formatZahl(kpi.imSoll)}` : warten} detail="Soll erreicht, nach Menge" />
             <KpiTile label="Kisten" value={d ? formatZahl(kpi.kisten) : warten} detail={d ? `${formatZahl(kpi.verladen)} verladen · ${formatZahl(kpi.angekommen)} angekommen` : undefined} />
