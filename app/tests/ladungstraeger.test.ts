@@ -89,6 +89,7 @@ describe("Rollwagen der Woche", () => {
     expect(etikettStand({ code: "K-A", druck_status: "gedruckt" }).pill).toBe("ok");
     expect(etikettStand({ code: "K-A", druck_status: "fehler", druck_fehler: "Papier" }).text).toBe("Druckfehler: Papier");
     expect(etikettStand({ code: "K-A", druck_status: "offen" }).pill).toBe("info");
+    expect(etikettStand({ code: "K-A", druck_status: "zu_drucken" }).text).toBe("zu drucken (Liste auf Heute)");
   });
 });
 

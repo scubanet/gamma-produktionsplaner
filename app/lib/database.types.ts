@@ -1605,6 +1605,7 @@ export type Database = {
           status: string
           variante: string
           zpl: string | null
+          zu_drucken: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1619,6 +1620,7 @@ export type Database = {
           status?: string
           variante?: string
           zpl?: string | null
+          zu_drucken?: boolean
         }
         Update: {
           erstellt_am?: string
@@ -1632,6 +1634,7 @@ export type Database = {
           status?: string
           variante?: string
           zpl?: string | null
+          zu_drucken?: boolean
         }
         Relationships: [
           {
@@ -9855,6 +9858,26 @@ export type Database = {
           },
         ]
       }
+      etikett_zu_drucken: {
+        Row: {
+          anlass: string | null
+          anlass_id: string | null
+          code: string | null
+          datum: string | null
+          druckauftrag_id: string | null
+          erstellt_am: string | null
+          gebinde_art: string | null
+          inhalt: string | null
+          kiste_id: string | null
+          laufnummer: number | null
+          reihenfolge: number | null
+          service: string | null
+          service_id: string | null
+          titel: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       geraet_mit_preis: {
         Row: {
           anzahl_eigen: number | null
@@ -15074,6 +15097,7 @@ export type Database = {
         }[]
       }
       einkauf_tag: { Args: { p_tag: string }; Returns: Json }
+      etiketten_drucken: { Args: { p_auftraege: string[] }; Returns: number }
       etiketten_erstellen: {
         Args: {
           p_anzahl: number

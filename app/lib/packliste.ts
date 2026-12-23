@@ -328,6 +328,7 @@ export function etikettStand(r: { code: string | null; druck_status: string | nu
   if (!r.code) return { text: "noch kein Rollwagen", pill: "neutral" };
   if (r.druck_status === "gedruckt") return { text: "gedruckt", pill: "ok" };
   if (r.druck_status === "fehler") return { text: `Druckfehler${r.druck_fehler ? `: ${r.druck_fehler}` : ""}`, pill: "warn" };
+  if (r.druck_status === "zu_drucken") return { text: "zu drucken (Liste auf Heute)", pill: "neutral" };
   if (!r.druck_status) return { text: "kein Druckauftrag", pill: "warn" };
   return { text: "wartet auf den Drucker", pill: "info" };
 }
