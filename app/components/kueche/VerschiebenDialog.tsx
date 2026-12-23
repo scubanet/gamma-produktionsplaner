@@ -7,7 +7,8 @@ import { fehlerText } from "@/lib/fehler";
 import { formatDatum } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { naechsteArbeitstage, tagKurz, type TagesZeile } from "@/lib/tagesliste";
-import { verschiebenHinweise, verschiebenPlan } from "@/lib/verschieben";
+import { vorschlagArgs, verschiebenMengeText, type EinplanenVorschlag } from "@/lib/einplanen";
+import { verschiebenAnsLager, verschiebenHerkunft, verschiebenHinweise, verschiebenPlan } from "@/lib/verschieben";
 
 type Props = {
   /** Eine Zeile oder alle offenen Zeilen einer Gruppe (gleiches Produkt für mehrere Anlässe). */
@@ -20,12 +21,32 @@ type Props = {
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
-/** Eine Zeile speichern: neuer Termin ohne Menge, oder neuer Tag für Termin bzw. Lagerproduktion. */
+/** Menge ans Lager für eine Zeile; null = nicht rechenbar oder die Zeile ist schon ein Termin bzw. eine Lagerproduktion. */
+async function vorschlagLaden(z: TagesZeile): Promise<EinplanenVorschlag | null> {
+  const h = verschiebenHerkunft(z);
+  if (!h) return null;
+  const r = await supabase.rpc("einplanen_vorschlag", vorschlagArgs(h, z.komponente_id!));
+  if (r.error) throw r.error;
+  return (r.data?.[0] as EinplanenVorschlag | undefined) ?? null;
+}
+
+/** Eine Zeile speichern: ans Lager planen (sonst Termin ohne Menge), oder neuer Tag für Termin bzw. Lagerproduktion. */
 async function speichern(z: TagesZeile, tag: string, heute: string): Promise<string | null> {
   const p = verschiebenPlan(z, tag, heute);
   if ("fehler" in p) return p.fehler;
-  const r =
-    p.art === "neuer_termin"
+  let lager: ReturnType<typeof verschiebenAnsLager> = null;
+  if (p.art === "neuer_termin") {
+    // Pro Zeile neu rechnen: die Zeile davor kann die Menge schon mitgenommen haben.
+    try {
+      lager = verschiebenAnsLager(p.zeile, z.zustaendig || null, await vorschlagLaden(z));
+    } catch (e) {
+      return fehlerText(e as Error);
+    }
+    if (lager === "gedeckt") return null;
+  }
+  const r = lager
+    ? await supabase.from("lagerproduktion").insert(lager).select("id")
+    : p.art === "neuer_termin"
       ? await supabase.from("produktion_termin").insert(p.zeile).select("id")
       : await supabase.from(p.art === "termin" ? "produktion_termin" : "lagerproduktion").update({ tag: p.tag }).eq("id", p.id).select("id");
   if (r.error) return fehlerText(r.error);
@@ -34,7 +55,8 @@ async function speichern(z: TagesZeile, tag: string, heute: string): Promise<str
 
 /**
  * Produktion von «Heute» auf einen späteren Tag schieben (Wunsch Dominik 16.12.2026). Die Zeile verschwindet am
- * bisherigen Tag und steht am neuen Tag als «eingeplant»; abhaken dort hakt die ganze Zeile ab wie bisher.
+ * bisherigen Tag und steht am neuen Tag als «eingeplant»; seit dem
+ * 23.12.2026 als Lagerproduktion mit der Menge, die noch fehlt.
  */
 export function VerschiebenDialog({ zeilen, titel, onClose, onVerschoben }: Props) {
   const heute = heuteZuerich();
@@ -44,7 +66,28 @@ export function VerschiebenDialog({ zeilen, titel, onClose, onVerschoben }: Prop
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [ersterService, setErsterService] = useState<string | null>(null);
+  /** Was ans Lager geht, pro Produkt die grösste Menge (sie enthält die früheren Bedarfe); leer, solange gerechnet wird. */
+  const [mengen, setMengen] = useState<EinplanenVorschlag[]>([]);
   const laeuft = useRef(false);
+
+  useEffect(() => {
+    let aktiv = true;
+    void Promise.all(zeilen.map(async (z) => ({ z, v: await vorschlagLaden(z) })))
+      .then((liste) => {
+        const pro = new Map<string, EinplanenVorschlag>();
+        for (const { z, v } of liste) {
+          if (v && !v.eigener_termin && !(Number(pro.get(z.komponente_id)?.menge ?? -1) >= v.menge)) pro.set(z.komponente_id, v);
+        }
+        if (aktiv) setMengen([...pro.values()]);
+      })
+      // Nur Anzeige; beim Speichern wird neu gerechnet und ein Fehler gemeldet.
+      .catch(() => undefined);
+    return () => {
+      aktiv = false;
+    };
+    // Der Dialog wird pro Aufruf neu aufgebaut (key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Erster Service der Anlässe (für den Hinweis «Anlass ist schon am …»); bei Wellen ohne Hinweis.
   useEffect(() => {
@@ -117,8 +160,11 @@ export function VerschiebenDialog({ zeilen, titel, onClose, onVerschoben }: Prop
           {hinweise.join(" ")}
         </Notice>
       ) : null}
+      {mengen.map((v, i) => (
+        <p key={i} className="pl-small" title={v.herleitung ?? undefined}>{verschiebenMengeText(v, zeilen.length)}</p>
+      ))}
       <p className="pl-small">
-        Die Produktion verschwindet von der bisherigen Liste und steht am neuen Tag als «eingeplant». Zurückholen: dort nochmals verschieben, oder über «Einplanen» den Termin löschen.
+        Die Produktion verschwindet von der bisherigen Liste und steht am neuen Tag als «eingeplant». Zurückholen: dort nochmals verschieben, oder über «Einplanen» löschen.
       </p>
     </Dialog>
   );

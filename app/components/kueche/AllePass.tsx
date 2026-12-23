@@ -21,6 +21,7 @@ import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { EtikettenDialog, type EtikettHerkunft } from "@/components/kueche/EtikettenDialog";
 import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { useDeckung } from "@/components/kueche/useDeckung";
 import { laden as saisonLaden, stammLaden, type Stamm } from "@/components/kueche/laden";
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
@@ -168,6 +169,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
   const [melde, setMelde] = useState<Melde | null>(null);
   const [etiketten, setEtiketten] = useState<AlleZeile | null>(null);
   const [einplanen, setEinplanen] = useState<AlleZeile | null>(null);
+  const { deckung, deckungLaden } = useDeckung();
   const [teilZeile, setTeilZeile] = useState<AlleZeile | null>(null);
   const [teilEtiketten, setTeilEtiketten] = useState<{ z: AlleZeile; teil: Teil; grundlage: EtikettGrundlage } | null>(null);
   const laeuft = useRef(new Set<string>());
@@ -306,6 +308,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
                     slug = z.z.rezept_slug ?? undefined;
                     etikettenMoeglich = fertig && !!z.z.erledigt_am && !!z.z.produkt_id;
                   }
+                  const gedeckt = th ? deckung.get(teilSchluessel(th, z.komponenteId)) : undefined;
                   return (
                     <div key={z.zeile} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <div className="pl-pass__haken">
@@ -329,6 +332,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
                           ) : null}
                           {z.quelle === "lager" ? <span className="pl-small">{lagerUnterzeile(z.z, fertig)}</span> : null}
                           {z.quelle === "anlass" && z.z.zustaendig ? <span className="pl-small">{z.z.zustaendig}</span> : null}
+                          {gedeckt && !fertig ? <span className="pl-small">{gedeckt}</span> : null}
                           {teil ? (
                             <span className="pl-small" title={teil.herleitung ?? undefined}>
                               {teil.stand_text}
@@ -402,6 +406,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
           einheit={einheitVon(einplanen)}
           zeileMenge={mengeText(einplanen)}
           onClose={() => setEinplanen(null)}
+          onGeaendert={deckungLaden}
         />
       ) : null}
 

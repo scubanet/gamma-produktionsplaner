@@ -17,6 +17,7 @@ import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
 import { LagerPass } from "@/components/kueche/LagerPass";
 import { TeilproduktionDialog } from "@/components/kueche/TeilproduktionDialog";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { useDeckung } from "@/components/kueche/useDeckung";
 import type { EtikettGrundlage } from "@/lib/etikett";
 import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil } from "@/lib/teilproduktion";
 import { wahlAdresse, wahlAnlass, wahlAusAdresse, type PassWahl } from "@/lib/kuechenpass-alle";
@@ -79,6 +80,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
   const [teilZeile, setTeilZeile] = useState<PassZeile | null>(null);
   // Zeile, für die der Dialog «Einplanen» offen ist.
   const [einplanen, setEinplanen] = useState<PassZeile | null>(null);
+  const { deckung, deckungLaden } = useDeckung();
   const [teilEtiketten, setTeilEtiketten] = useState<{ z: PassZeile; teil: Teil; grundlage: EtikettGrundlage } | null>(null);
   const [stand0, setStand0] = useState<Date | null>(null);
   const [laedtNach, setLaedtNach] = useState(false);
@@ -283,6 +285,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                   const lager = { konservierung: passKonservierung(zuteilung), haltbar: passt ? passHaltbar(c, z.haltbarBis) : "haltbar bis …" };
                   const slug = zuteilung?.rezept_id ? stamm?.slug.get(zuteilung.rezept_id) : undefined;
                   const teil = daten ? teilStand.get(teilSchluessel({ art: "welle", saisonId: daten.saisonId, welle: z.nr }, z.komponenteId)) : undefined;
+                  const gedeckt = daten ? deckung.get(teilSchluessel({ art: "welle", saisonId: daten.saisonId, welle: z.nr }, z.komponenteId)) : undefined;
                   return (
                     <div key={schluessel(z.komponenteId, z.nr)} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <div className="pl-pass__haken">
@@ -303,6 +306,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                           </span>
                           <span className="pl-small">{passWelleText(z)}</span>
                           {zustaendig ? <span className="pl-small">{zustaendig}</span> : null}
+                          {gedeckt && !fertig ? <span className="pl-small">{gedeckt}</span> : null}
                           {teil ? (
                             <span className="pl-small" title={teil.herleitung ?? undefined}>
                               {teil.stand_text}
@@ -376,6 +380,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
           einheit={einplanen.einheit}
           zeileMenge={formatWellenMenge(einplanen.menge, einplanen.mengeBekannt, einplanen.einheit)}
           onClose={() => setEinplanen(null)}
+          onGeaendert={deckungLaden}
         />
       ) : null}
 

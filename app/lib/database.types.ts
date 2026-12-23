@@ -15016,6 +15016,22 @@ export type Database = {
           name: string
         }[]
       }
+      bedarf_zeilen: {
+        Args: { p_heute: string; p_nur_gedeckt?: boolean }
+        Returns: {
+          anlass_id: string
+          deckung: string
+          eigener_termin: boolean
+          eingeplant_am: string
+          einheit: string
+          herleitung: string
+          komponente_id: string
+          menge_fehlt: number
+          menge_vorschlag: number
+          saison_id: string
+          welle_nr: number
+        }[]
+      }
       beipack_erstellen: {
         Args: { p_gebinde: string; p_kiste: string }
         Returns: Json
@@ -15097,6 +15113,23 @@ export type Database = {
         }[]
       }
       einkauf_tag: { Args: { p_tag: string }; Returns: Json }
+      einplanen_vorschlag: {
+        Args: {
+          p_anlass?: string
+          p_komponente: string
+          p_saison?: string
+          p_welle?: number
+        }
+        Returns: {
+          deckung: string
+          eigener_termin: boolean
+          eingeplant_am: string
+          einheit: string
+          herleitung: string
+          menge: number
+          menge_fehlt: number
+        }[]
+      }
       etiketten_drucken: { Args: { p_auftraege: string[] }; Returns: number }
       etiketten_erstellen: {
         Args: {
@@ -15294,6 +15327,24 @@ export type Database = {
           text: string
         }[]
       }
+      lager_deckung: {
+        Args: { p_heute: string }
+        Returns: {
+          anlass_id: string
+          datum: string
+          eigener_termin: boolean
+          einheit: string
+          geplant_am: string
+          gruppe: string
+          menge_fehlt: number
+          menge_geplant: number
+          menge_offen: number
+          menge_vorschlag: number
+          produkt_id: string
+          service_id: string
+          zustand: string
+        }[]
+      }
       lager_entnahme: {
         Args: { p_bis: string; p_mindest?: number; p_von: string }
         Returns: {
@@ -15317,6 +15368,15 @@ export type Database = {
         }[]
       }
       lager_recht: { Args: { p_recht: string }; Returns: boolean }
+      lagerproduktion_ohne_etikett: {
+        Args: { p_heute: string }
+        Returns: {
+          gruppe: string
+          menge: number
+          produkt_id: string
+          verbrauchen_bis: string
+        }[]
+      }
       lieferant_bestelltermin: {
         Args: { p_lieferant: string; p_liefern_bis: string }
         Returns: {

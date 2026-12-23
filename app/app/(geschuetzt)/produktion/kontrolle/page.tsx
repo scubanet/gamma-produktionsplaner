@@ -160,7 +160,7 @@ export default function Kontrolle() {
       {liste?.length ? (
         <p className="pl-small">
           Mengen und Zeitfenster kommen aus der Vorausplanung (Bedarf minus Lager, erstes Event zuerst). Spätestens = Anlass minus Vorlauf, auf den Werktag davor; fährt die Ware früher ab, der Werktag vor der Abfahrt.
-          Als eingeplant zählt ein offener Termin auf «Heute» oder eine Lagerproduktion bis zum spätesten Tag. Am Anlasstag selbst bleibt es gelb, weil manches bewusst im letzten Moment produziert wird.
+          Als eingeplant zählt ein offener Termin auf «Heute» oder Lagerproduktion bis zum spätesten Tag, wenn die Menge reicht (der zeitlich erste Bedarf zuerst). Am Anlasstag selbst bleibt es gelb, weil manches bewusst im letzten Moment produziert wird.
           Vollständigkeit: bestätigte Anlässe mit erstem Service in den nächsten 21 Tagen und Anlässe ohne Datum.
         </p>
       ) : null}

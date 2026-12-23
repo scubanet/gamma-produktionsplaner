@@ -230,7 +230,7 @@ export default function StandProAnlass() {
 
       {daten && anlaesse.length ? (
         <p className="pl-small">
-          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. Unter jedem Produkt steht, für welche Gerichte es gebraucht wird, dazu Produktionssystem, Lagerung (TK, 0–2 °C, Economat) und Haltbarkeit aus der Systemzuteilung. «Einplanen» legt ein Produkt auf einen Tag; es erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
+          Gezählt werden Komponenten (Produkte) pro Anlass. «Zu produzieren» sind produziert, teilweise und noch offen; Zukauf, Lagerware und was erst vor Ort entsteht, stehen separat. Unter jedem Produkt steht, für welche Gerichte es gebraucht wird, dazu Produktionssystem, Lagerung (TK, 0–2 °C, Economat) und Haltbarkeit aus der Systemzuteilung. «Einplanen» legt die fehlende Menge auf einen Tag, immer ans Lager; sie erscheint dann an diesem Tag in «Heute». Beim Spengler Cup, WEF und Snow Polo geht das erst mit Systemzuteilung (Welle).
         </p>
       ) : null}
     </>

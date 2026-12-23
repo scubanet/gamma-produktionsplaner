@@ -21,6 +21,7 @@ import { balkenBreite, standNach, teilLabel, teilSchluessel, type Teil, type Tei
 import { useStufe } from "@/components/Anmeldung";
 import { darf, sichtbar } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { useDeckung } from "@/components/kueche/useDeckung";
 
 type Daten = { zeilen: AnlassZeile[]; koepfe: Map<string, AnlassKopf>; zuteilung: Map<string, ZuteilungKurz>; slug: Map<string, string>; teile: Map<string, TeilStand> };
 
@@ -65,6 +66,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
   const planen = darf(stufe, "planen");
   // Zeile, für die der Dialog «Einplanen» offen ist.
   const [einplanen, setEinplanen] = useState<AnlassZeile | null>(null);
+  const { deckung, deckungLaden } = useDeckung();
   const [fehler, setFehler] = useState<string | null>(null);
   // Häkchen auf dem Gerät, bis der nächste Stand aus der Datenbank da ist (Wert: erledigt_am oder null).
   const [haken, setHaken] = useState<Map<string, string | null>>(new Map());
@@ -241,6 +243,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
                   // Haltbarkeit nur, wenn der geladene Stand zum Häkchen passt (sonst wäre die Grundlage falsch).
                   const passt = (z.haltbar_grundlage === "produziert") === fertig;
                   const teil = z.anlass_id && z.komponente_id ? daten?.teile.get(teilSchluessel({ art: "anlass", anlassId: z.anlass_id, anlass: "" }, z.komponente_id)) : undefined;
+                  const gedeckt = z.anlass_id && z.komponente_id ? deckung.get(teilSchluessel({ art: "anlass", anlassId: z.anlass_id, anlass: "" }, z.komponente_id)) : undefined;
                   return (
                     <div key={`${z.komponente_id}|${z.einheit_total}`} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"}>
                       <div className="pl-pass__haken">
@@ -259,6 +262,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
                             </span>
                           ) : null}
                           {z.zustaendig ? <span className="pl-small">{z.zustaendig}</span> : null}
+                          {gedeckt && !fertig ? <span className="pl-small">{gedeckt}</span> : null}
                           {teil ? (
                             <span className="pl-small" title={teil.herleitung ?? undefined}>
                               {teil.stand_text}
@@ -328,6 +332,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
           einheit={einplanen.einheit_total}
           zeileMenge={formatMengeLesbar(einplanen.menge, einplanen.einheit_total)}
           onClose={() => setEinplanen(null)}
+          onGeaendert={deckungLaden}
         />
       ) : null}
 

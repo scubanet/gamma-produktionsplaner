@@ -309,7 +309,7 @@ export default function Vorausplanung() {
           Gezählt werden bestätigte Anlässe ab heute und Produkte mit Systemzuteilung; Lagerware, Zukauf und was erst vor Ort entsteht, fehlen.
           Das Lager ist nicht pro Anlass reserviert: der zeitlich erste Bedarf bekommt den Bestand zuerst (etikettierte Beutel, am Bedarfstag noch haltbar).
           Frühestens = Bedarfstag minus Haltbarkeit (Wochenende auf Montag), spätestens = Bedarfstag minus Vorlauf des Anlasses, auf den Werktag davor.
-          Ändert sich die Haltbarkeit in der Systemzuteilung, stimmt die Liste beim nächsten Laden. «Einplanen» legt die fehlende Menge auf einen Tag (Vorschlag: nächster Werktag, nicht vor frühestens); sie erscheint dann an diesem Tag in «Heute». Der Knopf in der Produktzeile nimmt den nächsten Bedarf.
+          Ändert sich die Haltbarkeit in der Systemzuteilung, stimmt die Liste beim nächsten Laden. «Einplanen» legt die fehlende Menge auf einen Tag, immer ans Lager (Vorschlag: nächster Werktag, nicht vor frühestens); sie erscheint dann an diesem Tag in «Heute». Der Knopf in der Produktzeile nimmt den nächsten Bedarf.
         </p>
       ) : null}
       {ziel ? (
