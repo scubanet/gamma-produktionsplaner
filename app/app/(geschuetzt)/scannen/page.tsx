@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, DataTable, Dialog, EmptyState, Notice, ScanFlaeche, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
@@ -9,6 +9,8 @@ import TransportMessen from "@/components/TransportMessen";
 import { useLagerorte } from "@/components/useLagerorte";
 import { lagerortOptionen } from "@/lib/lagerort";
 import PackStand from "@/components/packen/PackStand";
+import GepacktHinweis from "@/components/packen/GepacktHinweis";
+import { packbar, type PackAntwort } from "@/lib/packen-ohne-scan";
 import { stichprobeOffen, type Stichprobe } from "@/lib/transport";
 import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
@@ -35,7 +37,7 @@ type KisteStand = { code: string; laufnummer: number; produkt?: string | null };
 type Ergebnis = ScanAntwort & { seriennummer?: string; kisten_gescannt?: number; kisten_total?: number; kiste?: KisteStand | null };
 
 const STUFEN: { modus: Modus; titel: string; text: string }[] = [
-  { modus: "packen", titel: "Packen", text: "Packliste abarbeiten: Beutel scannen, Positionen ohne Etikett abhaken" },
+  { modus: "packen", titel: "Packen", text: "Packliste abarbeiten: antippen, was gepackt ist; Kisten und Beutel bucht der Planer" },
   { modus: "aufladen", titel: "Aufladen", text: "Kisten auf Rollwagen oder Palette laden, Palette einrollen; mit Gesamtgewicht" },
   { modus: "verladen", titel: "Verladen", text: "Kisten, Rollwagen und Paletten beim Beladen scannen (ein Scan nimmt alles darauf mit)" },
   { modus: "kontrolle", titel: "Kontrolle", text: "Sicherheitskontrolle (z.B. WEF): jede Kiste einzeln scannen, wenn sie geröntgt ist" },
@@ -113,6 +115,12 @@ export default function Scannen() {
   const [hervor, setHervor] = useState<string | null>(null);
   const [listeFilter, setListeFilter] = useState<"offen" | "alle">("offen");
   const [hakt, setHakt] = useState<string | null>(null);
+  // Packen ohne Scan: letzte Antwort mit dem Ort, wo sie steht (Position oder Abteilung), eben Gepacktes und Rückfrage.
+  const [gepackt, setGepackt] = useState<{ ort: string; antwort: PackAntwort } | null>(null);
+  const [eben, setEben] = useState<ReadonlySet<string>>(new Set());
+  const [allesFrage, setAllesFrage] = useState<{ titel: string; positionen: Position[] } | null>(null);
+  // Nach dem Packen ohne Scan ist der geladene Lagerbestand für die Prüfung beim Scannen veraltet.
+  const vorratAlt = useRef(false);
   // Rückschub: Liste, offene Frage bei TK-Ware (gefroren oder aufgetaut) und Eingaben der Restmengen.
   const [rueck, setRueck] = useState<RueckPosition[] | null>(null);
   const [frage, setFrage] = useState<{ seriennummer: string; hotFill: boolean } | null>(null);
@@ -418,6 +426,8 @@ export default function Scannen() {
 
   function starten(m: Modus) {
     setErgebnis(null);
+    setGepackt(null);
+    setEben(new Set());
     setAktiv("");
     setTraegerAktiv("");
     setLetzteKiste(null);
@@ -594,6 +604,71 @@ export default function Scannen() {
       await standLaden(spielId);
     } finally {
       setHakt(null);
+    }
+  }
+
+  /** Nur die Packliste neu laden: schnell, ohne den ganzen Lagerbestand. Der folgt beim Wechsel zum Scannen. */
+  async function listeLaden() {
+    vorratAlt.current = true;
+    const [p, f, l] = await Promise.all([
+      supabase.from("packliste_position").select("*").eq("service_id", spielId).order("abteilung_sortierung").order("name"),
+      supabase.from("packliste_fortschritt").select("*").eq("service_id", spielId).maybeSingle(),
+      supabase.from("ladeliste").select("*").eq("service_id", spielId).order("laufnummer"),
+    ]);
+    if (p.error) return setFehler(fehlerText(p.error));
+    setStand((alt) => alt && { ...alt, positionen: p.data ?? [], fortschritt: f.error ? alt.fortschritt : f.data ?? null, lade: l.error ? alt.lade : l.data ?? [] });
+  }
+
+  /** «Gepackt» ohne Scan: bucht die Positionen in Kisten (Datenbank, älteste Beutel zuerst). Nur mit Netz. */
+  async function packen(ort: string, positionen: Position[]) {
+    const ids = positionen.flatMap((p) => (p.position ? [p.position] : []));
+    setHakt(ort);
+    try {
+      const r = await supabase.rpc("positionen_packen", { p_service: spielId, p_positionen: ids });
+      if (r.error) {
+        return setGepackt({ ort, antwort: { ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Nicht gebucht: Packen ohne Scan geht nur mit Netz." : fehlerText(r.error) } });
+      }
+      setErgebnis(null);
+      setEben((alt) => new Set([...alt, ...ids]));
+      setGepackt({ ort, antwort: r.data as unknown as PackAntwort });
+      await listeLaden();
+    } finally {
+      setHakt(null);
+    }
+  }
+
+  async function packenZurueck(vorgang: string) {
+    const ort = gepackt?.ort ?? "";
+    setHakt(ort);
+    try {
+      const r = await supabase.rpc("packen_zuruecknehmen", { p_vorgang: vorgang });
+      if (r.error) return setGepackt({ ort, antwort: { ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Rückgängig geht nur mit Netz." : fehlerText(r.error), vorgang } });
+      setGepackt({ ort, antwort: r.data as unknown as PackAntwort });
+      await listeLaden();
+    } finally {
+      setHakt(null);
+    }
+  }
+
+  /** Alle gepackten Kisten sind voll: ihre Etiketten kommen auf «Heute» in die Liste «Zu drucken». */
+  async function kistenFertig() {
+    setHakt("kisten");
+    try {
+      const r = await supabase.rpc("kisten_fertig", { p_service: spielId });
+      setGepackt({ ort: "kisten", antwort: r.error ? { ergebnis: "fehler", farbe: "rot", meldung: fehlerArt(r.error) === "verbindung" ? "Etiketten gehen nur mit Netz." : fehlerText(r.error) } : (r.data as unknown as PackAntwort) });
+    } finally {
+      setHakt(null);
+    }
+  }
+
+  /** Von der Packliste zur Kamera; vorher den Lagerbestand auffrischen, falls ohne Scan gepackt wurde. */
+  function zumScannen() {
+    setAnsicht("scan");
+    setEben(new Set());
+    setGepackt(null);
+    if (vorratAlt.current) {
+      vorratAlt.current = false;
+      void standLaden(spielId);
     }
   }
 
@@ -813,10 +888,10 @@ export default function Scannen() {
     );
   }
 
-  // 4a. Packen: die Packliste wie eine Einkaufsliste. Beutel werden gescannt, Positionen ohne Etikett abgehakt.
+  // 4a. Packen: die Packliste wie eine Einkaufsliste. Ein Tipp bucht Beutel und Kisten; Scannen geht weiterhin.
   if (ansicht === "fehlt" && modus === "packen") {
     const fortschritt = stand?.fortschritt ?? null;
-    const gruppen = abteilungen(stand?.positionen ?? [], listeFilter === "offen");
+    const gruppen = abteilungen(stand?.positionen ?? [], listeFilter === "offen", eben);
     return (
       <main className="pl-main">
         <header className="pl-head">
@@ -824,10 +899,11 @@ export default function Scannen() {
             <div className="pl-crumb">{spiel ? `${spiel.anlass.name} · ${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}` : ""}</div>
             <h1 className="pl-h1">Packliste</h1>
             <div className="pl-sub">
-              {aktiveKiste ? `Gewählt: ${kisteTitel(aktiveKiste)}. Abgehakte Positionen kommen in diese Kiste.` : "Keine Kiste gewählt: Abgehakte Positionen stehen ohne Kiste."}
+              Antippen, was gepackt ist. Der Planer bucht die ältesten Beutel und sagt, in welche Kiste sie gehören.
+              {aktiveKiste ? ` Positionen ohne Etikett kommen in ${kisteTitel(aktiveKiste)}.` : ""}
             </div>
           </div>
-          <div className="pl-actions"><Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button></div>
+          <div className="pl-actions"><Button onClick={zumScannen}>Scannen</Button></div>
         </header>
         {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
         {wartet ? <Notice role="alert" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
@@ -854,20 +930,29 @@ export default function Scannen() {
           gruppen.map((g) => (
             <section key={g.titel}>
               <h2 className="pl-section-title">{g.titel} · {g.total - g.offen} von {g.total}</h2>
+              {packbar(g.positionen).length > 1 ? (
+                <div className="pl-actions">
+                  <Button disabled={hakt !== null} ariaLabel={`${g.titel}: alles gepackt`} onClick={() => setAllesFrage({ titel: g.titel, positionen: packbar(g.positionen) })}>
+                    {hakt === g.titel ? "Wird gebucht …" : "Alles gepackt"}
+                  </Button>
+                </div>
+              ) : null}
+              {gepackt?.ort === g.titel ? <GepacktHinweis antwort={gepackt.antwort} arbeitet={hakt !== null} onZurueck={(v) => void packenZurueck(v)} /> : null}
               {g.positionen.map((p) => {
                 const klassen = ["pl-pass", p.erledigt ? "pl-pass--erledigt" : "", p.position === hervor ? "pl-pass--aktiv" : ""].filter(Boolean).join(" ");
                 const menge = p.art === "beutel" ? null : formatMengeLesbar(p.soll, p.einheit);
                 return (
-                  <div key={p.position} className={klassen} title={p.herleitung ?? undefined}>
+                  <Fragment key={p.position}>
+                  <div className={klassen} title={p.herleitung ?? undefined}>
                     <div className="pl-pass__haken">
                       <label className="pl-pass__kaestchen">
                         <input
                           type="checkbox"
                           checked={!!p.erledigt}
-                          // Beutel hakt der Scan ab (Soll erreicht); von Hand nur Positionen ohne Etikett.
-                          disabled={p.art === "beutel" || hakt === p.position}
-                          aria-label={p.art === "beutel" ? `${p.name}: wird mit dem Scan abgehakt` : `${p.name} abhaken`}
-                          onChange={(e) => void positionUmschalten(p, e.target.checked)}
+                          // Beutel: der Tipp bucht sie in Kisten. Zurück geht es über «Rückgängig» oder Auspacken auf der Packliste.
+                          disabled={hakt !== null || (p.art === "beutel" && (!!p.erledigt || p.soll === null))}
+                          aria-label={p.art === "beutel" ? `${p.name} gepackt` : `${p.name} abhaken`}
+                          onChange={(e) => void (p.art === "beutel" ? packen(p.position ?? "", [p]) : positionUmschalten(p, e.target.checked))}
                         />
                       </label>
                       <span className="pl-pass__text">
@@ -882,6 +967,8 @@ export default function Scannen() {
                       {menge ? <span className="pl-pass__menge">{menge}</span> : <span className="pl-pass__menge">{p.art === "beutel" ? <StatusPill status={standText(p.status).pill}>{standText(p.status).text}</StatusPill> : null}</span>}
                     </div>
                   </div>
+                  {gepackt && gepackt.ort === p.position ? <GepacktHinweis antwort={gepackt.antwort} arbeitet={hakt !== null} onZurueck={(v) => void packenZurueck(v)} /> : null}
+                  </Fragment>
                 );
               })}
             </section>
@@ -904,12 +991,32 @@ export default function Scannen() {
             />
           </Card>
         ) : null}
+        {gepackt?.ort === "kisten" ? <GepacktHinweis antwort={gepackt.antwort} arbeitet={hakt !== null} onZurueck={(v) => void packenZurueck(v)} /> : null}
         <p className="pl-small">Offen ist kein Fehler: Packen lässt sich auch so beenden. Den Service selbst schliesst ein Admin auf der Packliste ab.</p>
         <div className="pl-actions">
-          <Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button>
+          <Button variant="primary" disabled={hakt !== null} onClick={() => void kistenFertig()}>Kisten fertig: Etiketten</Button>
+          <Button onClick={zumScannen}>Scannen</Button>
           <Button disabled={offen.length > 0} onClick={() => void beenden()}>Packen beenden</Button>
           <Button href={`/packliste/?service=${spielId}`}>Zur Packliste</Button>
         </div>
+        {allesFrage ? (
+          <Dialog
+            open
+            id="alles-gepackt"
+            title={`${allesFrage.titel}: alles gepackt?`}
+            meta={`${formatZahl(allesFrage.positionen.length)} Positionen`}
+            onClose={() => setAllesFrage(null)}
+            actions={
+              <>
+                <Button variant="primary" onClick={() => { const a = allesFrage; setAllesFrage(null); void packen(a.titel, a.positionen); }}>Alles gepackt</Button>
+                <Button onClick={() => setAllesFrage(null)}>Abbrechen</Button>
+              </>
+            }
+          >
+            <p>{allesFrage.positionen.map((p) => p.name).join(", ")}</p>
+            <p className="pl-small">Gebucht werden die ältesten Beutel im Lager. Was nicht im Lager ist, bleibt offen. Mit «Rückgängig» geht alles zurück.</p>
+          </Dialog>
+        ) : null}
       </main>
     );
   }

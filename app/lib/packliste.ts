@@ -173,8 +173,10 @@ export function grundText(grund: string | null): string {
   }
 }
 
-/** Positionen nach Abteilung (Lagerung) wie Regale; offene zuerst, sonst nach Name. «nurOffen» blendet Erledigtes aus. */
-export function abteilungen(positionen: Position[], nurOffen = false): Abteilung[] {
+/** Positionen nach Abteilung (Lagerung) wie Regale; offene zuerst, sonst nach Name. «nurOffen» blendet Erledigtes aus, ausser was in
+ * «behalten» steht: eben Gepacktes bleibt an seinem Platz, damit die Liste unter dem Finger nicht springt. */
+export function abteilungen(positionen: Position[], nurOffen = false, behalten: ReadonlySet<string> = new Set()): Abteilung[] {
+  const fertig = (p: Position) => !!p.erledigt && !behalten.has(p.position ?? "");
   const gruppen = new Map<string, { sort: number; liste: Position[] }>();
   for (const p of positionen) {
     const titel = p.abteilung ?? "Ohne Lagerung";
@@ -186,10 +188,10 @@ export function abteilungen(positionen: Position[], nurOffen = false): Abteilung
     .sort((a, b) => a[1].sort - b[1].sort || a[0].localeCompare(b[0], "de-CH"))
     .map(([titel, g]) => {
       const zaehlen = g.liste.filter((p) => p.zaehlt);
-      const sortiert = [...g.liste].sort((a, b) => Number(!!a.erledigt) - Number(!!b.erledigt) || (a.name ?? "").localeCompare(b.name ?? "", "de-CH"));
+      const sortiert = [...g.liste].sort((a, b) => Number(fertig(a)) - Number(fertig(b)) || (a.name ?? "").localeCompare(b.name ?? "", "de-CH"));
       return {
         titel,
-        positionen: nurOffen ? sortiert.filter((p) => !p.erledigt) : sortiert,
+        positionen: nurOffen ? sortiert.filter((p) => !fertig(p)) : sortiert,
         offen: zaehlen.filter((p) => !p.erledigt).length,
         total: zaehlen.length,
       };

@@ -3044,6 +3044,7 @@ export type Database = {
           kiste_id: string | null
           lagereinheit_id: string
           zeitpunkt: string
+          vorgang: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3054,6 +3055,7 @@ export type Database = {
           kiste_id?: string | null
           lagereinheit_id: string
           zeitpunkt?: string
+          vorgang?: string | null
         }
         Update: {
           art?: string
@@ -3063,6 +3065,7 @@ export type Database = {
           kiste_id?: string | null
           lagereinheit_id?: string
           zeitpunkt?: string
+          vorgang?: string | null
         }
         Relationships: [
           {
@@ -4475,6 +4478,7 @@ export type Database = {
           kiste_id: string | null
           komponente_id: string
           service_id: string
+          vorgang: string | null
         }
         ComputedFields: never
         Insert: {
@@ -4485,6 +4489,7 @@ export type Database = {
           kiste_id?: string | null
           komponente_id: string
           service_id: string
+          vorgang?: string | null
         }
         Update: {
           abgehakt_am?: string
@@ -4494,6 +4499,7 @@ export type Database = {
           kiste_id?: string | null
           komponente_id?: string
           service_id?: string
+          vorgang?: string | null
         }
         Relationships: [
           {
@@ -15318,6 +15324,10 @@ export type Database = {
         Returns: Json
       }
       koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
+      kisten_fertig: {
+        Args: { p_service: string }
+        Returns: Json
+      }
       komponente_artikel_vorschlag: {
         Args: { p_anzahl?: number; p_saison: string; p_schwelle?: number }
         Returns: {
@@ -15485,6 +15495,10 @@ export type Database = {
         Returns: string
       }
       palette_einrollen: { Args: { p_palette: string }; Returns: Json }
+      packen_zuruecknehmen: {
+        Args: { p_vorgang: string }
+        Returns: Json
+      }
       palette_oeffnen: {
         Args: { p_grund: string; p_palette: string }
         Returns: Json
@@ -15500,6 +15514,10 @@ export type Database = {
       }
       position_zuruecknehmen: {
         Args: { p_einheit: string; p_komponente: string; p_service: string }
+        Returns: Json
+      }
+      positionen_packen: {
+        Args: { p_positionen: string[]; p_service: string }
         Returns: Json
       }
       produkt_einlagern: {
