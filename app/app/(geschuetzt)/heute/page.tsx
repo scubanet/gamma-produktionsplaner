@@ -24,6 +24,8 @@ import { PassAktionen } from "@/components/kueche/PassAktionen";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
 import { ZuDrucken } from "@/components/kueche/ZuDrucken";
+import { HeuteSpaeter } from "@/components/kueche/HeuteSpaeter";
+import { einzelnLaden, jetzt, NACHLADEN_NACH, uebernehmen } from "@/lib/heute-laden";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
@@ -191,6 +193,10 @@ export default function Heute() {
   const [kuerzel, setKuerzel] = useState(() => (typeof window === "undefined" ? "" : kuerzelLesen(heute)));
   const meldeZeit = useRef<number | undefined>(undefined);
   const laeuft = useRef(new Set<string>());
+  /** Wann ein Häkchen zuletzt gespeichert wurde: ältere Antworten setzen es nicht zurück. */
+  const gespeichert = useRef(new Map<string, number>());
+  const nachladeZeit = useRef<number | undefined>(undefined);
+  const aktuellerTag = useRef(tag);
   const [mehrere, setMehrere] = useState(false);
   const [druckListen, setDruckListen] = useState<{ tag: string; zeilen: TagesZeile[]; summen: Map<string, BuendelSumme> }[] | null>(null);
 
@@ -217,25 +223,40 @@ export default function Heute() {
     };
   }, [druckListen]);
 
+  const [einzeln] = useState(einzelnLaden);
   const laden = useCallback(
-    (fuer: string) => {
-      return heuteLaden(fuer).then((r) => {
+    (fuer: string, frisch = false) =>
+      einzeln(fuer, frisch, async () => {
+        const gestartet = jetzt();
+        const r = await heuteLaden(fuer);
+        // Inzwischen ein anderer Tag gewählt: diese Antwort gehört nicht mehr auf den Bildschirm.
+        if (fuer !== aktuellerTag.current) return;
         if (r.error) return setFehler(fehlerText(r.error));
         setSummen(r.summen);
         setZuteilung(r.zuteilung);
         setPersonen(r.personen);
         setFehler(null);
-        // Zeilen, die gerade gespeichert werden, behalten ihren angetippten Stand.
         // Häkchen, die ohne Netz gemerkt sind, überlagern den geladenen Stand, bis sie nachgesendet sind.
         const wartend = Warteschlange.lesen();
-        setZeilen((alt) => Warteschlange.ueberlagern((r.data ?? []).map((z) => (laeuft.current.has(z.schluessel) ? (alt?.find((a) => a.schluessel === z.schluessel) ?? z) : z)), fuer, wartend));
+        setZeilen((alt) => Warteschlange.ueberlagern(uebernehmen(r.data ?? [], alt, gestartet, laeuft.current, gespeichert.current), fuer, wartend));
         setWartet(wartend.length);
-      });
-    },
-    [],
+      }),
+    [einzeln],
   );
 
+  const merkeGespeichert = useCallback((schluessel: string) => {
+    gespeichert.current.set(schluessel, jetzt());
+  }, []);
+
+  /** Nach Häkchen: einmal nachladen, wenn kurz nichts mehr angetippt wurde. */
+  const spaeterNachladen = useCallback(() => {
+    window.clearTimeout(nachladeZeit.current);
+    nachladeZeit.current = window.setTimeout(() => void laden(aktuellerTag.current, true), NACHLADEN_NACH);
+  }, [laden]);
+  useEffect(() => () => window.clearTimeout(nachladeZeit.current), []);
+
   useEffect(() => {
+    aktuellerTag.current = tag;
     void laden(tag);
     // Häkchen anderer Geräte: jede Minute nachladen, aber nur, solange die Seite sichtbar ist
     // (Gerät gesperrt oder anderer Tab: keine Last auf der Datenbank); beim Zurückkommen gleich nachladen.
@@ -263,7 +284,7 @@ export default function Heute() {
       if (f) setFehler(`${h.zeile.titel}: nachgesendetes Häkchen nicht gespeichert (${f})`);
     }
     setWartet(Warteschlange.lesen().length);
-    void laden(tag);
+    void laden(tag, true);
   }, [laden, tag]);
   useEffect(() => {
     const online = () => void nachsenden();
@@ -291,6 +312,7 @@ export default function Heute() {
     const zeit = new Date().toISOString();
     const f = await speichern(z, tag, an, zeit, kuerzel);
     laeuft.current.delete(z.schluessel);
+    merkeGespeichert(z.schluessel);
     if (Warteschlange.istVerbindungsfehler(f)) {
       // Ohne Netz: Häkchen bleibt stehen und wird nachgesendet.
       Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z, kuerzel });
@@ -303,7 +325,7 @@ export default function Heute() {
       return melden({ art: "fehler", text: `${z.titel} nicht gespeichert: ${f}`, z, an });
     }
     melden({ art: "ok", text: an ? `${z.titel} erledigt.` : `${z.titel} wieder offen.`, z, an });
-    void laden(tag);
+    spaeterNachladen();
   }
 
   /** Sammel-Häkchen einer Gruppe: alle offenen Zeilen abhaken bzw. alle zurücknehmen, jede in ihrer eigenen Tabelle. */
@@ -320,6 +342,7 @@ export default function Heute() {
     for (const z of ziel) {
       const f = await speichern(z, tag, an, zeit, kuerzel);
       laeuft.current.delete(z.schluessel);
+      merkeGespeichert(z.schluessel);
       if (Warteschlange.istVerbindungsfehler(f)) {
         Warteschlange.merken({ schluessel: z.schluessel, tag, an, zeit, zeile: z, kuerzel });
         gemerkt++;
@@ -335,7 +358,7 @@ export default function Heute() {
     if (fehlerListe.length) return melden({ art: "fehler", text: `${b.titel} nicht ganz gespeichert: ${fehlerListe.join("; ")}`, b, an });
     if (gemerkt) return melden({ art: "ok", text: `${b.titel}: ohne Netz gemerkt, wird nachgesendet.`, b, an });
     melden({ art: "ok", text: an ? `${b.titel} für ${ziel.length} ${ziel.length === 1 ? "Position" : "Positionen"} erledigt.` : `${b.titel} wieder offen.`, b, an });
-    void laden(tag);
+    spaeterNachladen();
   }
 
   function tagWaehlen(neu: string) {
@@ -638,6 +661,8 @@ export default function Heute() {
         ? druckListen.map((d, i) => <DruckTag key={d.tag} tag={d.tag} zeilen={nachPosten(d.zeilen, posten, patisserie)} summen={d.summen} nach={nach} heute={heute} titelZusatz={postenTitel(posten)} mitTitel umbruch={i > 0} />)
         : null}
 
+      <HeuteSpaeter tag={tag} posten={posten} bereit={!!zeilen} />
+
       {mehrere ? (
         <MehrereDialog
           von={tag}
@@ -658,7 +683,7 @@ export default function Heute() {
           einheit={einplanen.z.einheit}
           zeileMenge={mengeVon(einplanen.z)}
           onClose={() => setEinplanen(null)}
-          onGeaendert={() => void laden(tag)}
+          onGeaendert={() => void laden(tag, true)}
         />
       ) : null}
 
@@ -674,7 +699,7 @@ export default function Heute() {
           onClose={() => setZuteilen(null)}
           onZugeteilt={(text) => {
             melden({ art: "ok", text, an: false });
-            void laden(tag);
+            void laden(tag, true);
           }}
         />
       ) : null}
@@ -687,7 +712,7 @@ export default function Heute() {
           onClose={() => setVerschieben(null)}
           onVerschoben={(text) => {
             melden({ art: "ok", text, an: false });
-            void laden(tag);
+            void laden(tag, true);
           }}
         />
       ) : null}
