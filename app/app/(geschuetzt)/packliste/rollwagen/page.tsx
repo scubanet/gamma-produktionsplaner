@@ -2,7 +2,7 @@
 
 // Rollwagen der Woche (Wunsch Dominik 05.12.2026): Im Kühlraum steht alles auf Rollwagen. Pro Service bestätigter
 // Anlässe ein Wagen mit Etikett; die Datenbank legt sie am Freitag um 14:00 für die nächste Woche an (pg_cron) und
-// schickt die Etiketten an den Drucker. Hier: Stand der Etiketten, nochmals drucken, fehlende sofort anlegen.
+// legt die Etiketten in die Liste «Zu drucken» auf «Heute» (23.12.2026). Hier: Stand der Etiketten, drucken, fehlende anlegen.
 import { useCallback, useEffect, useState } from "react";
 import { Button, DataTable, EmptyState, Notice, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
@@ -56,7 +56,7 @@ export default function Rollwagen() {
         <div>
           <div className="pl-crumb"><a href="/packliste/">Packliste</a></div>
           <h1 className="pl-h1">Rollwagen</h1>
-          <div className="pl-sub">Pro Service ein Rollwagen mit Etikett. Am Freitag um 14:00 legt die Datenbank die Wagen für die nächste Woche an und druckt die Etiketten.</div>
+          <div className="pl-sub">Pro Service ein Rollwagen mit Etikett. Am Freitag um 14:00 legt die Datenbank die Wagen für die nächste Woche an; die Etiketten stehen dann auf <a href="/heute/">Heute</a> unter «Zu drucken».</div>
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" onClick={() => window.print()}>Drucken</Button>
@@ -98,12 +98,12 @@ export default function Rollwagen() {
                 key: "aktion", label: <span className="pl-sr">Aktionen</span>, render: (r) => (
                   <span className="pl-actions pl-print-hide">
                     {r.druckauftrag_id ? (
-                      <Button disabled={laeuft} ariaLabel={`Etikett ${r.code} nochmals drucken`} onClick={() => void ausfuehren(() => supabase.rpc("druckauftrag_nochmals", { p_auftrag: r.druckauftrag_id as string }), () => `Etikett ${r.code} geht nochmals an den Drucker.`)}>
-                        Nochmals drucken
+                      <Button disabled={laeuft} ariaLabel={`Etikett ${r.code} ${r.druck_status === "zu_drucken" ? "" : "nochmals "}drucken`} onClick={() => void ausfuehren(() => supabase.rpc("druckauftrag_nochmals", { p_auftrag: r.druckauftrag_id as string }), () => `Etikett ${r.code} geht ${r.druck_status === "zu_drucken" ? "" : "nochmals "}an den Drucker.`)}>
+                        {r.druck_status === "zu_drucken" ? "Drucken" : "Nochmals drucken"}
                       </Button>
                     ) : null}
                     {gebinde ? (
-                      <Button disabled={laeuft} ariaLabel={`Weiteren Rollwagen für ${r.service} anlegen`} onClick={() => void ausfuehren(() => supabase.rpc("kiste_erstellen", { p_service: r.service_id as string, p_gebinde: gebinde }), (d) => `Rollwagen ${(d as { laufnummer?: number })?.laufnummer ?? ""} für ${r.service} angelegt, Etikett geht an den Drucker.`)}>
+                      <Button disabled={laeuft} ariaLabel={`Weiteren Rollwagen für ${r.service} anlegen`} onClick={() => void ausfuehren(() => supabase.rpc("kiste_erstellen", { p_service: r.service_id as string, p_gebinde: gebinde }), (d) => `Rollwagen ${(d as { laufnummer?: number })?.laufnummer ?? ""} für ${r.service} angelegt, Etikett auf «Heute» unter «Zu drucken».`)}>
                         {r.code ? "Weiterer Wagen" : "Wagen anlegen"}
                       </Button>
                     ) : null}

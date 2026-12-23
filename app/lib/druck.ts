@@ -9,6 +9,40 @@ export type DruckZustandZeile = {
   rechner: string | null;
 };
 
+/** Zeile der Liste «Zu drucken» auf «Heute» (View etikett_zu_drucken, Migration 20261223064500). */
+export type ZuDruckenZeile = {
+  druckauftrag_id: string | null;
+  titel: string | null;
+  code: string | null;
+  inhalt: string | null;
+  anlass: string | null;
+  service: string | null;
+  datum: string | null;
+  reihenfolge: number | null;
+  gebinde_art: string | null;
+  laufnummer: number | null;
+};
+
+/** Reihenfolge zum Aufkleben: nach Tag, Anlass und Service, zuerst die Rollwagen, dann die Kisten nach Nummer. */
+export function zuDruckenSortiert<T extends ZuDruckenZeile>(liste: T[]): T[] {
+  const wagen = (z: T) => (z.gebinde_art === "rollwagen" ? 0 : 1);
+  return [...liste].sort(
+    (a, b) =>
+      (a.datum ?? "9999").localeCompare(b.datum ?? "9999") ||
+      (a.anlass ?? "").localeCompare(b.anlass ?? "", "de-CH") ||
+      (a.reihenfolge ?? 0) - (b.reihenfolge ?? 0) ||
+      (a.service ?? "").localeCompare(b.service ?? "", "de-CH") ||
+      wagen(a) - wagen(b) ||
+      (a.laufnummer ?? 0) - (b.laufnummer ?? 0),
+  );
+}
+
+/** Meldung nach dem Druckbefehl; weniger als gewählt heisst, jemand anders hat sie schon gedruckt. */
+export function gedrucktText(n: number): string {
+  if (n === 0) return "Schon gedruckt, nichts geschickt.";
+  return n === 1 ? "1 Etikett geht an den Drucker." : `${n} Etiketten gehen an den Drucker.`;
+}
+
 const zeit = (iso: string) =>
   new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 

@@ -23,6 +23,7 @@ import { verschiebbar } from "@/lib/verschieben";
 import { PassAktionen } from "@/components/kueche/PassAktionen";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
+import { ZuDrucken } from "@/components/kueche/ZuDrucken";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
@@ -584,6 +585,7 @@ export default function Heute() {
       {personen.length ? <Tagesbesetzung personen={personen} tag={tag} /> : null}
 
       <KontrolleKurz aktiv={tag === heute} />
+      <ZuDrucken aktiv={tag === heute} onMeldung={(text, art) => melden({ art, text, an: false })} />
       <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
 
       <DruckZustand />
