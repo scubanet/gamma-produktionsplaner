@@ -114,14 +114,14 @@ export function PatisserieSchalter() {
   );
 }
 
-/** Zeile über einer Liste: wie viel ausgeblendet ist, mit Knopf zum Einblenden. Nichts, wenn nichts ausgeblendet ist. Im Druck nur mit imDruck (Packliste: das Blatt soll sagen, dass etwas fehlt). */
-export function PatisserieHinweis({ anzahl, was, imDruck = false }: { anzahl: number; was?: [string, string]; imDruck?: boolean }) {
+/** Zeile über einer Liste: wie viel ausgeblendet ist, mit Knopf zum Einblenden. Nichts, wenn nichts ausgeblendet ist. Nicht im Druck. */
+export function PatisserieHinweis({ anzahl, was }: { anzahl: number; was?: [string, string] }) {
   const { umschalten } = usePatisserie();
   if (!anzahl) return null;
   return (
-    <div className={imDruck ? "pl-list-row" : "pl-list-row pl-print-hide"} role="status">
+    <div className="pl-list-row pl-print-hide" role="status">
       <span className="pl-muted">{hinweisText(anzahl, was)}</span>
-      <span className="pl-print-hide"><Button variant="secondary" onClick={umschalten}>Einblenden</Button></span>
+      <Button variant="secondary" onClick={umschalten}>Einblenden</Button>
     </div>
   );
 }

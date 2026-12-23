@@ -24,7 +24,7 @@ export type KontrollHinweis = {
 /** Hinweise aus der Vorausplanung (Mengen und Zeitfenster); die übrigen betreffen die Vollständigkeit des Anlasses. */
 const PRODUKTION = new Set([
   "kontrolle_spaetestens_vorbei", "kontrolle_spaetestens_heute", "kontrolle_fenster_knapp", "kontrolle_zu_spaet_eingeplant",
-  "kontrolle_anlasstag", "kontrolle_ohne_werktag", "kontrolle_ohne_haltbarkeit",
+  "kontrolle_anlasstag", "kontrolle_ohne_werktag", "kontrolle_ohne_haltbarkeit", "kontrolle_ohne_beutel",
 ]);
 
 /** Vorbei, aber Kisten nicht abgeschlossen: Erinnerung auf «Heute» ab dem Tag danach (22.12.2026). */
