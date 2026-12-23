@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verschiebbar, verschiebenHinweise, verschiebenPlan } from "../lib/verschieben";
+import { verschiebbar, verschiebenAnsLager, verschiebenHerkunft, verschiebenHinweise, verschiebenPlan } from "../lib/verschieben";
 import type { TagesZeile } from "../lib/tagesliste";
 
 const z = (p: Partial<TagesZeile>): TagesZeile =>
@@ -54,5 +54,18 @@ describe("Produktion verschieben", () => {
     expect(verschiebenHinweise("2026-12-18", "2026-12-17")[0]).toContain("schon am 17.12.2026");
     expect(verschiebenHinweise("2026-12-17", "2026-12-17")[0]).toContain("Anlasstag");
     expect(verschiebenHinweise("2026-12-17", "2026-12-20")).toEqual([]);
+  });
+
+  it("eine Zeile geht mit der fehlenden Menge ans Lager", () => {
+    expect(verschiebenHerkunft(z({}))).toEqual({ art: "welle", saisonId: "s1", welle: 1 });
+    expect(verschiebenHerkunft(z({ abhaken: "termin", termin_id: "t1" }))).toBeNull();
+    const p = verschiebenPlan(z({}), "2026-12-18", HEUTE);
+    if (!("art" in p) || p.art !== "neuer_termin") throw new Error("neuer_termin erwartet");
+    const v = { menge: 24, menge_fehlt: 24, einheit: "kg", deckung: null, eingeplant_am: null, eigener_termin: false, herleitung: null };
+    expect(verschiebenAnsLager(p.zeile, "Finn", v)).toEqual({ komponente_id: "k1", menge: 24, einheit: "kg", tag: "2026-12-18", bemerkung: "verschoben vom 16.12.2026", zustaendig: "Finn" });
+    expect(verschiebenAnsLager(p.zeile, null, { ...v, menge: 0 })).toBe("gedeckt");
+    // Nicht rechenbar oder schon ein alter Termin auf der Zeile: Termin wie bisher.
+    expect(verschiebenAnsLager(p.zeile, null, null)).toBeNull();
+    expect(verschiebenAnsLager(p.zeile, null, { ...v, eigener_termin: true })).toBeNull();
   });
 });

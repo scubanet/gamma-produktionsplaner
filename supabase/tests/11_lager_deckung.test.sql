@@ -53,8 +53,8 @@ insert into anlass_quelle (anlass_id, komponente_id, quelle) values
 insert into charge (id, produkt_id, komponente_id, produziert_am, haltbarkeit_tage, verbrauchen_bis) values
   ('00000000-0000-4000-e000-000000000501', '00000000-0000-4000-e000-000000000002', '00000000-0000-4000-e000-000000000011', '2030-03-01', 21, '2030-03-22');
 insert into lagereinheit (charge_id, seriennummer, laufnummer, menge, einheit) values
-  ('00000000-0000-4000-e000-000000000501', 'TESTLDA2', 1, 2, 'l'),
-  ('00000000-0000-4000-e000-000000000501', 'TESTLDB2', 2, 2, 'l');
+  ('00000000-0000-4000-e000-000000000501', 'TESTDDA2', 1, 2, 'l'),
+  ('00000000-0000-4000-e000-000000000501', 'TESTDDB2', 2, 2, 'l');
 
 -- Kurzform einer Zeile des Küchenpasses: Deckung/Tag/Vorschlag
 create function pg_temp.zeile(p_name text) returns text language sql as $$
@@ -101,7 +101,10 @@ select is((select geplant_am from lager_deckung('2030-03-04') where anlass_id = 
 delete from produktion_termin where id = '00000000-0000-4000-e000-000000000701';
 
 -- Abgehakt ohne Etiketten: 5 l vom 04.03. zählen 7 Tage als Bestand. Bestand 9 → C 3, A 5, W 1 (fehlt 1)
+-- (Der Stempel setzt immer den echten Tag, darum hier kurz aus.)
+alter table lagerproduktion disable trigger lagerproduktion_stempel;
 update lagerproduktion set erledigt_am = '2030-03-04 10:00+01', produziert_am = '2030-03-04' where id = '00000000-0000-4000-e000-000000000601';
+alter table lagerproduktion enable trigger lagerproduktion_stempel;
 select is((select string_agg(anlass || ' ' || trim_scale(menge_fehlt), ', ' order by datum) from vorausplanung('2030-03-04')
            where anlass in ('Test D C', 'Test D A', 'Test D W')), 'Test D C 0, Test D A 0, Test D W 1', 'Abgehakt ohne Etikett zählt als Bestand');
 select is((select menge_im_lager from vorausplanung_produkt('2030-03-04') where produkt_id = '00000000-0000-4000-e000-000000000002'), 9.000, 'Produkt: 4 l Beutel + 5 l ohne Etikett');

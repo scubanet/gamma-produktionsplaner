@@ -201,7 +201,7 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
           )}
 
           <p className="pl-small">
-            Lagerproduktion gehört zu keinem Anlass: kein Einkauf, kein Packen. Sie steht auf «Heute» ab dem geplanten Tag und bleibt dort, bis sie abgehakt ist. «Haltbar bis» rechnet ab dem Tag des Abhakens, sonst ab dem geplanten Tag. Etiketten anlegen hakt automatisch ab.
+            Produziert wird immer ans Lager; «Einplanen» bei einer Welle oder einem Anlass legt die Menge hier an. Der zeitlich erste Bedarf bekommt die Ware zuerst. Eine Lagerproduktion steht auf «Heute» ab dem geplanten Tag und bleibt dort, bis sie abgehakt ist. «Haltbar bis» rechnet ab dem Tag des Abhakens, sonst ab dem geplanten Tag. Etiketten anlegen hakt automatisch ab.
           </p>
         </>
       ) : null}

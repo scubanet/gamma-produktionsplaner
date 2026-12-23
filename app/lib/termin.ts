@@ -1,5 +1,6 @@
 // Eingeplante Produktion (Tabelle produktion_termin, Wunsch Dominik 04.12.2026): eine Zeile des Küchenpasses an einem
 // bestimmten Tag, optional mit Menge. Erscheint in «Heute»; abhaken erfasst die Menge als Teilmenge.
+// Seit dem 23.12.2026 geht Einplanen ans Lager (lib/einplanen.ts); Termine gibt es nur noch für Zeilen ohne rechenbare Menge.
 import type { Database } from "./database.types";
 import { formatDatum, formatMengeLesbar } from "./format";
 import { teilMenge, type TeilHerkunft } from "./teilproduktion";

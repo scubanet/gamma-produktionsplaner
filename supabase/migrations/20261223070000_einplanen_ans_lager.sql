@@ -10,7 +10,7 @@
 --     Etikettieren wieder als offen da und würde doppelt produziert.
 --  2. lager_deckung(p_heute): pro Bedarf, ob er aus dem Lager oder durch offene Lagerproduktion gedeckt ist. Geplante
 --     Mengen gehen wie der Bestand an den zeitlich ersten Bedarf (Regel Dominik 16.12.2026).
---  3. bedarf_zeilen(p_heute), View bedarf_zeilen_heute: dasselbe pro Zeile des Küchenpasses (Welle oder Kleinanlass).
+--  3. bedarf_zeilen(p_heute): dasselbe pro Zeile des Küchenpasses (Welle oder Kleinanlass).
 --  4. einplanen_vorschlag(...): Menge für den Dialog «Einplanen».
 --  5. kontrolle_produktion: Lagerproduktion zählt nach Menge. Bisher galt mit einer einzigen Lagerproduktion jeder
 --     Bedarf des Produkts als eingeplant, egal wie viel; das hätte ab jetzt Fehlmengen verdeckt.
@@ -276,14 +276,6 @@ $$;
 comment on function public.bedarf_zeilen(date, boolean) is 'Zeilen des Küchenpasses (Welle oder Kleinanlass) mit Deckung aus Lager und Lagerproduktion. Zeilen ohne Systemzuteilung oder ohne Produkt fehlen.';
 revoke execute on function public.bedarf_zeilen(date, boolean) from public, anon;
 grant execute on function public.bedarf_zeilen(date, boolean) to authenticated;
-
-create view public.bedarf_zeilen_heute
-with (security_invoker = true)
-as
-select * from public.bedarf_zeilen((now() at time zone 'Europe/Zurich')::date);
-comment on view public.bedarf_zeilen_heute is 'bedarf_zeilen mit dem heutigen Tag (Zürich), für den Küchenpass.';
-revoke all on public.bedarf_zeilen_heute from anon;
-grant select on public.bedarf_zeilen_heute to authenticated;
 
 -- 4. Vorschlag für «Einplanen» ---------------------------------------------------------------------------------------------
 -- Keine Zeile = die Menge lässt sich nicht rechnen (keine Systemzuteilung, kein Produkt, vorbei), oder der Anlass will
