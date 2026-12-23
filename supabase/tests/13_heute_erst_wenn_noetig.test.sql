@@ -2,7 +2,7 @@
 -- D = nächster Mittwoch, der mindestens 3 Tage entfernt ist. Zwei Anlässe einer Saison, Haltbarkeit 90 Tage, 50 g pro Gast:
 --   A am D,         100 Gäste: Sauce 5 kg
 --   B am D + 28 (Mittwoch), 200 Gäste: Sauce 10 kg, Butter 10 kg
--- Beide Komponenten sind Welle 1 mit Produktionstag D - 1 (Dienstag). Von Hand gerechnet:
+-- Beide Komponenten sind Welle 1 mit Produktionstag D - 2 (Montag, bestehende Regel der Wellentermine). Von Hand gerechnet:
 --   Sauce: erster Bedarf A → spätestens D - 1; bis D fehlen 5 kg von 15 kg
 --   Butter: erster Bedarf B → spätestens D + 27 (Dienstag); fehlen 10 kg
 -- Mit 5 l Sauce im Lager ist A gedeckt → auch die Sauce erst D + 27.
@@ -53,7 +53,7 @@ create function pg_temp.einkauf(p_tag date) returns text language sql as $$
 $$;
 
 select is((select string_agg(distinct (c.produktion_am - tg.d)::text, ',') from produktion_checkliste c, tg where c.saison_id = '00000000-0000-4000-e100-000000000009' and c.welle_nr = 1),
-  '-1', 'Ausgangslage: Welle 1 ist für beide Komponenten am Tag vor dem ersten Anlass');
+  '-2', 'Ausgangslage: Welle 1 beginnt für beide Komponenten zwei Tage vor dem ersten Anlass der Saison');
 select is((select (f.faellig_am - tg.d) || ' ' || (f.bald_bis - tg.d) || ' ' || trim_scale(f.menge_bald) from wellen_faellig(tg.heute) f where f.komponente_id = '00000000-0000-4000-e100-000000000011'),
   '-1 0 5', 'Sauce: spätestens D - 1, bis D fehlen 5 kg') from tg;
 select is((select (f.faellig_am - tg.d) || ' ' || (f.bald_bis - tg.d) || ' ' || trim_scale(f.menge_bald) from wellen_faellig(tg.heute) f where f.komponente_id = '00000000-0000-4000-e100-000000000012'),
