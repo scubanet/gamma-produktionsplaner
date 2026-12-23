@@ -15214,6 +15214,18 @@ export type Database = {
           frueher_belegt: number
         }[]
       }
+      heute_spaeter: {
+        Args: { p_tag?: string }
+        Returns: {
+          bedarf_am: string
+          faellig_am: string
+          komponente: string
+          komponente_id: string
+          menge: string
+          saison_id: string
+          welle_nr: number
+        }[]
+      }
       ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_kueche: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_planer: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -15765,6 +15777,19 @@ export type Database = {
       wellen_anzahl: {
         Args: { p_haltbarkeit: number; p_saison: string }
         Returns: number
+      }
+      wellen_faellig: {
+        Args: { p_heute: string }
+        Returns: {
+          bald_bis: string
+          bedarf_am: string
+          einheit: string
+          faellig_am: string
+          komponente_id: string
+          menge_bald: number
+          saison_id: string
+          welle_nr: number
+        }[]
       }
       wellen_termine: {
         Args: { p_haltbarkeit: number; p_saison: string }
