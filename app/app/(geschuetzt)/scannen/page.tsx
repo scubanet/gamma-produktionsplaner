@@ -135,7 +135,7 @@ export default function Scannen() {
   const [neueKiste, setNeueKiste] = useState(false);
   // Offene Kiste, Palette oder Rollwagen ohne Scan wählen (ihr Etikett kommt erst, wenn sie voll sind).
   const [wahlOffen, setWahlOffen] = useState(false);
-  // Meldung nach dem Beenden (z.B. «Kiste 3 voll: Etikett geht an den Drucker»), auf der Startseite gezeigt.
+  // Meldung nach dem Beenden (z.B. «Kiste 3 voll: Etikett auf «Heute» unter «Zu drucken»»), auf der Startseite gezeigt.
   const [abschluss, setAbschluss] = useState<string | null>(null);
   const [gebindeWahl, setGebindeWahl] = useState("");
   // Formular F 5.4: Temperatur der zuletzt gescannten Kiste beim Verladen oder bei der Ankunft.
@@ -447,7 +447,7 @@ export default function Scannen() {
   const packGebinde = gebinde.filter((g) => g.art !== "palette");
   const ifco = gebinde.filter((g) => g.art === "ifco");
 
-  /** Neuer Rollwagen oder neue Palette für dieses Spiel; das Etikett geht in die Druckwarteschlange. */
+  /** Neuer Rollwagen oder neue Palette für dieses Spiel; das Etikett des Rollwagens kommt in die Liste «Zu drucken» auf «Heute». */
   async function traegerAnlegen(art: "rollwagen" | "palette") {
     const g = gebinde.find((x) => x.art === art);
     if (!g) return zeigen({ ergebnis: "gebinde", farbe: "rot", meldung: `Kein aktives Gebinde «${art === "rollwagen" ? "Rollwagen" : "Palette"}» erfasst.` });
@@ -463,7 +463,7 @@ export default function Scannen() {
     zeigen({
       ergebnis: "traeger",
       farbe: "gruen",
-      meldung: `${vorigeText(k.vorige)}${titel} angelegt (${k.code}). ${art === "palette" ? "Kisten scannen; das Etikett kommt, wenn die Palette fertig ist." : "Etikett aufkleben, dann Kisten scannen."}`,
+      meldung: `${vorigeText(k.vorige)}${titel} angelegt (${k.code}). ${art === "palette" ? "Kisten scannen; das Etikett kommt, wenn die Palette fertig ist." : "Etikett auf «Heute» unter «Zu drucken». Kisten scannen."}`,
     });
   }
 
@@ -548,11 +548,11 @@ export default function Scannen() {
     zeigen({
       ergebnis: "kiste",
       farbe: "gruen",
-      meldung: `${vorigeText(k.vorige)}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}${k.gemischt ? ", gemischt" : ""}). ${art === "rollwagen" ? "Etikett aufkleben, dann Beutel scannen." : "Beutel scannen; das Etikett kommt, wenn die Kiste voll ist."}`,
+      meldung: `${vorigeText(k.vorige)}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}${k.gemischt ? ", gemischt" : ""}). ${art === "rollwagen" ? "Etikett auf «Heute» unter «Zu drucken». Beutel scannen." : "Beutel scannen; das Etikett kommt, wenn die Kiste voll ist."}`,
     });
   }
 
-  /** «Kiste voll» (Packen) oder «Palette fertig»: Etikett mit Inhalt drucken. Nur mit Netz. */
+  /** «Kiste voll» (Packen): Etikett in die Liste «Zu drucken» auf «Heute»; «Palette fertig»: Etikett drucken. Nur mit Netz. */
   async function voll(code: string): Promise<Ergebnis | null> {
     const r = await supabase.rpc("kiste_voll", { p_kiste: code });
     if (r.error) {

@@ -552,7 +552,7 @@ function KisteAnlegen({ spiel, gebinde, vorige, onClose, onAngelegt }: { spiel: 
     const davor = k.vorige?.farbe === "gruen" && k.vorige.meldung ? `${k.vorige.meldung} ` : "";
     onAngelegt(
       k.code,
-      `${davor}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}, ${k.gebinde}). ${art === "rollwagen" ? "Das Etikett steht in den Druckaufträgen." : "Das Etikett kommt, wenn die Kiste voll ist."}`,
+      `${davor}${kisteTitel({ laufnummer: k.laufnummer, gebinde_art: art })} angelegt (${k.code}, ${k.gebinde}). ${art === "rollwagen" ? "Das Etikett steht auf «Heute» unter «Zu drucken»." : "Das Etikett kommt auf «Heute» unter «Zu drucken», wenn die Kiste voll ist."}`,
     );
     setOffen(false);
   }
