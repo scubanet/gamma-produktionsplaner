@@ -23,6 +23,23 @@
 .pl-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 /* Feld mit Label neben einem Button: beide stehen auf der unteren Linie. */
 .pl-actions--unten { align-items: flex-end; }
+/* Filterzeile über einer Liste: Auswahl und Felder nebeneinander, Felder so breit wie ihr Inhalt. Eine Auswahl neben Feldern
+   (pl-filter__zeile) steht auf der Höhe der Eingaben, unter deren Label. */
+.pl-filter, .pl-filter__zeile { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.pl-filter { flex-direction: column; flex-wrap: nowrap; }
+.pl-filter > *, .pl-filter__zeile > * { min-width: 0; max-width: 100%; }
+.pl-filter__zeile { align-self: stretch; }
+.pl-filter__zeile > :not(.pl-seg) { flex: 0 1 200px; }
+.pl-filter__zeile > :has(input[type=search]) { flex-basis: 320px; }
+.pl-main > .pl-seg { align-self: flex-start; }
+.pl-filter__zeile > .pl-seg { margin-top: var(--space-5); }
+@media (max-width: 560px) {
+  .pl-filter__zeile > :not(.pl-seg) { flex: 1 1 140px; }
+  .pl-filter__zeile > .pl-seg { flex: 1 1 100%; margin-top: 0; }
+  /* Am Handy eine Zeile zum Wischen statt drei Zeilen Tage. */
+  .pl-filter > .pl-seg { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .pl-filter .pl-seg__opt { flex: 1 0 auto; }
+}
 /* Formular: Felder und Feldzeilen untereinander, z.B. in einer Karte */
 .pl-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .pl-row { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
@@ -114,6 +131,8 @@
 .pl-seg { display: inline-flex; flex-wrap: wrap; padding: var(--space-1); gap: var(--space-1); background: var(--surface-sunken); border-radius: var(--radius-lg); }
 .pl-seg__opt { min-height: var(--control-height); padding: 0 16px; border: 0; border-radius: var(--radius-md); background: transparent; font: inherit; font-family: var(--font-sans); font-size: 14px; color: var(--ink-secondary); cursor: pointer; }
 .pl-seg__opt[aria-checked="true"] { background: var(--surface); box-shadow: var(--shadow-raised); font-weight: 600; color: var(--ink); }
+/* Im Dunkel-Thema hebt sich die gewählte Option heller ab statt dunkler als ihr Grund. */
+@media screen and (prefers-color-scheme: dark) { .pl-seg__opt[aria-checked="true"] { background: var(--border); } }
 .pl-seg__opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Text field */
@@ -358,9 +377,12 @@ label.pl-pass__haken { cursor: pointer; }
 .pl-pass input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
 label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.pl-pass__lager { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
+.pl-pass__lager { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+/* Menge vorne in der Nebenzeile: das Erste, was am Posten gelesen wird. */
+.pl-pass__lager b { font-weight: 600; color: var(--ink); }
+.pl-pass--erledigt .pl-pass__lager b { color: inherit; }
 .pl-pass__lager > span { min-width: 0; overflow-wrap: anywhere; }
-.pl-pass__rezept { flex: none; min-width: var(--control-height); min-height: var(--control-height); padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-family: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.pl-pass__rezept { flex: none; min-width: var(--control-height); min-height: var(--control-height); padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; }
 .pl-pass__rezept:hover { background: var(--surface-hover); }
 .pl-pass__rezept:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Mehrere Aktionen: schmal nur «Mehr» (pl-pass__mehr), aufgeklappt auf einer eigenen Zeile; ab 1200 px alle nebeneinander. */
@@ -379,7 +401,7 @@ label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent)
 .pl-pass--aktiv { background: var(--accent-tint); box-shadow: inset 4px 0 0 var(--accent); }
 .pl-pass--aktiv .pl-pass__haken { padding-left: var(--space-3); }
 /* Gruppe: dasselbe Produkt für mehrere Anlässe. Kopf mit Name und Total, darunter eingerückt je Anlass eine pl-pass-Zeile mit der Menge rechts. */
-.pl-pass-gruppe { margin: var(--space-3) 0; border: 1px solid var(--border-control); border-radius: var(--radius-md); overflow: hidden; }
+.pl-pass-gruppe { margin: var(--space-4) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .pl-pass-gruppe__kopf { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3); background: var(--surface-sunken); border-bottom: 1px solid var(--border); }
 .pl-pass-gruppe__kopf input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
 label.pl-pass-gruppe__kopf { cursor: pointer; }
@@ -399,7 +421,7 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 }
 
 /* Etikett: Vorschau 100 × 50 mm, schwarz auf weiss in jedem Thema. Alle Masse hängen an der Breite (1em = 1 % der Breite). */
-.pl-etikett { margin: 0; container-type: inline-size; width: 100%; max-width: 560px; aspect-ratio: var(--label-aspect); background: var(--label-paper); color: var(--label-ink); border: 1px solid var(--border-control); border-radius: var(--radius-sm); overflow: hidden; }
+.pl-etikett { margin: 0; container-type: inline-size; width: 100%; max-width: 560px; aspect-ratio: var(--label-aspect); background: var(--label-paper); color: var(--label-ink); border: 1px solid var(--border-control); border-radius: var(--radius-label); overflow: hidden; }
 .pl-etikett__blatt { font-size: 1cqw; height: 100%; padding: 3.2em 3.8em; display: flex; flex-direction: column; font-family: var(--font-sans); line-height: 1.15; }
 .pl-etikett__kopf { display: flex; justify-content: space-between; gap: 2em; font-size: 2.5em; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
 .pl-etikett__titel { display: flex; align-items: center; gap: 0.3em; margin-top: 0.1em; font-size: 7.6em; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
@@ -428,7 +450,7 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 @media print { .pl-melde { display: none; } }
 
 /* QR-Code am Bildschirm und im Druck: immer schwarz auf weiss. */
-.pl-qr { display: block; width: 160px; max-width: 100%; height: auto; background: var(--label-paper); fill: var(--label-ink); border-radius: var(--radius-sm); }
+.pl-qr { display: block; width: 160px; max-width: 100%; height: auto; background: var(--label-paper); fill: var(--label-ink); border-radius: var(--radius-label); }
 .pl-qr--lg { width: 280px; }
 
 /* Scannen am Handy: die ganze Fläche trägt die Farbe des letzten Ergebnisses. Knöpfe mindestens 56 px (Handschuhe). */
@@ -458,23 +480,30 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 
 /* Leitstand: Abschnittstitel, Aufgabenzeilen mit Zahl, Listenzeilen, Fortschritt und Anteile. */
 .pl-lead { font-size: 20px; line-height: 26px; font-weight: 500; }
-.pl-section-title { margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.pl-section-title { margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+/* Im Druck bleibt der Titel klein, damit die Blätter gleich lang bleiben. */
+@media print { .pl-section-title { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); } }
+/* Zähler neben dem Abschnittstitel, z.B. «2 von 5». */
+.pl-section-title__zahl { margin-left: var(--space-2); font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.pl-section-title + form, .pl-section-title + .pl-grid-2 { margin-top: var(--space-4); }
+/* Mehrere Abschnitte untereinander mit deutlichem Abstand. */
+.pl-abschnitte { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .pl-todo { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-2) 0; border-bottom: 1px solid var(--border); color: var(--ink); text-decoration: none; }
 .pl-todo:hover, .pl-list-row[href]:hover { background: var(--surface-sunken); }
 .pl-todo:focus-visible, .pl-list-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pl-todo__zahl { flex: none; min-width: 84px; font-size: 30px; line-height: 36px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pl-todo__zahl { flex: none; min-width: 136px; font-size: 30px; line-height: 36px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pl-todo__text { flex: 1; min-width: 0; }
 .pl-todo__titel { display: block; font-size: 16px; line-height: 22px; font-weight: 600; }
 .pl-todo__ziel { margin-left: auto; padding-left: var(--space-3); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
-.pl-list-row { display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: 0 var(--space-3) 0 0; border-bottom: 1px solid var(--border); color: var(--ink); text-decoration: none; }
+.pl-list-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--border); color: var(--ink); text-decoration: none; }
 .pl-list-row__titel { flex: 1; min-width: 0; font-weight: 500; }
 .pl-list-row[aria-current=true] { padding-left: var(--space-3); background: var(--surface-sunken); box-shadow: inset 3px 0 0 var(--accent); }
 .pl-list-row[aria-current=true] .pl-list-row__titel { font-weight: 600; }
-.pl-progress { flex: 2; height: 8px; background: var(--surface-hover); }
+.pl-progress { flex: 2; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-hover); }
 .pl-progress__bar { display: block; height: 100%; background: var(--accent); }
-.pl-anteil { display: flex; height: 14px; margin: var(--space-4) 0 var(--space-3); }
+.pl-anteil { display: flex; gap: 2px; border-radius: var(--radius-pill); overflow: hidden; height: 12px; margin: var(--space-4) 0 var(--space-3); }
 .pl-anteil__teil { flex: 0 0 0; }
-@media (max-width: 560px) { .pl-todo { flex-wrap: wrap; } .pl-todo__ziel { margin-left: 0; flex-basis: 100%; padding-left: 0; } }
+@media (max-width: 560px) { .pl-todo { flex-wrap: wrap; } .pl-todo__zahl { min-width: 84px; } .pl-todo__ziel { margin-left: 0; flex-basis: 100%; padding-left: 0; } }
 
 .pl-table__sort { display: inline-flex; align-items: flex-end; gap: var(--space-1); min-height: var(--control-height); padding: 0 0 10px; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .pl-table__sort:hover, .pl-table th[aria-sort=ascending] .pl-table__sort, .pl-table th[aria-sort=descending] .pl-table__sort { color: var(--ink); }
@@ -542,6 +571,21 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
   .pl-user__knopf { display: none; }
   .pl-user__menu { display: flex; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; min-width: 0; padding: 0; border: 0; box-shadow: none; animation: none; }
   .pl-tabs { padding: 0 var(--space-4); flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+}
+
+/* Tablet: Bereiche immer auf einer Zeile. Quer enger gesetzt, hochkant auf einer eigenen Zeile unter Marke und Knöpfen. */
+@media (min-width: 761px) and (max-width: 1320px) {
+  .pl-top { column-gap: var(--space-5); }
+  .pl-top__nav { flex-wrap: nowrap; gap: 0 var(--space-4); }
+  .pl-top__item { letter-spacing: 0.05em; }
+  .pl-top__actions { gap: var(--space-2); flex-wrap: nowrap; }
+  .pl-top__actions .pl-btn:not(.pl-btn--icon) { padding: 0 var(--space-3); }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* Kopfzeile mit zwei Zeilen: Detailspalte und Sprungziele halten den grösseren Abstand. */
+  .pl-app--top { --topnav-height: calc(2 * var(--control-height) + var(--space-2)); }
+  .pl-top { row-gap: 0; padding-top: var(--space-2); }
+  .pl-top__nav { order: 1; flex: 1 0 100%; gap: 0 var(--space-6); }
 }
 
 /* Bewegung: kurze Übergänge für Zustände, Einblenden für Dialog und Detailspalte. Dauern nur aus den Tokens. */

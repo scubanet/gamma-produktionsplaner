@@ -50,6 +50,15 @@ export function formatDatum(iso: string | null): string {
   return `${t}.${m}.${j}`;
 }
 
+/** Zeitraum ohne Wiederholung: «26.–31.12.2026», «30.12.2026–02.01.2027», eintägig nur das Datum. */
+export function formatZeitraum(von: string | null, bis: string | null): string {
+  if (!von || !bis || bis === von) return formatDatum(von);
+  const [j, m, t] = von.split("-");
+  const [bj, bm] = bis.split("-");
+  const start = j !== bj ? formatDatum(von) : m !== bm ? `${t}.${m}.` : `${t}.`;
+  return `${start}–${formatDatum(bis)}`;
+}
+
 /** Anteil 0.6 → «60 %». */
 export function formatAnteil(anteil: number): string {
   return `${formatZahl(anteil * 100, Number.isInteger(anteil * 100) ? 0 : 1)} %`;

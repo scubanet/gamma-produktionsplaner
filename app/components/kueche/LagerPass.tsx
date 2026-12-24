@@ -138,24 +138,24 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
             <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
           </div>
 
-          <KuerzelFeld id="lager-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
-
-          <TextField
-            id="lager-suche"
-            type="search"
-            label="Produkt suchen"
-            value={suche}
-            onChange={(e) => setSuche(wert(e))}
-            placeholder="Name, Kategorie oder Bemerkung"
-            hint={suche.trim() ? "Zeigt offen und erledigt, auch ältere." : undefined}
-          />
-
-          <SegmentedControl
-            label="Anzeigen"
-            value={filter}
-            onChange={(v) => setFilter(v as PassFilter)}
-            options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
-          />
+          <div className="pl-filter__zeile">
+            <KuerzelFeld id="lager-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
+            <TextField
+              id="lager-suche"
+              type="search"
+              label="Produkt suchen"
+              value={suche}
+              onChange={(e) => setSuche(wert(e))}
+              placeholder="Name, Kategorie oder Bemerkung"
+              hint={suche.trim() ? "Zeigt offen und erledigt, auch ältere." : undefined}
+            />
+            <SegmentedControl
+              label="Anzeigen"
+              value={filter}
+              onChange={(v) => setFilter(v as PassFilter)}
+              options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
+            />
+          </div>
 
           {liste.length ? (
             <section>

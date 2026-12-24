@@ -246,24 +246,24 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
             <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
           </div>
 
-          <KuerzelFeld id="alle-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
-
-          <TextField
-            id="alle-suche"
-            type="search"
-            label="Produkt suchen"
-            value={suche}
-            onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
-            placeholder="Name, Kategorie oder Anlass"
-            hint={suche.trim() ? "Sucht in allen Anlässen und im Lager. Zeigt offen und erledigt." : undefined}
-          />
-
-          <SegmentedControl
-            label="Anzeigen"
-            value={filter}
-            onChange={(v) => setFilter(v as PassFilter)}
-            options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
-          />
+          <div className="pl-filter__zeile">
+            <KuerzelFeld id="alle-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
+            <TextField
+              id="alle-suche"
+              type="search"
+              label="Produkt suchen"
+              value={suche}
+              onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+              placeholder="Name, Kategorie oder Anlass"
+              hint={suche.trim() ? "Sucht in allen Anlässen und im Lager. Zeigt offen und erledigt." : undefined}
+            />
+            <SegmentedControl
+              label="Anzeigen"
+              value={filter}
+              onChange={(v) => setFilter(v as PassFilter)}
+              options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
+            />
+          </div>
 
           {gruppen.length ? (
             gruppen.map((g) => (

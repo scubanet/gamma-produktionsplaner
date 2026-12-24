@@ -251,24 +251,24 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
             <Button onClick={() => nachladen(true)}>{laedtNach ? "Wird geladen …" : "Aktualisieren"}</Button>
           </div>
 
-          <KuerzelFeld id="pass-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
-
-          <TextField
-            id="pass-suche"
-            type="search"
-            label="Produkt suchen"
-            value={suche}
-            onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
-            placeholder="Name oder Kategorie"
-            hint={suche.trim() ? "Zeigt offen und erledigt." : undefined}
-          />
-
-          <SegmentedControl
-            label="Anzeigen"
-            value={filter}
-            onChange={(v) => setFilter(v as PassFilter)}
-            options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
-          />
+          <div className="pl-filter__zeile">
+            <KuerzelFeld id="pass-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heuteZuerich()); }} />
+            <TextField
+              id="pass-suche"
+              type="search"
+              label="Produkt suchen"
+              value={suche}
+              onChange={(e) => setSuche((e as { target: HTMLInputElement }).target.value)}
+              placeholder="Name oder Kategorie"
+              hint={suche.trim() ? "Zeigt offen und erledigt." : undefined}
+            />
+            <SegmentedControl
+              label="Anzeigen"
+              value={filter}
+              onChange={(v) => setFilter(v as PassFilter)}
+              options={[{ value: "offen", label: "Noch offen" }, { value: "erledigt", label: "Erledigt" }, { value: "alle", label: "Alle" }]}
+            />
+          </div>
 
           {gruppen.length ? (
             gruppen.map((g) => (
