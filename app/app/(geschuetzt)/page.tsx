@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
-import { formatDatum, formatZahl } from "@/lib/format";
+import { formatZahl, formatZeitraum } from "@/lib/format";
 import { dieseWoche, kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
 import { fehlerText } from "@/lib/fehler";
 import { statusLabel } from "@/lib/anlass";
@@ -79,7 +79,7 @@ async function laden(mitPatisserie: boolean): Promise<Daten> {
   };
 }
 
-const zeitraum = (a: LeitAnlass) => (a.datum_bis && a.datum_bis !== a.datum ? `${formatDatum(a.datum)}–${formatDatum(a.datum_bis)}` : formatDatum(a.datum));
+const zeitraum = (a: LeitAnlass) => formatZeitraum(a.datum, a.datum_bis);
 
 export default function Leitstand() {
   const stufe = useStufe();

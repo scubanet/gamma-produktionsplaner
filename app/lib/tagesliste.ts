@@ -261,6 +261,9 @@ export function buendeln(zeilen: TagesZeile[]): Buendel[] {
 /** Menge einer Produktionszeile (erster Teil von «detail», z. B. «1.35 kg»). */
 export const mengeVon = (z: Pick<TagesZeile, "detail">) => (z.detail ?? "").split(" · ")[0] || "[Menge]";
 
+/** Steht im Detail vorne eine Menge? Nur bei Produktion; andere Bereiche beginnen mit Text («täglich», «4 von 7 gemessen»). */
+export const mengeVorne = (z: Pick<TagesZeile, "bereich" | "detail">) => z.bereich === "produktion" && /^\d/.test(z.detail ?? "");
+
 /** Die Mengen eines Bündels nebeneinander, z. B. «1.35 kg + 0.45 kg» (die App rechnet nicht zusammen). */
 export const mengenText = (b: Buendel) => b.zeilen.map(mengeVon).join(" + ");
 

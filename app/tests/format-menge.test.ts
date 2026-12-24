@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMengeLesbar, formatWellenMenge } from "../lib/format";
+import { formatMengeLesbar, formatWellenMenge, formatZeitraum } from "../lib/format";
 
 // Wunsch Dominik 13.12.2026: auf «Küche heute» Mengen in Kilo und Gramm oder Liter, nie «ganze Menge».
 describe("formatMengeLesbar", () => {
@@ -25,5 +25,18 @@ describe("formatWellenMenge", () => {
     expect(formatWellenMenge(null, 60.5, "kg")).toBe("60.50 kg + [Menge]");
     expect(formatWellenMenge(null, null, "kg")).toBe("[Menge]");
     expect(formatWellenMenge(28.6, null, "kg")).toBe("28.60 kg");
+  });
+});
+
+describe("formatZeitraum", () => {
+  it("wiederholt Monat und Jahr nur, wenn sie wechseln", () => {
+    expect(formatZeitraum("2026-12-26", "2026-12-31")).toBe("26.–31.12.2026");
+    expect(formatZeitraum("2026-11-30", "2026-12-02")).toBe("30.11.–02.12.2026");
+    expect(formatZeitraum("2026-12-30", "2027-01-02")).toBe("30.12.2026–02.01.2027");
+  });
+  it("zeigt eintägige Anlässe als ein Datum", () => {
+    expect(formatZeitraum("2027-01-03", null)).toBe("03.01.2027");
+    expect(formatZeitraum("2027-01-03", "2027-01-03")).toBe("03.01.2027");
+    expect(formatZeitraum(null, null)).toBe("–");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, mengeVorne, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, doppeltHinweis, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -282,5 +282,13 @@ describe("Wochenendeinsatz", () => {
     expect(istWochenendtag("2026-12-18")).toBe(false);
     expect(sonntagAb("2026-12-19")).toBe("2026-12-20");
     expect(sonntagAb("2026-12-20")).toBe("2026-12-20");
+  });
+});
+
+describe("mengeVorne", () => {
+  it("hebt nur Mengen der Produktion hervor", () => {
+    expect(mengeVorne({ bereich: "produktion", detail: "48 kg · Lager" })).toBe(true);
+    expect(mengeVorne({ bereich: "produktion", detail: "ganze Menge · X" })).toBe(false);
+    expect(mengeVorne({ bereich: "kontrolle", detail: "4 von 7 gemessen" })).toBe(false);
   });
 });

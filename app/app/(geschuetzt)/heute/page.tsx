@@ -27,7 +27,7 @@ import { ZuDrucken } from "@/components/kueche/ZuDrucken";
 import { HeuteSpaeter } from "@/components/kueche/HeuteSpaeter";
 import { einzelnLaden, jetzt, NACHLADEN_NACH, uebernehmen } from "@/lib/heute-laden";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bisTag, buendelKopf, buendeln, mengeVon, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, mengeVon, mengeVorne, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
 import { ZuteilenDialog } from "@/components/kueche/ZuteilenDialog";
 import { nurPerson, personText, stammFolge, zuteilungAnwenden, type Mitarbeiter, type PersonTag, type Zuteilung } from "@/lib/tagesplan";
@@ -410,10 +410,10 @@ export default function Heute() {
         <span className="pl-pass__name">{imBuendel ? anlassVon(z) : z.titel}</span>
         <span className="pl-pass__lager">
           {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
-          {imBuendel ? null : <span>{z.detail}</span>}
+          {imBuendel || !z.detail ? null : mengeVorne(z) ? <span><b>{mengeVon(z)}</b>{bezugVon(z) ? ` · ${bezugVon(z)}` : ""}</span> : <span>{z.detail}</span>}
           {nach === "bereich" && z.zustaendig ? <span>Verantwortlich: {z.zustaendig}</span> : null}
           {z.aktiv_min !== null ? <span>{formatMinuten(Number(z.aktiv_min))}</span> : null}
-          {hinweis ? <span>{hinweis}</span> : null}
+          {hinweis ? <StatusPill status="warn">{hinweis}</StatusPill> : null}
         </span>
         {z.herleitung?.startsWith("Annahme") ? (
           <span className="pl-small pl-assumed" title={z.herleitung}>{z.herleitung}</span>
@@ -545,8 +545,9 @@ export default function Heute() {
         </div>
       </header>
 
-      <div className="pl-print-hide">
+      <div className="pl-filter pl-print-hide">
         <SegmentedControl label="Tag" value={tag} onChange={tagWaehlen} options={tagOptionen} />
+        <div className="pl-filter__zeile">
         <TextField
           id="heute-tag"
           type="date"
@@ -603,6 +604,7 @@ export default function Heute() {
             hint="Nur die Zeilen, die dieser Person zugeteilt sind, z. B. als Zettel zum Drucken."
           />
         ) : null}
+        </div>
       </div>
 
       {personen.length ? <Tagesbesetzung personen={personen} tag={tag} /> : null}
@@ -632,10 +634,10 @@ export default function Heute() {
           </div>
 
           {/* Bildschirm: abhaken wie im Küchenpass */}
-          <div className="pl-print-hide">
+          <div className="pl-abschnitte pl-print-hide">
             {gruppen.map((g) => (
               <section key={g.titel}>
-                <h2 className="pl-section-title">{g.titel} · {stand(g.zeilen).erledigt} / {g.zeilen.length}</h2>
+                <h2 className="pl-section-title">{g.titel}<span className="pl-section-title__zahl">{stand(g.zeilen).erledigt} von {g.zeilen.length}</span></h2>
                 {buendeln(g.zeilen).map((b) =>
                   b.zeilen.length === 1 ? (
                     zeile(b.zeilen[0], false)

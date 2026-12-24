@@ -275,8 +275,9 @@ export default function EinkaufMorgen() {
         </div>
       </header>
 
-      <div className="pl-print-hide">
+      <div className="pl-filter pl-print-hide">
         <SegmentedControl label="Produktionstag" value={tag} onChange={tagWaehlen} options={tagOptionen} />
+        <div className="pl-filter__zeile">
         <TextField
           id="einkauf-tag"
           type="date"
@@ -288,6 +289,7 @@ export default function EinkaufMorgen() {
           }}
         />
         <KuerzelFeld id="einkauf-kuerzel" wert={kuerzel} onChange={(k) => { setKuerzel(k); kuerzelMerken(k, heute); }} />
+        </div>
       </div>
 
       <p className="pl-small" role="status" tabIndex={-1} ref={meldungRef}>{meldung}</p>
