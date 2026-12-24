@@ -320,6 +320,11 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
           checked={f.sauce_etikett}
           onChange={(e) => set({ sauce_etikett: checked(e) })}
         />
+        <Checkbox
+          label="Ohne Etikett: lose gelagert, z. B. im GN (keine Beutel; beim Packen von Hand abhaken)"
+          checked={f.ohne_etikett}
+          onChange={(e) => set({ ohne_etikett: checked(e) })}
+        />
         <TextField id="lager-tage" label="Lagerung Tage" numeric value={f.lager_tage} onChange={(e) => set({ lager_tage: wert(e) })} placeholder="leer = aus Produktion" />
         <Select
           id="komponente-lagerort"

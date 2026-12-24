@@ -6,7 +6,7 @@
 --   Anlass B Fr 08.03., 40 Gäste, «Schulter» nicht abgehakt    → kein Hinweis dieser Regel (fehlt normal)
 --   Anlass C Mo 15.04., 40 Gäste, «Schulter» abgehakt, ausserhalb der 21 Tage → kein Hinweis
 begin;
-select plan(5);
+select plan(9);
 
 insert into pruefregel (code, farbe, text) values
   ('kontrolle_ohne_beutel', 'gelb', 'Als produziert abgehakt, aber kein Beutel im Lager: Etikett fehlt oder nicht produziert')
@@ -71,6 +71,16 @@ insert into charge (id, produkt_id, komponente_id, produziert_am, haltbarkeit_ta
 insert into lagereinheit (charge_id, seriennummer, laufnummer, menge, einheit) values ('00000000-0000-4000-f000-000000000503', 'TESTFFC2', 1, 5, 'kg');
 select is((select bezuege from kontrolle('2030-03-06', 21) where anlass = 'Test Beutel A' and code = 'kontrolle_ohne_beutel'),
   array['Test Beutel Creme 5 kg (08.03.)'], 'Mit Beutel im Lager fällt der Hinweis weg');
+
+-- «Ohne Etikett» (lose gelagert, 24.12.2026): Creme gilt nicht mehr als fehlender Beutel und wird auf der Packliste abgehakt
+select is((select art from packliste_position where name = 'Test Beutel Creme'), 'beutel', 'Creme steht zuerst als Beutel auf der Packliste');
+update komponente set ohne_etikett = true where id = '00000000-0000-4000-f000-000000000013';
+select is((select count(*)::int from kontrolle('2030-03-06', 21) where anlass = 'Test Beutel A' and code = 'kontrolle_ohne_beutel'), 0, 'Ohne Etikett: kein Hinweis «kein Beutel»');
+select results_eq(
+  $$select art, grund, soll, einheit, erledigt from packliste_position where name = 'Test Beutel Creme'$$,
+  $$values ('abhaken'::text, 'lose gelagert'::text, 5.000, 'kg'::text, false)$$,
+  'Ohne Etikett: eine Position zum Abhaken, 100 × 50 g = 5 kg');
+select is((select status || ' ' || haltbarkeit_tage from komponente_zuteilung where id = '00000000-0000-4000-f000-000000000013'), 'ok 21', 'Zuteilung und Haltbarkeit bleiben');
 
 select * from finish();
 rollback;

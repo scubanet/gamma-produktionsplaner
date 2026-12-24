@@ -2843,6 +2843,7 @@ export type Database = {
           lager_tk: boolean
           lager_trocken: boolean
           name: string
+          ohne_etikett: boolean
           posten: string
           produkt_id: string | null
           produktion: string[]
@@ -2868,6 +2869,7 @@ export type Database = {
           lager_tk?: boolean
           lager_trocken?: boolean
           name: string
+          ohne_etikett?: boolean
           posten?: string
           produkt_id?: string | null
           produktion?: string[]
@@ -2892,6 +2894,7 @@ export type Database = {
           lager_tk?: boolean
           lager_trocken?: boolean
           name?: string
+          ohne_etikett?: boolean
           posten?: string
           produkt_id?: string | null
           produktion?: string[]
@@ -10183,6 +10186,7 @@ export type Database = {
           lagerort_id: string | null
           name: string | null
           nur_vor_ort: boolean | null
+          ohne_etikett: boolean | null
           posten: string | null
           produktion: string[] | null
           quelle_zeile: number | null
@@ -10210,6 +10214,7 @@ export type Database = {
           lagerort_id?: never
           name?: string | null
           nur_vor_ort?: never
+          ohne_etikett?: boolean | null
           posten?: string | null
           produktion?: string[] | null
           quelle_zeile?: number | null
@@ -10236,6 +10241,7 @@ export type Database = {
           lagerort_id?: never
           name?: string | null
           nur_vor_ort?: never
+          ohne_etikett?: boolean | null
           posten?: string | null
           produktion?: string[] | null
           quelle_zeile?: number | null
