@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lagerEingabe, lagerErledigt, lagerHaltbar, lagerIdAusSchluessel, lagerListe, lagerUnterzeile, type LagerZeile } from "../lib/lagerproduktion";
+import { lagerEingabe, lagerErledigt, lagerHaltbar, lagerIdAusSchluessel, lagerNeuesProdukt, neuMoeglich, produktSuchen, schonEingeplant, lagerListe, lagerUnterzeile, type LagerZeile } from "../lib/lagerproduktion";
 import { ansichtLesen } from "../lib/kleinanlass";
 import { abhakbar } from "../lib/tagesliste";
 
@@ -56,5 +56,36 @@ describe("Lagerproduktion ohne Anlass", () => {
 
   it("Küchenpass kennt die Ansicht «Lager»", () => {
     expect([ansichtLesen("lager"), ansichtLesen("anlaesse"), ansichtLesen("x")]).toEqual(["lager", "anlaesse", "saison"]);
+  });
+});
+
+describe("Produkt auf «Heute» einplanen", () => {
+  const p = (id: string, name: string, nr: number, kategorie = "Basiskomponenten") => ({ id, name, kategorie, produkt: { nr } });
+  const liste = [p("fond", "Gemüsefond", 615), p("pulver", "Gemüsebouillon Pulver", 643, "Handelsware"), p("basis", "Basissuppe alkoholfrei", 940), p("vegan", "Vegane Grundsuppe", 616), p("huhn", "Geflügelbouillon", 12)];
+  const f = { komponente: "", menge: "150", einheit: "l", tag: "2026-12-25", bemerkung: "" };
+
+  it("findet Bestehendes auch bei anderer Schreibweise", () => {
+    expect(produktSuchen(liste, "Gemüsebrühe")[0].id).toBe("fond");
+    expect(produktSuchen(liste, "gemüsefond")[0].id).toBe("fond");
+    expect(produktSuchen(liste, "alkoholfreie Basissuppe")[0].id).toBe("basis");
+    expect(produktSuchen(liste, "P0616").map((k) => k.id)).toEqual(["vegan"]);
+    expect(produktSuchen(liste, " ")).toEqual([]);
+  });
+
+  it("bietet «neu anlegen» nur ohne gleichnamiges Produkt an", () => {
+    expect(neuMoeglich(liste, " gemüsefond ")).toBe(false);
+    expect(neuMoeglich(liste, "Fischfond")).toBe(true);
+    expect(neuMoeglich(liste, "Fi")).toBe(false);
+  });
+
+  it("prüft Name, Kategorie und Menge eines neuen Produkts", () => {
+    expect(lagerNeuesProdukt(" Fisch  fond ", "Basiskomponenten", f)).toEqual({ name: "Fisch fond", kategorie: "Basiskomponenten", menge: 150, einheit: "l", tag: "2026-12-25", bemerkung: null });
+    expect(lagerNeuesProdukt("Fischfond", "", f)).toHaveProperty("fehler");
+    expect(lagerNeuesProdukt("Fischfond", "Basiskomponenten", { ...f, menge: "" })).toHaveProperty("fehler");
+  });
+
+  it("meldet, was schon offen eingeplant ist", () => {
+    expect(schonEingeplant([])).toBeNull();
+    expect(schonEingeplant([{ menge: 150, einheit: "l", tag: "2026-12-25" }])).toBe("Schon eingeplant und offen: 150.00 l am 25.12.2026.");
   });
 });
