@@ -31,9 +31,9 @@ insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, re
   ('00000000-0000-4000-f800-000000000301', '00000000-0000-4000-f800-000000000201', 'Spezialität', 'Test Bestellung', 1, 1),
   ('00000000-0000-4000-f800-000000000302', '00000000-0000-4000-f800-000000000202', 'Spezialität', 'Test Bestellung', 1, 1);
 insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge)
-  select '00000000-0000-4000-f800-000000000301', id, name, 1000, 'ml', quelle_zeile from komponente where kollektion_id = '00000000-0000-4000-f800-000000000001'
+  select '00000000-0000-4000-f800-000000000301'::uuid, id, name, 1000, 'ml', quelle_zeile from komponente where kollektion_id = '00000000-0000-4000-f800-000000000001'
   union all
-  select '00000000-0000-4000-f800-000000000302', '00000000-0000-4000-f800-000000000011', 'Test Milch', 1000, 'ml', 1;
+  select '00000000-0000-4000-f800-000000000302'::uuid, '00000000-0000-4000-f800-000000000011'::uuid, 'Test Milch', 1000, 'ml', 1;
 insert into produktion_aufgabe_anlass (anlass_id, komponente_id, erledigt_am)
   select '00000000-0000-4000-f800-000000000101', id, now() from komponente
   where kollektion_id = '00000000-0000-4000-f800-000000000001' and name <> 'Test Saft';

@@ -18,6 +18,7 @@ import { alleSeiten } from "@/lib/seiten";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
+import { LagerDialog } from "@/components/kueche/LagerDialog";
 import { VerschiebenDialog } from "@/components/kueche/VerschiebenDialog";
 import { verschiebbar } from "@/lib/verschieben";
 import { PassAktionen } from "@/components/kueche/PassAktionen";
@@ -171,6 +172,7 @@ export default function Heute() {
   const heute = heuteZuerich();
   const planen = darf(useStufe(), "planen");
   const [einplanen, setEinplanen] = useState<{ z: TagesZeile; h: TeilHerkunft } | null>(null);
+  const [produktEinplanen, setProduktEinplanen] = useState(false);
   const [verschieben, setVerschieben] = useState<{ titel: string; zeilen: TagesZeile[] } | null>(null);
   const [tag, setTag] = useState(() => (typeof window === "undefined" ? heute : tagLesen(new URLSearchParams(window.location.search).get("tag"), heute)));
   const [nach, setNach] = useState<Gruppierung>(gruppierungStart);
@@ -537,6 +539,7 @@ export default function Heute() {
           </div>
         ) : null}
         <div className="pl-actions pl-actions--unten pl-print-hide">
+          <Button variant="primary" icon="plus" onClick={() => setProduktEinplanen(true)}>Produkt einplanen</Button>
           <Button href={`/heute/besetzung/?tag=${tag}`}>Besetzung</Button>
           <Button href="/heute/routinen/">Routinen</Button>
           <Button href="/einkauf/morgen/">Einkauf morgen</Button>
@@ -686,6 +689,19 @@ export default function Heute() {
           zeileMenge={mengeVon(einplanen.z)}
           onClose={() => setEinplanen(null)}
           onGeaendert={() => void laden(tag, true)}
+        />
+      ) : null}
+
+      {produktEinplanen ? (
+        <LagerDialog
+          zeile={null}
+          tag={tag}
+          onClose={() => setProduktEinplanen(false)}
+          onGespeichert={(text) => {
+            setProduktEinplanen(false);
+            melden({ art: "ok", text, an: false });
+            void laden(tag, true);
+          }}
         />
       ) : null}
 
