@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.48 | 25.12.2026 | Handy-Ansicht beim Drucken auch bei `pl-stand__kopf` (Stand pro Anlass, Vorausplanung, Kontrolle) und `pl-pass-gruppe` (Heute, Küchenpass) auf `screen` begrenzt: auf A4 wieder nebeneinander, Anlässe unter dem Produkt eingerückt. Rezepte waren schon richtig. |
 | 0.47 | 25.12.2026 | Mep-Liste im Druck: Handy-Ansicht gilt nur noch am Bildschirm (`screen`). Auf A4 mit den Rändern des Blatts griff sie auch beim Drucken: Stand und Lagerort brachen um, Spalten waren nicht bündig. Muster SportsAward 3 → 2 Seiten. |
 | 0.46 | 25.12.2026 | Mep-Liste: Lagerort unter dem Stand (`pl-mep-ort`, Tabelle `pl-mep-tabelle--ort`), im Druck auf derselben Zeile hinter dem Stand. |
 | 0.45 | 24.12.2026 | Aussehen: Abschnittstitel `pl-section-title` neu 18/600 in `ink` und Normalschrift (Textstil `group-title`), Zähler `pl-section-title__zahl`; im Druck wie bisher. Abschnitte mit Abstand in `pl-abschnitte`. Neue Filterzeile `pl-filter` / `pl-filter__zeile` (Auswahl und Felder nebeneinander, am Handy Tage zum Wischen). Nebenzeile im Küchenpass in Grundschrift statt Mono, Menge vorne halbfett; Aktionen der Zeile ruhig auf `surface-sunken` statt mit Rahmen; Gruppe mit feinem Rahmen. Kopfzeile am iPad auf einer Zeile, hochkant Bereiche auf eigener Zeile. Radien 4/6/10 px statt 3/3/4; neues Token `radius-label` (3 px) hält Etikett und QR-Bild unverändert. Fortschritt und Anteile rund, gewählte Option im Dunkel-Thema heller als ihr Grund. |
