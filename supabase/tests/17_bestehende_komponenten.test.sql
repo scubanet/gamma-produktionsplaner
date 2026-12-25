@@ -6,6 +6,8 @@
 begin;
 select plan(8);
 
+insert into auth.users (id) values ('00000000-0000-4000-e700-0000000000ff');
+insert into app_planer (user_id) values ('00000000-0000-4000-e700-0000000000ff');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-e700-0000000000ff","role":"authenticated"}', true);
 insert into kategorie (code, reihenfolge) values ('Test Brot', 9997), ('Test Garnitur', 9998);
 insert into kollektion (id, name) values ('00000000-0000-4000-e700-000000000001', 'Test Kollektion Abgleich');
