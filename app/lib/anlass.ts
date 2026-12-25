@@ -1,4 +1,5 @@
 import { fehlerText as allgemeinerText } from "./fehler";
+import { komponentenTreffer } from "./komponenten-abgleich";
 // Anlass mit Services, Menülinien und Karten (Aufgabe 6). Mengen und Bedarf rechnen die Views
 // anlass_komponente_bedarf und produktionsliste; die App pflegt nur die Eingaben.
 import type { Database } from "./database.types";
@@ -234,17 +235,18 @@ export function kopieVorschlag(v: Pick<Anlass, "id" | "name" | "gaeste">): Pick<
 /** Komponente aus der Kollektion, zur Auswahl beim Hinzufügen zu einem Gericht der Menülinie. */
 export type KomponenteWahl = { id: string; name: string; kategorie: string };
 
-/** Treffer für die Suche: Name enthält alle Wörter (Gross/Klein egal), kürzere Namen zuerst; höchstens max. */
+/** Treffer für die Suche: Name enthält alle Wörter (Gross/Klein egal), kürzere Namen zuerst; höchstens max. Ohne Treffer die ähnlichsten Namen («Grisini» findet Grissini). */
 export function komponenteSuchen(liste: KomponenteWahl[], text: string, max = 20): KomponenteWahl[] {
   const woerter = text.trim().toLocaleLowerCase("de-CH").split(/\s+/).filter(Boolean);
   if (!woerter.length) return [];
-  return liste
+  const treffer = liste
     .filter((k) => {
       const n = k.name.toLocaleLowerCase("de-CH");
       return woerter.every((w) => n.includes(w));
     })
     .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name, "de-CH"))
     .slice(0, max);
+  return treffer.length ? treffer : komponentenTreffer(text, liste).map(({ id, name, kategorie }) => ({ id, name, kategorie }));
 }
 
 /** Dialog «Komponente hinzufügen»: bestehende Komponente oder neue (Name, Kategorie), Menge pro Gast und Einheit. */

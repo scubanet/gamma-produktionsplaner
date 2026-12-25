@@ -10,6 +10,7 @@ import { anteilAus, anteilText } from "@/lib/offerte";
 import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { dezimal, fehlerText, gerichteNachGang, komponenteAufruf, komponenteSuchen, type KomponenteForm, type KomponenteWahl, type LinieGericht, type LinieKomponente, type Menuelinie } from "@/lib/anlass";
+import { gleicherName, komponentenTreffer } from "@/lib/komponenten-abgleich";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { istDessert, istPatisserieGericht, ohnePatisserie } from "@/lib/patisserie";
 
@@ -102,13 +103,15 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
       r = await supabase.from("menuelinie_komponente").update({ menge_pro_gast: m, einheit: b.einheit }).eq("id", b.komponente.id);
     }
     if (r.error) return setB({ ...b, fehler: fehlerText(r.error) });
+    // Gleicher Name: die Datenbank verknüpft die bestehende Komponente, statt eine zweite anzulegen.
+    const bestand = b.art === "komponente" && b.form.modus === "neu" ? gleicherName(b.form.name, komponentenWahl, b.form.kategorie) : undefined;
     setOffen(false);
     await onGeaendert();
     onMeldung(
       b.art === "linie" ? `Menülinie ${b.text.trim()} gespeichert.`
       : b.art === "anteil" ? `Anteil ${b.gericht.bezeichnung} gespeichert.`
       : b.art === "eigen" ? `${b.text.trim()} angelegt. Jetzt mit «Komponente» die Bestandteile und Mengen erfassen.`
-      : b.art === "komponente" ? `${b.form.modus === "neu" ? b.form.name.trim() : komponenteName.get(b.form.komponenteId)?.name ?? "Komponente"} zu ${b.gericht.bezeichnung} hinzugefügt.${b.form.modus === "neu" ? " Systemzuteilung ist noch offen." : ""}`
+      : b.art === "komponente" ? `${b.form.modus === "neu" ? b.form.name.trim() : komponenteName.get(b.form.komponenteId)?.name ?? "Komponente"} zu ${b.gericht.bezeichnung} hinzugefügt.${bestand ? ` Gibt es schon (${bestand.kategorie}): die bestehende Komponente ist verknüpft.` : b.form.modus === "neu" ? " Systemzuteilung ist noch offen." : ""}`
       : `Menge ${b.komponente.bezeichnung} gespeichert.`,
     );
   }
@@ -152,6 +155,8 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
     : b?.art === "eigen" ? "Eigenes Gericht"
     : b?.art === "komponente" ? `Komponente zu ${b.gericht.bezeichnung}`
     : "";
+  // «Neue Komponente»: zuerst zeigen, was es unter diesem oder einem ähnlichen Namen schon gibt.
+  const schonDa = b?.art === "komponente" && b.form.modus === "neu" && b.form.name.trim().length >= 3 ? komponentenTreffer(b.form.name, komponentenWahl, 5, 0.6) : [];
   const treffer = b?.art === "komponente" && b.form.modus === "bestehend" ? komponenteSuchen(komponentenWahl, b.suche) : [];
 
   return (
@@ -331,6 +336,7 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
                     ) : null}
                   </>
                 ) : (
+                  <>
                   <div className="pl-grid-2">
                     <TextField id="komp-name" label="Name" value={b.form.name} onChange={(e) => setB({ ...b, form: { ...b.form, name: wert(e) }, fehler: null })} placeholder="Cranberrysauce" />
                     <Select
@@ -342,6 +348,17 @@ export function Menuelinien({ anlassId, linien, gaeste, gerichte, komponenten, k
                       hint="Produktion, Lagerung und Regeneration danach in der Systemzuteilung festlegen"
                     />
                   </div>
+                  {schonDa.length ? (
+                    <>
+                      <p className="pl-small">Gibt es schon etwas Passendes? Antippen verwendet die bestehende Komponente.</p>
+                      <ItemList
+                        label="Ähnliche bestehende Komponenten"
+                        onSelect={(id) => setB({ ...b, form: { ...b.form, modus: "bestehend", komponenteId: id }, suche: komponenteName.get(id)?.name ?? "", fehler: null })}
+                        groups={[{ items: schonDa.map((k) => ({ id: k.id, label: k.name, sub: k.kategorie })) }]}
+                      />
+                    </>
+                  ) : null}
+                  </>
                 )}
                 <div className="pl-grid-2">
                   <TextField id="komp-menge" numeric label="Menge pro Gast" value={b.form.menge} onChange={(e) => setB({ ...b, form: { ...b.form, menge: wert(e) }, fehler: null })} hint="leer = noch unbekannt [Menge]" />

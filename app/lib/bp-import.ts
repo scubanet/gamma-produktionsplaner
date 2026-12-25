@@ -3,6 +3,9 @@
 // (pdf.js, components/anlass/PdfImport.tsx); hier stehen nur reine Funktionen: Textstücke → Zeilen → Anlass-Entwurf.
 // Der Entwurf ist ein Vorschlag: Der Planer prüft ihn im Dialog, bevor anlass_importieren ihn anlegt.
 
+import { aehnlichkeit } from "./aehnlichkeit";
+import { bestandteile, type Bestandteil, type KomponenteEintrag } from "./komponenten-abgleich";
+
 /** Textstück aus pdf.js: Text, linke untere Ecke (x, y) und Breite in PDF-Punkten. */
 export type PdfStueck = { str: string; x: number; y: number; w: number };
 /** Zeile mit Einzug (x des ersten Stücks) und Spalten (durch grössere Abstände getrennt). */
@@ -252,8 +255,13 @@ function mepLesen(zeilen: Zeile[]): BpEntwurf {
   };
 }
 
-const SPEISE_RUBRIK = /^(COCKTAIL|AP[ÉE]RO|DINNER|LUNCH|BRUNCH|BUFFET|FLYING|FINGERFOOD|DESSERT|MITTAGESSEN|ABENDESSEN|NACHTESSEN|FR[ÜU]HST[ÜU]CK|ESSEN|KULINARIK|MENU|MENÜ)\b/;
-const PREIS = /(\d[\d’']*\.\d{2}|Option|offeriert|vorhanden|durch Kunde)\s*[​​]*$/;
+/** Blöcke einer Auftragsbestätigung mit Spalte «Einheit», die keine Speisen sind. Alles andere gilt als Speiseblock. */
+const KEINE_SPEISEN = /getr[äa]nk|infrastruktur|\bteam\b|personal|pauschale|transport|logistik|mobiliar|technik|dekoration|raumgestaltung|inszenierung|design|tischwäsche|floristik|geschirr|equipment|\bbar\b|kalkulation/i;
+/** Zwischentitel im Speiseblock («Cocktailspeisen», «Kleine Hauptgänge ab Livestation»), keine Gerichte. */
+const ZWISCHENTITEL = /^(cocktailspeisen|vorspeisen?|zwischengang|suppen?|salate?|(kleine )?hauptg[aä]nge?|beilagen|desserts?|süsse delikatessen|süsses gebäck|snacks|auf den tischen|getränke|amuse[ -]bouche|spätspeise|vegetarisch|mediencatering|sportlerverpflegung|suppe als zwischengang)( (ab|vor|nach|während|verteilt|buffet)\b.*| \(.*\)| \d.*)?$/i;
+/** Hinweise im Speiseblock, die weder Gericht noch Titel sind. */
+const HINWEIS = /^(wir rechnen|unsere menu|serviceart|lieferung am|total aufwand|preis pro|für die |\((auch|inkl) |gammacatering\b)/i;
+const PREIS = /(\d[\d’']*\.\d{2}|Option|offeriert|vorhanden|durch Kunde|In Pauschale|Sponsoring|auf Anfrage)\s*[​​]*$/;
 
 function auftragLesen(zeilen: Zeile[]): BpEntwurf {
   const feld = (label: RegExp): { wert: string; i: number } | null => {
@@ -277,29 +285,38 @@ function auftragLesen(zeilen: Zeile[]): BpEntwurf {
   const gerichte: BpGericht[] = [];
   let rubrik = "";
   let block = "";
+  let blockX = 0;
   let akt: BpGericht | null = null;
   let offen = "";
   for (const z of zeilen) {
     const erste = z.spalten[0] ?? "";
-    if (SPEISE_RUBRIK.test(erste) && z.spalten.some((s) => /^Einheit$/i.test(s))) {
-      block = erste;
-      rubrik = erste;
+    // Kopf eines Blocks: Titel mit den Spalten Einheit, Anzahl, Preis («GALA FLYING DINNER», «Menu Freitag (22.01.2027)»).
+    if (z.spalten.some((s) => /^Einheit$/i.test(s)) || /^TEAM$/i.test(erste)) {
+      block = KEINE_SPEISEN.test(erste) ? "" : erste;
+      blockX = z.x;
+      rubrik = block;
       akt = null;
-      continue;
-    }
-    if (/^[A-ZÄÖÜ]{3,}$/.test(erste) && z.spalten.some((s) => /^Einheit$/i.test(s))) {
-      block = "";
+      offen = "";
       continue;
     }
     if (!block) continue;
-    if (/^Geschätzter Aufwand/i.test(erste)) {
+    // Seitentitel in der Mitte («Menu Samstag» über dem nächsten Block).
+    if (z.spalten.length === 1 && z.x > blockX + 90) continue;
+    if (/^(Geschätzter|Total) Aufwand/i.test(erste)) {
       block = "";
       continue;
     }
     let t = (offen ? `${offen} ` : "") + (PREIS.test(text(z)) ? erste : text(z));
     offen = "";
     t = t.replace(/[​]/g, "").trim();
-    if (!t) continue;
+    if (!t || HINWEIS.test(t)) continue;
+    if (ZWISCHENTITEL.test(t)) {
+      rubrik = t;
+      akt = null;
+      continue;
+    }
+    // Getränke im Speiseblock (z.B. am Buffet für Sportler) gehören nicht ins Menü.
+    if (/^getränke/i.test(rubrik)) continue;
     if (/,$/.test(t) && !PREIS.test(text(z))) {
       offen = t;
       continue;
@@ -311,7 +328,7 @@ function auftragLesen(zeilen: Zeile[]): BpEntwurf {
     }
     if (PREIS.test(text(z))) {
       akt = null;
-      if (/Preis pro Person|\bMen[uü]\b|Pauschal/i.test(t)) continue;
+      if (/Preis pro Person|\bMen[uü]\b|Pauschal|inkl\. Getränke/i.test(t)) continue;
       gerichte.push({ rubrik, name: t, beschreibung: "", geschirr: "" });
       continue;
     }
@@ -356,7 +373,8 @@ export function gangVorschlag(g: Pick<BpGericht, "rubrik" | "name">): string {
   if (/sweet|süss|dessert|friandise/.test(r) || /cookie|cake|macaron|éclair|eclair|strudel|crêpe|crepe|brownie|mousse|praline|praliné|torte|kuchen|cinnamon|chocolat|schokolade|friandise|meringue|tartelette süss/.test(n)) return "Dessert";
   if (/gipfeli|croissant|brot|brötli|roll\b|baguette|zopf/.test(n)) return "Brot";
   if (/suppe|soup|velouté|bouillon/.test(n)) return "Suppe";
-  if (/dinner|lunch|abendessen|mittagessen|menu|menü/.test(r)) return "Hauptgang";
+  if (/^(cocktailspeisen|vorspeise|salat|snacks|auf den tischen)/.test(r)) return "Vorspeise";
+  if (/hauptg|dinner|lunch|abendessen|mittagessen|menu|menü/.test(r)) return "Hauptgang";
   return "Vorspeise";
 }
 
@@ -364,25 +382,6 @@ export function gangVorschlag(g: Pick<BpGericht, "rubrik" | "name">): string {
 /** Bezeichnung im Menü: Name und Beschreibung. Das Geschirr geht neu in die Mep-Liste (eigenes Feld), nicht mehr in den Namen. */
 export function bezeichnungAus(g: BpGericht): string {
   return `${g.name}${g.beschreibung ? `: ${g.beschreibung}` : ""}`.slice(0, 300);
-}
-
-const norm = (s: string) =>
-  s.toLocaleLowerCase("de-CH").replace(/^(gw|sc)\d+\s+/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const trigramme = (s: string) => {
-  const t = `  ${norm(s)} `;
-  const out = new Set<string>();
-  for (let i = 0; i < t.length - 2; i++) out.add(t.slice(i, i + 3));
-  return out;
-};
-
-/** Ähnlichkeit zweier Namen (Dice über Buchstaben-Dreiergruppen), 0 bis 1. */
-export function aehnlichkeit(a: string, b: string): number {
-  const x = trigramme(a);
-  const y = trigramme(b);
-  if (!x.size || !y.size) return 0;
-  let gemeinsam = 0;
-  for (const t of x) if (y.has(t)) gemeinsam++;
-  return (2 * gemeinsam) / (x.size + y.size);
 }
 
 /** Bestes Katalog-Gericht für einen Namen aus dem PDF, ab Ähnlichkeit 0.6; sonst null (eigenes Gericht). */
@@ -419,10 +418,13 @@ export type ImportZeile = {
   score: number | null;
   /** Geschirr aus dem MEP-Sheet, für die Mep-Liste. */
   geschirr: string;
+  /** Bestandteile aus der Bezeichnung mit der bestehenden Komponente, falls es sie gibt; zählt nur beim eigenen Gericht. */
+  bestandteile: Bestandteil[];
 };
 
-/** Prüftabelle aus dem Entwurf: Katalog-Vorschlag ab 0.6 Ähnlichkeit, Gang aus Rubrik/Name, Anteil 100 %; Personalessen mit Anteil Personen/Gäste. */
-export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }[], gaenge: string[]): ImportZeile[] {
+/** Prüftabelle aus dem Entwurf: Katalog-Vorschlag ab 0.6 Ähnlichkeit, Gang aus Rubrik/Name, Anteil 100 %; Personalessen mit Anteil Personen/Gäste.
+ *  Zu jedem Gericht werden die Bestandteile in den bestehenden Komponenten gesucht. */
+export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }[], gaenge: string[], komponenten: KomponenteEintrag[] = []): ImportZeile[] {
   const gang = (v: string) => (gaenge.length === 0 || gaenge.includes(v) ? v : gaenge[0]);
   const zeilen: ImportZeile[] = e.gerichte.map((g, i) => {
     const k = katalogVorschlag(g.name, katalog);
@@ -436,6 +438,7 @@ export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }
       gerichtId: k?.id ?? "",
       score: k?.score ?? null,
       geschirr: g.geschirr,
+      bestandteile: bestandteile(bezeichnungAus(g), komponenten),
     };
   });
   if (e.personalessen) {
@@ -452,12 +455,13 @@ export function importZeilen(e: BpEntwurf, katalog: { id: string; name: string }
       gerichtId: "",
       score: null,
       geschirr: "",
+      bestandteile: bestandteile(e.personalessen.text, komponenten),
     });
   }
   return zeilen;
 }
 
-export type ImportGericht = { gericht_id: string | null; bezeichnung: string; gang: string; anteil: number; geschirr: string | null };
+export type ImportGericht = { gericht_id: string | null; bezeichnung: string; gang: string; anteil: number; geschirr: string | null; komponenten: string[] };
 
 /** Gerichte für anlass_importieren: nur angehakte; Anteil in Prozent über 0 bis 100. */
 export function importGerichte(zeilen: ImportZeile[]): { gerichte: ImportGericht[] } | { fehler: string } {
@@ -469,7 +473,10 @@ export function importGerichte(zeilen: ImportZeile[]): { gerichte: ImportGericht
     if (!z.gang) return { fehler: `Gang wählen für «${name.slice(0, 40)}».` };
     const a = Number(z.anteil.trim().replace(",", "."));
     if (!z.anteil.trim() || !Number.isFinite(a) || a <= 0 || a > 100) return { fehler: `Anteil für «${name.slice(0, 40)}»: Zahl über 0 bis 100 %.` };
-    gerichte.push({ gericht_id: z.gerichtId || null, bezeichnung: name, gang: z.gang, anteil: Math.round(a * 10) / 1000, geschirr: z.geschirr.trim() || null });
+    gerichte.push({
+      gericht_id: z.gerichtId || null, bezeichnung: name, gang: z.gang, anteil: Math.round(a * 10) / 1000, geschirr: z.geschirr.trim() || null,
+      komponenten: z.gerichtId ? [] : [...new Set(z.bestandteile.map((b) => b.komponenteId).filter(Boolean))],
+    });
   }
   return { gerichte };
 }
