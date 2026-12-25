@@ -310,6 +310,7 @@
 .pl-mep-tabelle td { padding: var(--space-1) var(--space-2); vertical-align: middle; border-bottom: 1px solid var(--surface-sunken); }
 .pl-mep-tabelle .pl-mep-zahl { text-align: right; white-space: nowrap; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .pl-mep-tabelle .pl-mep-zahl .pl-sub { display: block; font-family: var(--font-sans); font-size: 13px; white-space: normal; }
+.pl-mep-ort { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-secondary); }
 .pl-mep-tabelle input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--accent); }
 .pl-mep-tabelle .pl-mep-haken-spalte { width: 52px; padding-left: 0; }
 .pl-mep-haken { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
@@ -327,6 +328,7 @@
   .pl-mep-tabelle td { border: 0; padding: 2px var(--space-2); }
   .pl-mep-tabelle td.pl-mep-haken-spalte { grid-row: span 2; width: auto; }
   .pl-mep-tabelle td:nth-child(2) { font-weight: 600; }
+  .pl-mep-ort { max-width: 130px; }
 }
 /* Druck kompakt (0.40): eine Zeile pro Komponente, Kästchen «Mep» vorne, Herleitung und Spaltentitel nur am Bildschirm, Kopf dreispaltig, kleine Abstände.
    Ein Gericht bleibt auf einer Seite. Weihnachtsessen HCD (22 Gerichte, 60 Komponenten) statt 13 rund 5 Seiten. */
@@ -354,6 +356,11 @@
   .pl-mep-tabelle td:nth-child(3) { width: 15%; padding-right: 3mm; }
   .pl-mep-tabelle td:nth-child(4) { width: 18%; }
   .pl-mep-tabelle td:nth-child(5) { width: 15%; }
+  .pl-mep-tabelle--ort td:nth-child(2) { width: 42%; }
+  .pl-mep-tabelle--ort td:nth-child(3) { width: 14%; }
+  .pl-mep-tabelle--ort td:nth-child(5) { width: 26%; }
+  .pl-mep-ort { display: inline; max-width: none; margin: 0; font-size: 7.5pt; }
+  .pl-mep-ort::before { content: " · "; }
   .pl-mep-tabelle .pl-mep-zahl .pl-sub { display: none; }
   .pl-mep-tabelle .pl-pill { padding: 0; background: none; font-size: 7.5pt; color: var(--ink-secondary); }
   .pl-mep-tabelle input[type=checkbox] { width: 3mm; height: 3mm; }

@@ -31,6 +31,11 @@ describe("Gerichte und Rubriken", () => {
     expect(g[0].komponenten[2].patisserie).toBe(true);
     expect(g[3].komponenten).toEqual([]);
   });
+  it("Lagerort nur, wo dem Produkt einer zugeteilt ist", () => {
+    const g = mepGerichte([zeile({}), zeile({ linie_komponente_id: "k2", komponente_id: "c2", komponente_reihenfolge: 2 })], "s1", new Map([["c1", "Container TK 1"]]));
+    expect(g[0].komponenten.map((k) => k.lagerort)).toEqual(["Container TK 1", null]);
+    expect(mepGerichte(zeilen, "s1")[0].komponenten[0].lagerort).toBeNull();
+  });
   it("Patisserie: nur markierte Komponenten, Gerichte ohne fallen weg", () => {
     const p = mepNurPatisserie(mepGerichte(zeilen, "s1"));
     expect(p.map((g) => g.id)).toEqual(["g1"]);
