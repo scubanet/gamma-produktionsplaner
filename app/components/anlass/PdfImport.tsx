@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Button, Checkbox, Notice, Select, TextField } from "@/lib/planer";
 import { katalogKandidaten, lesen, zeilenAus, type BpEntwurf, type ImportZeile } from "@/lib/bp-import";
+import { diaetVon } from "@/lib/komponenten-abgleich";
 import { pdfStuecke } from "@/lib/pdf-lesen";
 
 export type KatalogEintrag = { id: string; name: string; gang: string | null };
@@ -46,7 +47,7 @@ export function PdfWahl({ onGelesen, datei }: { onGelesen: (e: BpEntwurf, datei:
   );
 }
 
-/** Prüfliste: je Gericht aus dem PDF übernehmen ja/nein, Bezeichnung, Katalog-Gericht oder eigenes, Gang und Anteil. */
+/** Prüfliste: je Gericht aus dem PDF übernehmen ja/nein, Bezeichnung, Katalog-Gericht oder eigenes, Gang und Anteil; beim eigenen Gericht dazu die bestehenden Komponenten. */
 export function ImportListe({ zeilen, onChange, katalog, gaenge }: {
   zeilen: ImportZeile[];
   onChange: (z: ImportZeile[]) => void;
@@ -57,11 +58,14 @@ export function ImportListe({ zeilen, onChange, katalog, gaenge }: {
   const anzahl = zeilen.filter((z) => z.uebernehmen).length;
   const ausKatalog = zeilen.filter((z) => z.uebernehmen && z.gerichtId).length;
 
+  const teile = zeilen.filter((z) => z.uebernehmen && !z.gerichtId).flatMap((z) => z.bestandteile);
+  const erkannt = teile.filter((b) => b.komponenteId).length;
+
   return (
     <div className="pl-stack">
       <p className="pl-small">
         {anzahl} von {zeilen.length} Gerichten übernehmen, davon {ausKatalog} aus dem Katalog (mit Komponenten und Mengen).
-        Eigene Gerichte kommen ohne Komponenten: diese danach im Anlass erfassen.
+        {teile.length ? ` In den eigenen Gerichten sind ${erkannt} von ${teile.length} Bestandteilen als bestehende Komponente erkannt; sie werden verknüpft, nicht neu erfasst. Die Mengen pro Gast danach im Anlass eintragen.` : null}
       </p>
       {zeilen.map((z, i) => {
         const kopf = i === 0 || zeilen[i - 1].rubrik !== z.rubrik ? z.rubrik : null;
@@ -102,6 +106,24 @@ export function ImportListe({ zeilen, onChange, katalog, gaenge }: {
                   />
                 </div>
                 <TextField id={`imp-bez-${z.key}`} label="Bezeichnung im Menü" value={z.bezeichnung} onChange={(ev) => setz(z.key, { bezeichnung: (ev as { target: HTMLInputElement }).target.value })} />
+                {!z.gerichtId && z.bestandteile.length ? (
+                  <>
+                    <div className="pl-grid-3">
+                      {z.bestandteile.map((b, n) => (
+                        <Select
+                          key={b.text}
+                          id={`imp-teil-${z.key}-${n}`}
+                          label={b.text}
+                          value={b.komponenteId}
+                          options={[{ value: "", label: "nicht verknüpfen" }, ...b.kandidaten.map((k) => ({ value: k.id, label: `${k.name} (${k.kategorie})` }))]}
+                          onChange={(v) => setz(z.key, { bestandteile: z.bestandteile.map((x, j) => (j === n ? { ...x, komponenteId: v, score: null } : x)) })}
+                          hint={b.komponenteId ? "bestehende Komponente" : b.kandidaten.length ? "ähnliche vorhanden, bitte prüfen" : "nicht im Planer gefunden"}
+                        />
+                      ))}
+                    </div>
+                    {diaetVon(z.bezeichnung) ? <p className="pl-small">Das Gericht ist als {diaetVon(z.bezeichnung)} bezeichnet: Bitte prüfen, ob das für die gewählten Komponenten stimmt.</p> : null}
+                  </>
+                ) : null}
               </>
             ) : null}
           </div>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  aehnlichkeit,
   bezeichnungAus,
   datumAus,
   gangVorschlag,
@@ -13,6 +12,7 @@ import {
   type BpEntwurf,
   type Zeile,
 } from "../lib/bp-import";
+import { aehnlichkeit } from "../lib/aehnlichkeit";
 
 // Nachgebaute Blätter im Aufbau von Bp Event (erfundene Namen, Orte und Personen).
 const z = (x: number, ...spalten: string[]): Zeile => ({ x, spalten });
