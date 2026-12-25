@@ -23,15 +23,24 @@ import type { OhneEtikett, Zeile } from "@/lib/packliste";
 
 type Anlass = MepKopf & { id: string; name: string; datum: string | null; ort: string | null; gaeste: number | null };
 type Notiz = { notiz: string | null; kuerzel: string | null; geaendert_am: string } | null;
-type Daten = { anlass: Anlass | null; notiz: Notiz; zeilen: MepZeile[]; fotos: Map<string, string> };
+type Daten = { anlass: Anlass | null; notiz: Notiz; zeilen: MepZeile[]; orte: Map<string, string>; fotos: Map<string, string> };
 
 const LEER = "00000000-0000-0000-0000-000000000000";
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
+// Lagerort pro Komponente (Standardort des Produkts). Nur Komponenten mit Ort, darum ohne lange ID-Liste in der Adresse.
+async function ladeOrte(): Promise<Map<string, string>> {
+  const zeilen = await alleSeiten<{ id: string; produkt: { kuehlstelle: { name: string } } }>((von, bis) =>
+    supabase.from("komponente").select("id, produkt!inner(kuehlstelle!inner(name))").order("id").range(von, bis),
+  );
+  return new Map(zeilen.map((z) => [z.id, z.produkt.kuehlstelle.name]));
+}
+
 async function laden(id: string): Promise<Daten> {
-  const [a, n] = await Promise.all([
+  const [a, n, orte] = await Promise.all([
     supabase.from("anlass").select(`id, name, datum, ort, gaeste, ${MEP_KOPF_SPALTEN}`).eq("id", id).maybeSingle(),
     supabase.from("mep_anlass").select("notiz, kuerzel, geaendert_am").eq("anlass_id", id).maybeSingle(),
+    ladeOrte(),
   ]);
   if (a.error) throw a.error;
   if (n.error) throw n.error;
@@ -62,7 +71,7 @@ async function laden(id: string): Promise<Daten> {
       if (v) fotos.set(k, v);
     }
   }
-  return { anlass: a.data as Anlass | null, notiz: n.data, zeilen, fotos };
+  return { anlass: a.data as Anlass | null, notiz: n.data, zeilen, orte, fotos };
 }
 
 type MitDaten = { fuer: string; mit: Zeile[]; ohne: OhneEtikett[]; frei: FreieZeile[]; haken: MitnehmenHaken[]; orte: Map<string, Lagerort>; ohneTabellen: boolean };
@@ -151,7 +160,7 @@ function Mep() {
   const services = useMemo(() => mepServices(daten?.zeilen ?? []), [daten]);
   const serviceId = services.some((s) => s.id === sp.get("service")) ? (sp.get("service") as string) : services[0]?.id ?? "";
   const service = services.find((s) => s.id === serviceId) ?? null;
-  const gerichte = useMemo(() => mepGerichte(daten?.zeilen ?? [], serviceId), [daten, serviceId]);
+  const gerichte = useMemo(() => mepGerichte(daten?.zeilen ?? [], serviceId, daten?.orte), [daten, serviceId]);
   const rubriken = useMemo(() => {
     const g = pat.zeigen ? gerichte : mepOhnePatisserie(gerichte);
     return mepRubriken(teil === "patisserie" && !beide ? mepNurPatisserie(g) : g);
@@ -385,9 +394,9 @@ function Mep() {
                       <h3 className="pl-mep-gericht__name">{t.name}</h3>
                       {t.annahme ? <p className="pl-small"><span className="pl-assumed">{t.annahme}</span></p> : null}
                       {g.komponenten.length ? (
-                        <table className="pl-mep-tabelle">
+                        <table className="pl-mep-tabelle pl-mep-tabelle--ort">
                           <thead>
-                            <tr><th className="pl-mep-haken-spalte">Mep</th><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>{patisserie ? "Herleitung" : "System"}</th><th>Stand</th></tr>
+                            <tr><th className="pl-mep-haken-spalte">Mep</th><th>Komponente</th><th className="pl-mep-zahl">Menge</th><th>{patisserie ? "Herleitung" : "System"}</th><th>Stand, Lagerort</th></tr>
                           </thead>
                           <tbody>
                             {g.komponenten.map((k) => {
@@ -417,7 +426,10 @@ function Mep() {
                                   </td>
                                   {/* Patisserie (Dominik 16.12.): Herleitung wie am Bildschirm auch im Druck, «20 g/Gast × 171 Gäste»; keine eigene Spalte Stückgewicht. */}
                                   <td>{patisserie ? k.herleitung ?? "[Menge pro Gast]" : k.system.length ? k.system.join(", ") : "–"}</td>
-                                  <td><StatusPill status={st.pill}>{st.text}</StatusPill></td>
+                                  <td>
+                                    <StatusPill status={st.pill}>{st.text}</StatusPill>
+                                    {k.lagerort ? <span className="pl-mep-ort">{k.lagerort}</span> : null}
+                                  </td>
                                 </tr>
                               );
                             })}
@@ -449,7 +461,7 @@ function Mep() {
 
           <p className="pl-small">
             Menge = Menge pro Gast × Gäste des Services × Anteil des Gerichts (Herleitung in der App unter jeder Menge). Stand aus dem Küchenpass; abgehakt wird die
-            Produktion weiterhin dort. Das Kästchen «Mep» ist freiwillig und gilt nur für diesen Service. Platzhalter in eckigen Klammern sind noch nicht erfasst.
+            Produktion weiterhin dort. Beim Stand steht der Lagerort des Produkts, soweit zugeteilt (Lager › «Lagerort ändern»). Das Kästchen «Mep» ist freiwillig und gilt nur für diesen Service. Platzhalter in eckigen Klammern sind noch nicht erfasst.
           </p>
           </>
           ) : null}

@@ -54,6 +54,8 @@ export type MepKomponente = {
   regeneration: string | null;
   patisserie: boolean;
   stand: string | null;
+  /** Standard-Lagerort des Produkts; null = nicht zugeteilt. */
+  lagerort: string | null;
   mepAm: string | null;
   mepKuerzel: string | null;
   reihenfolge: number;
@@ -86,8 +88,11 @@ export function mepServices(zeilen: MepZeile[]): MepService[] {
   return [...m.values()].sort((a, b) => a.reihenfolge - b.reihenfolge || (a.datum ?? "").localeCompare(b.datum ?? "") || a.name.localeCompare(b.name, "de-CH"));
 }
 
-/** Gerichte eines Services in der Reihenfolge des Menüs, Komponenten in ihrer Reihenfolge. */
-export function mepGerichte(zeilen: MepZeile[], serviceId: string): MepGericht[] {
+/**
+ * Gerichte eines Services in der Reihenfolge des Menüs, Komponenten in ihrer Reihenfolge.
+ * orte: Komponenten-ID → Name des Lagerorts (Dominik 25.12.2026: Lagerort beim Stand, soweit zugeteilt).
+ */
+export function mepGerichte(zeilen: MepZeile[], serviceId: string, orte: Map<string, string> = new Map()): MepGericht[] {
   const m = new Map<string, MepGericht>();
   for (const z of zeilen) {
     if (z.service_id !== serviceId || !z.linie_gericht_id) continue;
@@ -120,6 +125,7 @@ export function mepGerichte(zeilen: MepZeile[], serviceId: string): MepGericht[]
         regeneration: z.regeneration,
         patisserie: z.posten === "Patisserie",
         stand: z.stand,
+        lagerort: (z.komponente_id && orte.get(z.komponente_id)) || null,
         mepAm: z.mep_am,
         mepKuerzel: z.mep_kuerzel,
         reihenfolge: z.komponente_reihenfolge ?? 0,
