@@ -3,7 +3,7 @@
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, Meldezeile, Notice, SegmentedControl, Select, Skeleton, TextField } from "@/lib/planer";
+import { Button, Dialog, Meldezeile, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
@@ -12,14 +12,13 @@ import { standText, type PassFilter } from "@/lib/kueche";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
+import { LagerDialog } from "@/components/kueche/LagerDialog";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
-import { LAGER_EINHEITEN, lagerEingabe, lagerErledigt, lagerHaltbar, lagerListe, lagerUnterzeile, type LagerFormular, type LagerZeile } from "@/lib/lagerproduktion";
+import { lagerErledigt, lagerHaltbar, lagerListe, lagerUnterzeile, type LagerZeile } from "@/lib/lagerproduktion";
 
 type Melde = { art: "ok" | "fehler"; text: string; z: LagerZeile; an: boolean };
-type Produkt = { id: string; name: string; kategorie: string; produkt: { nr: number } | null };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
-const produktCode = (nr: number | null | undefined) => (nr == null ? "[Produkt]" : `P${String(nr).padStart(4, "0")}`);
 
 async function laden(): Promise<LagerZeile[]> {
   return alleSeiten<LagerZeile>((von, bis) => supabase.from("lagerproduktion_liste").select("*").order("tag").order("id").range(von, bis));
@@ -210,7 +209,7 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
         <LagerDialog
           key={neu.zeile?.id ?? "neu"}
           zeile={neu.zeile}
-          heute={heute}
+          tag={heute}
           onClose={() => setNeu(null)}
           onGespeichert={(text) => {
             setFilter("offen");
@@ -260,98 +259,6 @@ export function LagerPass({ umschalter }: { umschalter: ReactNode }) {
         {melde?.text ?? hinweis}
       </Meldezeile>
     </>
-  );
-}
-
-/** Neue Lagerproduktion erfassen oder eine offene ändern: Produkt, Menge, Produktionstag, Bemerkung. */
-function LagerDialog({ zeile, heute, onClose, onGespeichert }: { zeile: LagerZeile | null; heute: string; onClose: () => void; onGespeichert: (text: string) => void }) {
-  const [offen, setOffen] = useState(true);
-  const [produkte, setProdukte] = useState<Produkt[] | null>(null);
-  const [suche, setSuche] = useState("");
-  const [f, setF] = useState<LagerFormular>(() => ({
-    komponente: zeile?.komponente_id ?? "",
-    menge: zeile?.menge != null ? String(zeile.menge) : "",
-    einheit: zeile?.einheit ?? "kg",
-    tag: zeile?.tag ?? heute,
-    bemerkung: zeile?.bemerkung ?? "",
-  }));
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [speichert, setSpeichert] = useState(false);
-
-  useEffect(() => {
-    let gilt = true;
-    alleSeiten<Produkt>((von, bis) => supabase.from("komponente").select("id, name, kategorie, produkt(nr)").not("produkt_id", "is", null).order("name").order("id").range(von, bis)).then(
-      (k) => gilt && setProdukte(k),
-      (e: Error) => gilt && setFehler(fehlerText(e)),
-    );
-    return () => {
-      gilt = false;
-    };
-  }, []);
-
-  const set = (teil: Partial<LagerFormular>) => setF((alt) => ({ ...alt, ...teil }));
-  const treffer = useMemo(() => {
-    const s = suche.trim().toLocaleLowerCase("de-CH");
-    const alle = produkte ?? [];
-    const passend = s ? alle.filter((k) => `${k.name} ${k.kategorie} ${produktCode(k.produkt?.nr)}`.toLocaleLowerCase("de-CH").includes(s)) : alle;
-    const gewaehlt = alle.find((k) => k.id === f.komponente);
-    const liste = passend.slice(0, 50);
-    return gewaehlt && !liste.includes(gewaehlt) ? [gewaehlt, ...liste] : liste;
-  }, [produkte, suche, f.komponente]);
-
-  async function speichern() {
-    const a = lagerEingabe(f);
-    if ("fehler" in a) return setFehler(a.fehler);
-    setSpeichert(true);
-    setFehler(null);
-    const r = zeile?.id
-      ? await supabase.from("lagerproduktion").update(a).eq("id", zeile.id).select("id")
-      : await supabase.from("lagerproduktion").insert(a).select("id");
-    setSpeichert(false);
-    if (r.error) return setFehler(fehlerText(r.error));
-    if (!r.data?.length) return setFehler("Nicht gespeichert: keine Berechtigung.");
-    const name = produkte?.find((k) => k.id === a.komponente_id)?.name ?? "Produkt";
-    onGespeichert(`${name}: ${formatMengeLesbar(a.menge, a.einheit)} ${zeile ? "geändert" : "eingeplant"}.`);
-  }
-
-  return (
-    <Dialog
-      open={offen}
-      id="lagerproduktion"
-      title={zeile ? "Lagerproduktion ändern" : "Ans Lager produzieren"}
-      meta="Ohne Anlass: erscheint auf «Heute» ab dem Produktionstag"
-      onClose={onClose}
-      onCancel={(e) => speichert && e.preventDefault()}
-      actions={
-        <>
-          <Button onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
-          <Button variant="primary" onClick={speichern} disabled={speichert || !produkte}>{speichert ? "Wird gespeichert …" : zeile ? "Speichern" : "Einplanen"}</Button>
-        </>
-      }
-    >
-      {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
-      {!produkte ? (
-        fehler ? null : <Skeleton variant="zeile" label="Produkte werden geladen" />
-      ) : (
-        <div className="pl-grid-2">
-          <TextField id="lager-produkt-suche" type="search" label="Produkt suchen" value={suche} onChange={(e) => setSuche(wert(e))} placeholder="Name, Kategorie oder P-Nummer" />
-          <Select
-            id="lager-produkt"
-            label="Produkt"
-            value={f.komponente}
-            onChange={(v: string) => set({ komponente: v })}
-            hint={treffer.length >= 50 ? "Die ersten 50 Treffer; Suche eingrenzen" : `${treffer.length} Treffer; nur Komponenten mit Produkt (für das Etikett)`}
-            options={[{ value: "", label: "Bitte wählen" }, ...treffer.map((k) => ({ value: k.id, label: `${k.name} · ${produktCode(k.produkt?.nr)} · ${k.kategorie}` }))]}
-          />
-          <div className="pl-grid-2">
-            <TextField id="lager-menge" label="Menge" numeric value={f.menge} onChange={(e) => set({ menge: wert(e) })} hint="z. B. 600 l oder 240 Stk" required />
-            <Select id="lager-einheit" label="Einheit" value={f.einheit} onChange={(v: string) => set({ einheit: v })} options={LAGER_EINHEITEN.map((e) => ({ value: e, label: e }))} />
-          </div>
-          <TextField id="lager-tag" type="date" label="Produktionstag" value={f.tag} onChange={(e) => set({ tag: wert(e) })} hint="heute oder später; auch früher zum Nachtragen" required />
-          <TextField id="lager-bemerkung" label="Bemerkung" value={f.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} hint="optional, z. B. «4 Beutel à 500 g» oder «3 Chargen à 200 l»" />
-        </div>
-      )}
-    </Dialog>
   );
 }
 

@@ -15438,6 +15438,17 @@ export type Database = {
         }[]
       }
       lager_recht: { Args: { p_recht: string }; Returns: boolean }
+      lagerproduktion_neues_produkt: {
+        Args: {
+          p_bemerkung?: string
+          p_einheit: string
+          p_kategorie: string
+          p_menge: number
+          p_name: string
+          p_tag: string
+        }
+        Returns: string
+      }
       lagerproduktion_ohne_etikett: {
         Args: { p_heute: string }
         Returns: {

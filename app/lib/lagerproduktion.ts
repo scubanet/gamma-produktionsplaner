@@ -2,8 +2,9 @@
 // Haltbarkeit, Beutel und Herleitung rechnet die Datenbank (View lagerproduktion_liste); hier wird nur geprüft, gefiltert
 // und Text gebildet.
 import type { Database } from "./database.types";
-import { formatDatum } from "./format";
+import { formatDatum, formatMengeLesbar } from "./format";
 import type { PassFilter } from "./kueche";
+import { gleicherName, komponentenTreffer, passung, type KomponenteEintrag } from "./komponenten-abgleich";
 import { suchen } from "./suche";
 
 export type LagerZeile = Database["public"]["Views"]["lagerproduktion_liste"]["Row"];
@@ -23,6 +24,48 @@ export function lagerEingabe(f: LagerFormular): LagerNeu | { fehler: string } {
   const bemerkung = f.bemerkung.trim();
   if (bemerkung.length > 200) return { fehler: "Bemerkung: höchstens 200 Zeichen." };
   return { komponente_id: f.komponente, menge: Number(t), einheit: f.einheit, tag: f.tag, bemerkung: bemerkung || null };
+}
+
+/** Ein Produkt, das es noch nicht gibt, gleich mit einplanen: Name und Kategorie statt eines gewählten Produkts. */
+export function lagerNeuesProdukt(name: string, kategorie: string, f: LagerFormular): (Omit<LagerNeu, "komponente_id"> & { name: string; kategorie: string }) | { fehler: string } {
+  const n = name.trim().replace(/\s+/g, " ");
+  if (n.length < 3) return { fehler: "Name des neuen Produkts: mindestens 3 Zeichen." };
+  if (!kategorie) return { fehler: "Bitte die Kategorie des neuen Produkts wählen." };
+  const a = lagerEingabe({ ...f, komponente: "neu" });
+  if ("fehler" in a) return a;
+  return { name: n, kategorie, menge: a.menge, einheit: a.einheit, tag: a.tag, bemerkung: a.bemerkung };
+}
+
+export type LagerProdukt = KomponenteEintrag & { produkt: { nr: number } | null };
+export const produktCode = (nr: number | null | undefined) => (nr == null ? "[Produkt]" : `P${String(nr).padStart(4, "0")}`);
+
+/** In der Küche dasselbe: «Gemüsebrühe», «Gemüsebouillon» und «Gemüsefond» (Dominik 25.12.2026). */
+const FOND = /(brühe|bruehe|bouillon|fond)(?![\p{L}])/iu;
+const schreibweisen = (text: string) => (FOND.test(text) ? [text, ...["fond", "bouillon", "brühe"].map((w) => text.replace(FOND, w))] : [text]);
+
+/**
+ * Bestehende Produkte zuerst (Regel Dominik 25.12.2026): Treffer mit allen Wörtern der Suche, danach ähnlich geschriebene
+ * («Gemüsebrühe» findet «Gemüsefond»). Die beste Übereinstimmung mit dem Namen steht oben.
+ */
+export function produktSuchen<T extends LagerProdukt>(liste: T[], text: string, max = 8): T[] {
+  if (!text.trim()) return [];
+  const formen = schreibweisen(text.trim());
+  const woertlich = suchen(liste, text, (k) => [k.name, k.kategorie, produktCode(k.produkt?.nr)]);
+  const aehnlich = formen.flatMap((t) => komponentenTreffer(t, liste, max));
+  const punkte = (k: T) => Math.max(...formen.map((t) => passung(t, k.name)));
+  return [...new Map([...woertlich, ...aehnlich.map((t) => liste.find((k) => k.id === t.id)!)].map((k) => [k.id, k])).values()]
+    .map((k) => ({ k, p: punkte(k) }))
+    .sort((a, b) => b.p - a.p || a.k.name.length - b.k.name.length || a.k.name.localeCompare(b.k.name, "de-CH"))
+    .slice(0, max)
+    .map((x) => x.k);
+}
+
+/** «Neu anlegen» nur, wenn es kein Produkt mit genau diesem Namen gibt. */
+export const neuMoeglich = (liste: KomponenteEintrag[], text: string) => text.trim().length >= 3 && !gleicherName(text, liste);
+
+/** Hinweis gegen doppeltes Einplanen: was von diesem Produkt schon offen ist. */
+export function schonEingeplant(offene: { menge: number; einheit: string; tag: string }[]): string | null {
+  return offene.length ? `Schon eingeplant und offen: ${offene.map((o) => `${formatMengeLesbar(o.menge, o.einheit)} am ${formatDatum(o.tag)}`).join(", ")}.` : null;
 }
 
 /** Erledigt nach dem Häkchen auf dem Gerät, sonst nach der Datenbank. */
