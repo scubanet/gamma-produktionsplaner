@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Dialog, Etikett, Notice, Select, Skeleton, TextField } from "@/lib/planer";
+import { Button, Dialog, Etikett, Notice, SegmentedControl, Select, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
+import { heuteSchweiz } from "@/lib/lager";
 import {
   etikettEingabe, etikettFormular, kontrollHinweise, verbrauchenHerleitung, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
-  type EtikettFormular, type EtikettGrundlage, type EtikettHaltbarkeit, type EtikettVorschlag, type Koch,
+  type EtikettFormular, type EtikettGrundlage, type EtikettHaltbarkeit, type EtikettTag, type EtikettVorschlag, type Koch,
 } from "@/lib/etikett";
 
 /** Woher die Beutel kommen: eine abgehakte Zeile (Welle der Saison oder Kleinanlass) oder eine Teilmenge. */
@@ -54,11 +55,15 @@ const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
  * Etiketten für eine abgehakte Zeile des Küchenpasses oder eine Teilmenge anlegen: Vorschlag aus der Datenbank, übersteuerbar, mit Vorschau.
  * «Anlegen» legt Charge und Beutel im Lager an und stellt die Etiketten in die Druckaufträge.
  */
-export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, grundlage, onClose, onErstellt }: Props) {
+export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, grundlage: zeile, onClose, onErstellt }: Props) {
   const [offen, setOffen] = useState(true);
   // undefined = lädt, null = kein Vorschlag für diese Zeile.
   const [vorschlag, setVorschlag] = useState<EtikettVorschlag | null | undefined>(undefined);
-  const [f, setF] = useState<EtikettFormular>(() => etikettFormular(null, grundlage));
+  const [f, setF] = useState<EtikettFormular>(() => etikettFormular(null, zeile));
+  // Produktionstag aus der Datenbank: Nachproduktion = heute, sonst der Tag der Zeile. Das Verbrauchsdatum gilt für tag.tag.
+  const [tag, setTag] = useState<EtikettTag | null>(null);
+  const heute = heuteSchweiz();
+  const grundlage: EtikettGrundlage = tag ? { produziert_am: tag.tag, haltbar_bis: tag.verbrauchen_bis, haltbarkeit_tage: zeile.haltbarkeit_tage } : zeile;
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
@@ -78,9 +83,10 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
             ? supabase.from("etikett_vorschlag_lager").select("*").eq("lagerproduktion_id", herkunft.lagerproduktionId)
             : supabase.from("etikett_vorschlag_teil").select("*").eq("teilproduktion_id", herkunft.teilId);
     const halt = supabase.from("etikett_haltbarkeit").select("quelle, standard_kurz, herleitung, haltbarkeit_tage").eq("komponente_id", komponenteId).maybeSingle();
-    Promise.all([abfrage, supabase.from("koch").select("id, name").eq("aktiv", true).order("name"), halt]).then(
-      ([r, k, h]: [
+    Promise.all([abfrage, tagAbfragen(), supabase.from("koch").select("id, name").eq("aktiv", true).order("name"), halt]).then(
+      ([r, t, k, h]: [
         { data: EtikettVorschlag[] | null; error: { message: string } | null },
+        { data: EtikettTag[] | null; error: { message: string } | null },
         { data: Koch[] | null; error: { message: string } | null },
         { data: EtikettHaltbarkeit | null; error: { message: string } | null },
       ]) => {
@@ -91,15 +97,17 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         setKoeche(liste);
         const gemerkt = gemerkterKoch();
         const koch = liste.some((x) => x.id === gemerkt) ? gemerkt : "";
-        if (r.error || k.error) {
+        if (r.error || t.error || k.error) {
           setF((alt) => ({ ...alt, koch_id: koch }));
           setVorschlag(null);
-          return setFehler(fehlerText((r.error ?? k.error)!));
+          return setFehler(fehlerText((r.error ?? t.error ?? k.error)!));
         }
         // Eine Komponente kann in zwei Einheiten im Bedarf stehen: die Zeile der Einheit dieser Pass-Zeile.
         const v = (r.data ?? []).find((x) => x.einheit === einheit) ?? r.data?.[0] ?? null;
         setVorschlag(v);
-        setF(etikettFormular(v, grundlage, koch));
+        const neu = t.data?.[0] ?? null;
+        setTag(neu);
+        setF(etikettFormular(v, neu ? { ...zeile, produziert_am: neu.tag_vorschlag } : zeile, koch));
       },
     );
     return () => {
@@ -109,21 +117,48 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Vorschlag für den Produktionstag, oder mit Datum: das Verbrauchsdatum für diesen Tag. */
+  function tagAbfragen(datum?: string) {
+    const h =
+      herkunft.art === "welle"
+        ? { p_saison: herkunft.saisonId, p_welle: herkunft.welle }
+        : herkunft.art === "anlass"
+          ? { p_anlass: herkunft.anlassId }
+          : herkunft.art === "lager"
+            ? { p_lagerproduktion: herkunft.lagerproduktionId }
+            : { p_teil: herkunft.teilId };
+    return supabase.rpc("etikett_produktionstag", { p_komponente: komponenteId, ...h, ...(datum ? { p_tag: datum } : {}) });
+  }
+
+  // Anderer Produktionstag gewählt: das Verbrauchsdatum dafür rechnet die Datenbank.
+  const gewaehlt = f.produziert_am;
+  useEffect(() => {
+    if (!tag || gewaehlt === tag.tag || !/^2\d{3}-\d{2}-\d{2}$/.test(gewaehlt)) return;
+    let gilt = true;
+    tagAbfragen(gewaehlt).then((r: { data: EtikettTag[] | null }) => {
+      if (gilt && r.data?.[0]) setTag(r.data[0]);
+    });
+    return () => {
+      gilt = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gewaehlt, tag]);
+
   const set = (teil: Partial<EtikettFormular>) => setF((alt) => ({ ...alt, ...teil }));
   const mengenEinheit = vorschlag?.einheit ?? einheit ?? "kg";
 
   /** Erst prüfen, dann die Kontrolle zeigen; gedruckt wird erst mit «Drucken» in der Kontrolle. */
   function pruefen() {
-    const a = etikettEingabe(f, grundlage, koeche);
+    const a = etikettEingabe(f, grundlage, heute, koeche);
     if ("fehler" in a) return setFehler(a.fehler);
     setFehler(null);
     setKontrolle(true);
   }
 
-  const hinweise = kontrollHinweise(f, vorschlag ?? null, haltbarkeit);
+  const hinweise = kontrollHinweise(f, vorschlag ?? null, haltbarkeit, tag);
 
   async function anlegen() {
-    const a = etikettEingabe(f, grundlage, koeche);
+    const a = etikettEingabe(f, grundlage, heute, koeche);
     if ("fehler" in a) {
       setKontrolle(false);
       return setFehler(a.fehler);
@@ -153,7 +188,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
       meta={
         herkunft.art === "teil" || herkunft.art === "lager"
           ? herkunft.label
-          : `${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${grundlage.produziert_am ? formatDatum(grundlage.produziert_am) : "[Datum]"}`
+          : `${herkunft.art === "welle" ? `Welle ${herkunft.welle}` : herkunft.anlass} · abgehakt am ${zeile.produziert_am ? formatDatum(zeile.produziert_am) : "[Datum]"}`
       }
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
@@ -204,7 +239,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               ["Anzahl Beutel", `${f.anzahl.trim()} Beutel à ${vorschauFelder(vorschlag, f, mengenEinheit, koeche)[0].wert}`],
               ["Verbrauchen bis", `${vorschauDatum(f, grundlage)} (${verbrauchenHerleitung(f, haltbarkeit)})`],
               ["Lagerung", vorschlag?.lagerung ?? "[Lagerung]"],
-              ["Produziert am", f.produziert_am ? formatDatum(f.produziert_am) : "[Datum]"],
+              ["Produziert am", f.produziert_am ? `${formatDatum(f.produziert_am)}${f.produziert_am === heute ? " (heute)" : ""}` : "[Datum]"],
             ].map(([label, text]) => (
               <div key={label}>
                 <div className="pl-label">{label}</div>
@@ -236,6 +271,22 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
             options={[{ value: "", label: koeche.length ? "[Koch wählen]" : "Noch keine Köche erfasst" }, ...koeche.map((k) => ({ value: k.id, label: k.name }))]}
             hint={koeche.length ? "steht auf jedem Etikett" : "Köche erfassen unter Verwaltung › Stammdaten › Köche"}
           />
+          {tag && tag.tag_zeile < heute ? (
+            <div>
+              <div className="pl-label">Wann produziert?</div>
+              <SegmentedControl
+                label="Wann produziert?"
+                value={f.produziert_am}
+                onChange={(d: string) => set({ produziert_am: d })}
+                options={[{ value: heute, label: `Heute, ${formatDatum(heute)}` }, { value: tag.tag_zeile, label: `Am ${formatDatum(tag.tag_zeile)}` }]}
+              />
+              <p className="pl-small">
+                {tag.nachproduktion
+                  ? "Zu dieser Zeile gibt es schon Beutel von einem früheren Tag. Nachproduziertes bekommt das heutige Datum; das frühere nur wählen, wenn die Ware damals produziert wurde (z. B. Ersatz für ein beschädigtes Etikett)."
+                  : "Ware von heute bekommt das heutige Datum, auch wenn die Zeile früher abgehakt wurde."}
+              </p>
+            </div>
+          ) : null}
           <div className="pl-grid-2">
             <TextField id="etikett-anzahl" label="Anzahl Beutel" numeric value={f.anzahl} onChange={(e) => set({ anzahl: wert(e) })} required />
             <TextField
@@ -253,7 +304,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               label="Produziert am"
               value={f.produziert_am}
               onChange={(e) => set({ produziert_am: wert(e) })}
-              hint={`${herkunft.art === "teil" ? "Tag der Teilmenge" : "Tag des Abhakens"}; nur auf einen früheren Tag korrigierbar`}
+              hint="Tag, an dem diese Ware produziert wurde; heute oder früher"
             />
             <TextField
               id="etikett-bis"

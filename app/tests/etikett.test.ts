@@ -8,6 +8,7 @@ const v = (p: Partial<EtikettVorschlag>): EtikettVorschlag => ({
 });
 const g = { produziert_am: "2026-12-22", haltbar_bis: "2027-01-12", haltbarkeit_tage: 21 };
 const f = { anzahl: "6", menge: "2", produziert_am: "2026-12-22", verbrauchen_bis: "", koch_id: "" };
+const heute = "2026-12-26";
 const koeche = [{ id: "k1", name: "M. Muster" }, { id: "k2", name: "A. Beispiel" }];
 
 describe("Etiketten: Formular und Eingabe", () => {
@@ -17,35 +18,36 @@ describe("Etiketten: Formular und Eingabe", () => {
     expect(etikettFormular(null, g)).toMatchObject({ anzahl: "", menge: "" });
     expect(etikettFormular(v({ beutel_rest: 0 }), g).anzahl).toBe("");
   });
-  it("gibt nur weiter, was von der Datenbank abweicht", () => {
-    expect(etikettEingabe(f, g)).toEqual({ p_anzahl: 6, p_menge: 2 });
-    expect(etikettEingabe({ ...f, menge: "2,5", produziert_am: "2026-12-21", verbrauchen_bis: "2027-01-05" }, g))
+  it("gibt das Produktionsdatum immer mit, das Verbrauchsdatum nur von Hand", () => {
+    expect(etikettEingabe(f, g, heute)).toEqual({ p_anzahl: 6, p_menge: 2, p_produziert_am: "2026-12-22" });
+    expect(etikettEingabe({ ...f, menge: "2,5", produziert_am: "2026-12-21", verbrauchen_bis: "2027-01-05" }, g, heute))
       .toEqual({ p_anzahl: 6, p_menge: 2.5, p_produziert_am: "2026-12-21", p_verbrauchen_bis: "2027-01-05" });
   });
   it("lehnt ungültige Zahlen ab", () => {
-    for (const anzahl of ["", "0", "2.5", "501", "abc"]) expect(etikettEingabe({ ...f, anzahl }, g)).toHaveProperty("fehler");
-    for (const menge of ["", "0", "-1", "1.2345", "x"]) expect(etikettEingabe({ ...f, menge }, g)).toHaveProperty("fehler");
+    for (const anzahl of ["", "0", "2.5", "501", "abc"]) expect(etikettEingabe({ ...f, anzahl }, g, heute)).toHaveProperty("fehler");
+    for (const menge of ["", "0", "-1", "1.2345", "x"]) expect(etikettEingabe({ ...f, menge }, g, heute)).toHaveProperty("fehler");
   });
-  it("lässt das Produktionsdatum nur auf einen früheren Tag korrigieren", () => {
-    expect(etikettEingabe({ ...f, produziert_am: "2026-12-23" }, g)).toHaveProperty("fehler");
-    expect(etikettEingabe({ ...f, produziert_am: "" }, g)).toHaveProperty("fehler");
+  it("nimmt für eine Nachproduktion einen späteren Tag als den der Zeile, aber nie die Zukunft", () => {
+    expect(etikettEingabe({ ...f, produziert_am: heute }, g, heute)).toMatchObject({ p_produziert_am: heute });
+    expect(etikettEingabe({ ...f, produziert_am: "2026-12-27" }, g, heute)).toHaveProperty("fehler");
+    expect(etikettEingabe({ ...f, produziert_am: "" }, g, heute)).toHaveProperty("fehler");
   });
   it("verlangt das Verbrauchsdatum, wenn die Haltbarkeit fehlt, und nie vor dem Produktionsdatum", () => {
     const ohne = { ...g, haltbar_bis: null, haltbarkeit_tage: null };
-    expect(etikettEingabe(f, ohne)).toHaveProperty("fehler");
-    expect(etikettEingabe({ ...f, verbrauchen_bis: "2026-12-30" }, ohne)).toMatchObject({ p_verbrauchen_bis: "2026-12-30" });
-    expect(etikettEingabe({ ...f, verbrauchen_bis: "2026-12-20" }, g)).toHaveProperty("fehler");
+    expect(etikettEingabe(f, ohne, heute)).toHaveProperty("fehler");
+    expect(etikettEingabe({ ...f, verbrauchen_bis: "2026-12-30" }, ohne, heute)).toMatchObject({ p_verbrauchen_bis: "2026-12-30" });
+    expect(etikettEingabe({ ...f, verbrauchen_bis: "2026-12-20" }, g, heute)).toHaveProperty("fehler");
   });
 });
 
 describe("Etiketten: Koch", () => {
   it("verlangt einen Koch aus der Liste, sobald Köche erfasst sind", () => {
-    expect(etikettEingabe(f, g, koeche)).toEqual({ fehler: "Bitte den Koch wählen." });
-    expect(etikettEingabe({ ...f, koch_id: "weg" }, g, koeche)).toHaveProperty("fehler");
-    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, koeche)).toEqual({ p_anzahl: 6, p_menge: 2, p_koch: "k1" });
+    expect(etikettEingabe(f, g, heute, koeche)).toEqual({ fehler: "Bitte den Koch wählen." });
+    expect(etikettEingabe({ ...f, koch_id: "weg" }, g, heute, koeche)).toHaveProperty("fehler");
+    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, heute, koeche)).toEqual({ p_anzahl: 6, p_menge: 2, p_koch: "k1", p_produziert_am: "2026-12-22" });
   });
   it("legt ohne erfasste Köche ohne Koch an", () => {
-    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, [])).toEqual({ p_anzahl: 6, p_menge: 2 });
+    expect(etikettEingabe({ ...f, koch_id: "k1" }, g, heute, [])).toEqual({ p_anzahl: 6, p_menge: 2, p_produziert_am: "2026-12-22" });
   });
   it("zeigt den Namen auf dem Etikett, sonst einen Platzhalter", () => {
     const wert = (ff: typeof f, k = koeche) => vorschauFelder(v({}), ff, "kg", k).find((x) => x.label === "Koch")?.wert;
@@ -96,6 +98,12 @@ describe("Etiketten: Kontrolle vor dem Druck", () => {
     expect(kontrollHinweise({ ...f, anzahl: "3" }, v({ beutel_vorhanden: 6, beutel_rest: 0 }), eigen)[0]).toContain("fehlt keiner mehr");
     expect(kontrollHinweise({ ...f, anzahl: "2" }, v({ beutel_vorhanden: 4, beutel_rest: 2 }), eigen)).toEqual([]);
     expect(kontrollHinweise({ ...f, anzahl: "10" }, v({ beutel_vorhanden: 0, beutel_rest: 6 }), eigen)).toEqual([]);
+  });
+  it("warnt, wenn eine Nachproduktion das frühere Datum bekommt", () => {
+    const t = { tag_zeile: "2026-12-22", tag_vorschlag: heute, nachproduktion: true, tag: heute, verbrauchen_bis: "2027-01-16", herleitung: "" };
+    expect(kontrollHinweise(f, v({}), eigen, t)[0]).toContain("Produktionsdatum 22.12.2026, nicht das heutige");
+    expect(kontrollHinweise({ ...f, produziert_am: heute }, v({}), eigen, t)).toEqual([]);
+    expect(kontrollHinweise(f, v({}), eigen, { ...t, nachproduktion: false, tag_vorschlag: "2026-12-22" })).toEqual([]);
   });
   it("sagt, woher «Verbrauchen bis» kommt", () => {
     expect(verbrauchenHerleitung(f, standard)).toBe(standard.herleitung);

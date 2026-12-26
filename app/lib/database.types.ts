@@ -15171,6 +15171,25 @@ export type Database = {
           menge_fehlt: number
         }[]
       }
+      etikett_produktionstag: {
+        Args: {
+          p_anlass?: string
+          p_komponente: string
+          p_lagerproduktion?: string
+          p_saison?: string
+          p_tag?: string
+          p_teil?: string
+          p_welle?: number
+        }
+        Returns: {
+          herleitung: string
+          nachproduktion: boolean
+          tag: string
+          tag_vorschlag: string
+          tag_zeile: string
+          verbrauchen_bis: string
+        }[]
+      }
       etiketten_drucken: { Args: { p_auftraege: string[] }; Returns: number }
       etiketten_erstellen: {
         Args: {
