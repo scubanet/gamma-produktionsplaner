@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { DruckZustand } from "@/components/DruckZustand";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
+import { heuteZuerich } from "@/lib/kleinanlass";
 import { darf } from "@/lib/stufe";
 import { useStufe } from "@/components/Anmeldung";
 import { useBestaetigen } from "@/components/Bestaetigen";
@@ -14,7 +15,7 @@ import { nachschlagenPfad, scanCodeLesen } from "@/lib/scan-code";
 import {
   auswahlAus, auswahlZusatz, entscheidOptionen, farbePill, gewichtText, kennzahlen, kisteGewichtText, kisteInhalt, kisteTitel, kistenOhneAnkunft, kistenZustand, logistikLuecken, logistikText, serviceFuerAnlass, standText, startService, transportartText,
   type AuswahlService, type Entscheid, type Kiste, type KisteGewicht, type Logistik, type OhneEtikett, type ScanAntwort, type Zeile,
-  abschlussTitel, begriff,
+  abschliessbar, abschlussServices, abschlussTitel, begriff, durch, fuerAlleKisten,
 } from "@/lib/packliste";
 
 type Spiel = AuswahlService;
@@ -65,11 +66,12 @@ function Seite() {
   const [nurGewicht, setNurGewicht] = useState(false);
   const [fragen, rueckfrage] = useBestaetigen();
 
-  useEffect(() => {
-    Promise.all([
+  const auswahlLaden = useCallback(
+    () => Promise.all([
       // Offene Anlässe (Option, Bestätigt). Durchgeführte erscheinen nicht mehr (Dominik, 13.12.2026), ausser es sind
-      // noch Kisten offen: sonst liesse sich ein vergangener Anlass nicht mehr abschliessen (22.12.2026).
-      supabase.from("service_auswahl").select("*").or("anlass_status.in.(option,bestaetigt),kisten_offen.gt.0").order("datum", { nullsFirst: false }).order("reihenfolge"),
+      // noch Kisten offen: sonst liesse sich ein vergangener Anlass nicht mehr abschliessen (22.12.2026). Ein
+      // abgeschlossenes Spiel fällt ebenso weg (26.12.2026).
+      supabase.from("service_auswahl").select("*").or("and(anlass_status.in.(option,bestaetigt),abgeschlossen_am.is.null),kisten_offen.gt.0").order("datum", { nullsFirst: false }).order("reihenfolge"),
       supabase.from("gebinde").select("id, name, art").eq("aktiv", true).order("name"),
     ]).then(
       ([s, g]) => {
@@ -78,8 +80,12 @@ function Seite() {
         setGebinde(g.data ?? []);
       },
       (e: Error) => setFehler(fehlerText(e)),
-    );
-  }, []);
+    ),
+    [],
+  );
+  useEffect(() => {
+    auswahlLaden();
+  }, [auswahlLaden]);
 
   const spielId = useMemo(() => {
     if (gewaehlt && (!spiele || spiele.some((s) => s.id === gewaehlt))) return gewaehlt;
@@ -117,7 +123,8 @@ function Seite() {
   const beutelAktiv = aktiveKiste ? (d?.beutel ?? []).filter((b) => b.kiste_id === aktiveKiste.kiste_id) : [];
   const offeneKisten = (d?.kisten ?? []).filter((k) => k.zustand === "offen");
   const warten = fehler ? "–" : <Skeleton variant="zahl" />;
-  const packen = stufe === "admin";
+  const heute = heuteZuerich();
+  const darfAbschliessen = stufe === "admin" && !!spiel && abschliessbar(spiel, heute);
 
   const melden = (text: string) => {
     setMeldung(text);
@@ -286,7 +293,6 @@ function Seite() {
           {spielId ? <Button href={`/packliste/codes/?service=${spielId}`}>Codes zum Scannen</Button> : null}
           {spielId ? <Button href={`/packliste/ladeliste/?service=${spielId}`}>Ladeliste</Button> : null}
           <Button href="/packliste/rollwagen/">Rollwagen</Button>
-          {packen && d ? <Button onClick={() => setAbschluss(true)}>{b.wort} abschliessen</Button> : null}
         </div>
       </header>
 
@@ -310,12 +316,23 @@ function Seite() {
                   router.replace(`/packliste/?service=${v}`);
                 }}
                 options={spiele.map((s) => ({ value: s.id, label: [s.anlass.name, s.name, s.datum ? formatDatum(s.datum) : null, auswahlZusatz(s)].filter(Boolean).join(" · ") }))}
-                hint="Vergangene Anlässe bleiben, bis alle Kisten abgeschlossen sind."
+                hint="Abgeschlossenes verschwindet aus der Liste. Der Knopf zum Abschliessen erscheint am letzten Tag."
               />
             ) : fehler ? null : (
               <Skeleton variant="zeile" label="Anlässe werden geladen" />
             )}
           </div>
+
+          {darfAbschliessen && spiel ? (
+            <div className="pl-print-hide">
+              <Notice title={durch(spiel, heute) ? `${abschlussTitel(spiel)} ist vorbei` : `Ist ${abschlussTitel(spiel)} durch?`}>
+                Abschliessen bucht die gepackten Beutel aus und nimmt {b.diesen} von der Packliste.
+                <span className="pl-actions">
+                  <Button variant="primary" onClick={() => setAbschluss(true)}>{b.wort} abschliessen</Button>
+                </span>
+              </Notice>
+            </div>
+          ) : null}
 
           <div className={`pl-grid-4${nurGewicht ? " pl-print-hide" : ""}`}>
             <KpiTile label="Produkte gepackt" value={d ? `${formatZahl(kpi.gepackt)} von ${formatZahl(kpi.imSoll)}` : warten} detail="Soll erreicht, nach Menge" />
@@ -518,15 +535,17 @@ function Seite() {
           }}
         />
       ) : null}
-      {abschluss && spiel && d ? (
+      {abschluss && spiel ? (
         <Abschluss
           spiel={spiel}
-          kisten={d.kisten}
-          zuKlaeren={kennzahlen(d.zeilen, d.kisten).zuKlaeren}
+          services={abschlussServices(spiele ?? [], spiel)}
           onClose={() => setAbschluss(false)}
           onFertig={async (text) => {
             setAktiv("");
-            await neuLaden();
+            setErgebnis(null);
+            // Der Service fällt aus der Auswahl; weiter geht es mit dem nächsten.
+            router.replace("/packliste/");
+            await auswahlLaden();
             melden(text);
           }}
         />
@@ -589,23 +608,40 @@ function KisteAnlegen({ spiel, gebinde, vorige, onClose, onAngelegt }: { spiel: 
   );
 }
 
-/** Service abschliessen («Spiel abschliessen» bzw. «Anlass abschliessen»): Beutel angekommener Kisten sind verbraucht; Kisten ohne Ankunfts-Scan brauchen einen Entscheid. */
-function Abschluss({ spiel, kisten, zuKlaeren, onClose, onFertig }: { spiel: Spiel; kisten: Kiste[]; zuKlaeren: number; onClose: () => void; onFertig: (text: string) => void }) {
+/**
+ * Abschliessen: beim Spengler Cup das gewählte Spiel, sonst der ganze Anlass mit allen Services (Status «Durchgeführt»).
+ * Beutel angekommener Kisten sind verbraucht; Kisten ohne Ankunfts-Scan brauchen einen Entscheid.
+ */
+function Abschluss({ spiel, services, onClose, onFertig }: { spiel: Spiel; services: Spiel[]; onClose: () => void; onFertig: (text: string) => void }) {
   const [offen, setOffen] = useState(true);
-  const ohne = kistenOhneAnkunft(kisten);
+  const [kisten, setKisten] = useState<Kiste[] | null>(null);
   const [entscheide, setEntscheide] = useState<Record<string, Entscheid | "">>({});
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  const einSpiel = begriff(spiel).wort === "Spiel";
+  const ids = services.map((s) => s.id).join(",");
+  useEffect(() => {
+    // seiten: klein (Kisten eines Spiels oder Kleinanlasses)
+    supabase.from("etikett_kiste").select("*").in("service_id", ids.split(",")).order("service_id").order("laufnummer").then((r) => {
+      if (r.error) return setFehler(fehlerText(r.error));
+      setKisten(r.data);
+    });
+  }, [ids]);
+  const ohne = kistenOhneAnkunft(kisten ?? []);
+  const zuKlaeren = (kisten ?? []).reduce((n, k) => n + (k.zu_klaeren ?? 0), 0);
   const fehlt = ohne.some((k) => !entscheide[k.code ?? ""]);
+  const serviceName = (k: Kiste) => (services.length > 1 ? `${services.find((s) => s.id === k.service_id)?.name ?? "[Service]"} · ` : "");
 
   async function abschliessen() {
     setSpeichert(true);
     setFehler(null);
-    const r = await supabase.rpc("service_abschliessen", { p_service: spiel.id, p_entscheide: entscheide });
+    const r = einSpiel || !spiel.anlassId
+      ? await supabase.rpc("service_abschliessen", { p_service: spiel.id, p_entscheide: entscheide })
+      : await supabase.rpc("anlass_abschliessen", { p_anlass: spiel.anlassId, p_entscheide: entscheide });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
     const e = r.data as unknown as { kisten: number; verbraucht: number; zurueck_im_lager: number; entsorgt: number };
-    onFertig(`${abschlussTitel(spiel)} abgeschlossen: ${formatZahl(e.kisten)} Kisten, ${formatZahl(e.verbraucht)} Beutel verbraucht, ${formatZahl(e.zurueck_im_lager)} zurück im Lager, ${formatZahl(e.entsorgt)} entsorgt.`);
+    onFertig(`${abschlussTitel(spiel)} abgeschlossen: ${formatZahl(e.kisten)} ${e.kisten === 1 ? "Kiste" : "Kisten"}, ${formatZahl(e.verbraucht)} Beutel verbraucht, ${formatZahl(e.zurueck_im_lager)} zurück im Lager, ${formatZahl(e.entsorgt)} entsorgt.`);
     setOffen(false);
   }
 
@@ -614,27 +650,45 @@ function Abschluss({ spiel, kisten, zuKlaeren, onClose, onFertig }: { spiel: Spi
       open={offen}
       id="spiel-abschliessen"
       title={`${abschlussTitel(spiel)} abschliessen?`}
-      meta={begriff(spiel).wort === "Spiel" ? spiel.anlass.name : `${spiel.name}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}`}
+      meta={einSpiel ? spiel.anlass.name : `${services.map((s) => s.name).join(", ")}${spiel.datum ? ` · ${formatDatum(spiel.datum)}` : ""}`}
       onClose={onClose}
       onCancel={(e) => speichert && e.preventDefault()}
       actions={
         <>
           <Button variant="primary" onClick={() => setOffen(false)} disabled={speichert}>Abbrechen</Button>
-          <Button onClick={abschliessen} disabled={speichert || fehlt || zuKlaeren > 0}>{speichert ? "Wird abgeschlossen …" : "Abschliessen"}</Button>
+          <Button onClick={abschliessen} disabled={!kisten || speichert || fehlt || zuKlaeren > 0}>{speichert ? "Wird abgeschlossen …" : "Abschliessen"}</Button>
         </>
       }
     >
       {fehler ? <Notice role="alert" title="Nicht abgeschlossen">{fehler}</Notice> : null}
       {zuKlaeren > 0 ? <Notice title={`${formatZahl(zuKlaeren)} Beutel sind noch zu klären`}>Zuerst auspacken oder in der Kiste bestätigen.</Notice> : null}
-      <p>Die Beutel aller angekommenen Kisten gelten danach als verbraucht. Das lässt sich in der App nicht rückgängig machen.</p>
+      {!kisten && !fehler ? <Skeleton variant="zeile" label="Kisten werden geladen" /> : null}
+      {kisten ? (
+        <p>
+          {kisten.some((k) => (k.beutel ?? 0) > 0)
+            ? "Die Beutel aller angekommenen Kisten gelten danach als verbraucht. Das Ausbuchen lässt sich nicht rückgängig machen; was zurückkommt, geht über Scannen › Rückschub wieder ins Lager (bis 7 Tage nach dem Anlass)."
+            : "In den Kisten liegen keine Beutel mehr. Es wird nichts ausgebucht."}
+          {einSpiel ? null : " Der Anlass geht auf «Durchgeführt» und steht danach im Archiv."}
+        </p>
+      ) : null}
       {ohne.length ? (
         <>
-          <p className="pl-small">Diese Kisten haben keinen Ankunfts-Scan. Bitte pro Kiste entscheiden. «Zurück ins Lager» gibt es nur für Kisten, die nie verladen wurden.</p>
+          <p className="pl-small">Diese Kisten haben keinen Ankunfts-Scan. Bitte entscheiden, was mit den Beuteln passiert ist. «Zurück ins Lager» gibt es nur für Kisten, die nie verladen wurden.</p>
+          {ohne.length > 1 ? (
+            <Select
+              id="entscheid-alle"
+              label={`Für alle ${formatZahl(ohne.length)} Kisten`}
+              value=""
+              onChange={(v) => v && setEntscheide((alt) => fuerAlleKisten(ohne, v as Entscheid, alt))}
+              options={[{ value: "", label: "Auf einmal setzen …" }, ...entscheidOptionen("offen")]}
+              hint="Danach lässt sich jede Kiste einzeln ändern."
+            />
+          ) : null}
           {ohne.map((k) => (
             <Select
               key={k.kiste_id}
               id={`entscheid-${k.code}`}
-              label={`${kisteTitel(k)} · ${k.code} · ${k.produkt ?? "[Produkt]"} · ${formatZahl(k.beutel ?? 0)} Beutel · ${kistenZustand(k.zustand).text}`}
+              label={`${serviceName(k)}${kisteTitel(k)} · ${k.code} · ${kisteInhalt(k)} · ${formatZahl(k.beutel ?? 0)} Beutel · ${kistenZustand(k.zustand).text}`}
               value={entscheide[k.code ?? ""] ?? ""}
               onChange={(v) => setEntscheide((alt) => ({ ...alt, [k.code ?? ""]: v as Entscheid }))}
               options={[{ value: "", label: "Bitte wählen" }, ...entscheidOptionen(k.zustand)]}
