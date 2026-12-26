@@ -124,6 +124,13 @@ export function entscheidOptionen(zustand: string | null): { value: Entscheid; l
   return o;
 }
 
+/** Ein Entscheid für alle Kisten; wo er nicht erlaubt ist (verladen → zurück ins Lager), bleibt der bisherige. */
+export function fuerAlleKisten(kisten: Kiste[], wahl: Entscheid, bisher: Record<string, Entscheid | "">): Record<string, Entscheid | ""> {
+  const neu = { ...bisher };
+  for (const k of kisten) if (k.code && entscheidOptionen(k.zustand).some((o) => o.value === wahl)) neu[k.code] = wahl;
+  return neu;
+}
+
 const ART_NAME: Record<string, string> = { kuehlbox: "Kühlbox", rollwagen: "Rollwagen", palette: "Palette" };
 
 /**
@@ -350,6 +357,8 @@ export type AuswahlService = {
   /** «wellen»: Saison mit Wellen (Spengler Cup), «anlass»: Kleinanlass. Bestimmt die Beschriftung, siehe begriff(). */
   produktion: string;
   anlassId: string | null;
+  /** Letzter Tag des ganzen Anlasses. */
+  anlassEnde: string | null;
   /** Kisten, die weder abgeschlossen noch aufgelöst sind. */
   kistenOffen: number;
   anlass: { name: string; status: string; sicherheitskontrolle: boolean };
@@ -367,6 +376,7 @@ export function auswahlAus(zeilen: AuswahlZeile[]): AuswahlService[] {
           grund: z.grund ?? "offen",
           produktion: z.produktion ?? "anlass",
           anlassId: z.anlass_id,
+          anlassEnde: z.anlass_ende,
           kistenOffen: z.kisten_offen ?? 0,
           anlass: { name: z.anlass ?? "[Anlass]", status: z.anlass_status ?? "", sicherheitskontrolle: !!z.sicherheitskontrolle },
         }]
@@ -399,6 +409,16 @@ export function begriff(s: { produktion?: string | null } | null | undefined): B
 export function abschlussTitel(s: { name: string; produktion?: string | null; anlass: { name: string } }): string {
   return begriff(s).wort === "Spiel" ? s.name : s.anlass.name;
 }
+
+/** Letzter Tag dessen, was abgeschlossen wird: beim Spengler Cup das Spiel, sonst der ganze Anlass. */
+const abschlussTag = (s: AuswahlService): string | null => (begriff(s).wort === "Spiel" ? s.datum : s.anlassEnde ?? s.datum);
+/** Abschliessen geht ab dem letzten Tag; ohne Datum immer. Die Datenbank prüft dasselbe. */
+export const abschliessbar = (s: AuswahlService, heute: string): boolean => (abschlussTag(s) ?? heute) <= heute;
+/** Der letzte Tag ist vorbei. */
+export const durch = (s: AuswahlService, heute: string): boolean => (abschlussTag(s) ?? heute) < heute;
+/** Was ein Abschluss umfasst: beim Spengler Cup nur das Spiel, sonst alle Services des Anlasses. */
+export const abschlussServices = (liste: AuswahlService[], s: AuswahlService): AuswahlService[] =>
+  begriff(s).wort === "Spiel" || !s.anlassId ? [s] : liste.filter((x) => x.anlassId === s.anlassId);
 
 /** Start der Auswahl: der nächste Service, der nicht vorbei ist; sind alle vorbei, der letzte. */
 export function startService(liste: AuswahlService[]): string {

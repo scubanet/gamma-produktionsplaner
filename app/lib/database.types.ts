@@ -6473,6 +6473,7 @@ export type Database = {
       }
       service: {
         Row: {
+          abgeschlossen_am: string | null
           abfahrt_am: string | null
           anlass_id: string
           datum: string | null
@@ -6484,6 +6485,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abgeschlossen_am?: string | null
           abfahrt_am?: string | null
           anlass_id: string
           datum?: string | null
@@ -6494,6 +6496,7 @@ export type Database = {
           reihenfolge: number
         }
         Update: {
+          abgeschlossen_am?: string | null
           abfahrt_am?: string | null
           anlass_id?: string
           datum?: string | null
@@ -13225,6 +13228,7 @@ export type Database = {
       }
       service_auswahl: {
         Row: {
+          abgeschlossen_am: string | null
           anlass: string | null
           anlass_ende: string | null
           anlass_id: string | null
@@ -15012,6 +15016,10 @@ export type Database = {
           p_status?: string
         }
         Returns: string
+      }
+      anlass_abschliessen: {
+        Args: { p_anlass: string; p_entscheide?: Json }
+        Returns: Json
       }
       anlass_ende: { Args: { p_anlass: string }; Returns: string }
       anlass_geschirr_vorschlagen: {
