@@ -12,9 +12,12 @@ export type EtikettVorschlag = Pick<
 export type EtikettFormular = { anzahl: string; menge: string; produziert_am: string; verbrauchen_bis: string; koch_id: string };
 /** Aktiver Koch aus der Tabelle koch: Auswahl im Dialog, Name auf dem Etikett. */
 export type Koch = { id: string; name: string };
-/** Stand der Zeile in der Checkliste: Tag des Abhakens und das daraus gerechnete Verbrauchsdatum. */
+/** Produktionstag und das Verbrauchsdatum, das die Datenbank dafür gerechnet hat. */
 export type EtikettGrundlage = { produziert_am: string | null; haltbar_bis: string | null; haltbarkeit_tage: number | null };
-export type EtikettArgumente = { p_anzahl: number; p_menge: number; p_koch?: string; p_produziert_am?: string; p_verbrauchen_bis?: string };
+export type EtikettArgumente = { p_anzahl: number; p_menge: number; p_koch?: string; p_produziert_am: string; p_verbrauchen_bis?: string };
+
+/** Produktionstag für neue Beutel aus der Funktion etikett_produktionstag: Nachproduktion = heute, sonst der Tag der Zeile. */
+export type EtikettTag = Database["public"]["Functions"]["etikett_produktionstag"]["Returns"][number];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,17 +43,17 @@ const zahl = (text: string): number | null => {
 
 /**
  * Prüft die Eingabe und bildet die Argumente für etiketten_erstellen. Die Datenbank prüft dieselben Regeln nochmals.
- * Das Produktionsdatum lässt sich nur auf einen früheren Tag korrigieren; das Verbrauchsdatum ist Pflicht, wenn die Haltbarkeit fehlt.
+ * Das Produktionsdatum geht immer mit, höchstens heute (eine Nachproduktion trägt den Tag, an dem sie produziert wird); das Verbrauchsdatum ist Pflicht, wenn die Haltbarkeit fehlt.
  * Der Koch ist Pflicht, sobald mindestens ein aktiver Koch erfasst ist.
  */
-export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, koeche: Koch[] = []): EtikettArgumente | { fehler: string } {
+export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, heute: string, koeche: Koch[] = []): EtikettArgumente | { fehler: string } {
   const anzahl = zahl(f.anzahl);
   if (anzahl === null || !Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return { fehler: "Anzahl Beutel: eine ganze Zahl von 1 bis 500." };
   const menge = zahl(f.menge);
   if (menge === null || menge <= 0 || !/^\d+([.,]\d{1,3})?$/.test(f.menge.trim())) return { fehler: "Menge pro Beutel: eine Zahl über 0 mit höchstens 3 Stellen." };
   if (koeche.length && !koeche.some((k) => k.id === f.koch_id)) return { fehler: "Bitte den Koch wählen." };
   if (!ISO.test(f.produziert_am)) return { fehler: "Produktionsdatum fehlt." };
-  if (g.produziert_am && f.produziert_am > g.produziert_am) return { fehler: `Das Produktionsdatum lässt sich nur auf einen früheren Tag korrigieren (produziert am ${formatDatum(g.produziert_am)}).` };
+  if (f.produziert_am > heute) return { fehler: `Produktionsdatum: heute (${formatDatum(heute)}) oder früher.` };
   const bis = f.verbrauchen_bis.trim();
   if (bis && !ISO.test(bis)) return { fehler: "Verbrauchen bis: ein gültiges Datum, oder leer." };
   if (!bis && g.haltbarkeit_tage === null) return { fehler: "Die Haltbarkeit fehlt in der Systemzuteilung: bitte «Verbrauchen bis» von Hand setzen." };
@@ -59,14 +62,14 @@ export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, koeche: 
     p_anzahl: anzahl,
     p_menge: menge,
     ...(koeche.length ? { p_koch: f.koch_id } : {}),
-    ...(g.produziert_am && f.produziert_am !== g.produziert_am ? { p_produziert_am: f.produziert_am } : {}),
+    p_produziert_am: f.produziert_am,
     ...(bis ? { p_verbrauchen_bis: bis } : {}),
   };
 }
 
 /**
- * Das Verbrauchsdatum für die Vorschau. Gerechnet hat es die Datenbank für den Tag des Abhakens; weicht das Produktionsdatum
- * im Formular davon ab, rechnet sie beim Anlegen neu, und die Vorschau sagt das statt selbst zu rechnen.
+ * Das Verbrauchsdatum für die Vorschau. Gerechnet hat es die Datenbank für den Tag in der Grundlage; ist das Produktionsdatum
+ * im Formular (noch) ein anderes, sagt die Vorschau «+ n Tage» statt selbst zu rechnen.
  */
 export function vorschauDatum(f: EtikettFormular, g: EtikettGrundlage): string {
   if (ISO.test(f.verbrauchen_bis)) return formatDatum(f.verbrauchen_bis);
@@ -110,9 +113,15 @@ export type EtikettHaltbarkeit = Pick<Database["public"]["Views"]["etikett_haltb
  * - Die Haltbarkeit steht noch auf dem automatischen Standard der Herstellart (z. B. Frisch = 3 Tage, kein eigener Wert)
  *   und «Verbrauchen bis» ist nicht von Hand gesetzt: häufigster Grund für Nachdrucke.
  * - Es werden mehr Beutel angelegt, als laut Vorschlag noch fehlen (schon etikettierte Beutel).
+ * - Nachproduktion mit dem früheren Datum: es gibt schon Beutel von einem früheren Tag, und die neuen tragen nicht das heutige Datum.
  */
-export function kontrollHinweise(f: EtikettFormular, v: EtikettVorschlag | null, h: EtikettHaltbarkeit | null): string[] {
+export function kontrollHinweise(f: EtikettFormular, v: EtikettVorschlag | null, h: EtikettHaltbarkeit | null, t: EtikettTag | null = null): string[] {
   const hinweise: string[] = [];
+  if (t?.nachproduktion && ISO.test(f.produziert_am) && f.produziert_am < t.tag_vorschlag) {
+    hinweise.push(
+      `Diese Beutel bekommen das Produktionsdatum ${formatDatum(f.produziert_am)}, nicht das heutige. Das stimmt nur, wenn die Ware an diesem Tag produziert wurde; bei einer Nachproduktion «Heute» wählen.`,
+    );
+  }
   if (h?.standard_kurz && !ISO.test(f.verbrauchen_bis.trim())) {
     hinweise.push(
       `Die Haltbarkeit steht noch auf dem Standard von ${h.haltbarkeit_tage ?? 3} ${h.haltbarkeit_tage === 1 ? "Tag" : "Tagen"} (kein eigener Wert in der Systemzuteilung). Stimmt das für dieses Produkt? Sonst zuerst die Systemzuteilung korrigieren oder «Verbrauchen bis» von Hand setzen.`,
