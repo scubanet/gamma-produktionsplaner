@@ -410,8 +410,7 @@ label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent)
 .pl-pass--aktiv { background: var(--accent-tint); box-shadow: inset 4px 0 0 var(--accent); }
 .pl-pass--aktiv .pl-pass__haken { padding-left: var(--space-3); }
 /* Als dringend markierte Zeile (Heute): Strich links accent, dazu StatusPill «dringend». */
-.pl-pass--dringend { box-shadow: inset 4px 0 0 var(--accent); }
-.pl-pass--dringend .pl-pass__haken { padding-left: var(--space-4); }
+.pl-pass--dringend { padding-left: var(--space-4); box-shadow: inset 4px 0 0 var(--accent); }
 /* Gruppe: dasselbe Produkt für mehrere Anlässe. Kopf mit Name und Total, darunter eingerückt je Anlass eine pl-pass-Zeile mit der Menge rechts. */
 .pl-pass-gruppe { margin: var(--space-4) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .pl-pass-gruppe__kopf { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3); background: var(--surface-sunken); border-bottom: 1px solid var(--border); }
