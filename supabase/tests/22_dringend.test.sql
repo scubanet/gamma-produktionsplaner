@@ -1,7 +1,8 @@
 -- Produkt auf «Heute» als dringend markieren (27.12.2026).
 -- Testdaten: zwei Lagerproduktionen am 04.03.2030 (A, B), eine am 11.03.2030 (C), eine von
 -- gestern (D, also heute überfällig). Markiert: A, C und D.
--- Erwartet: Plan vom 04.03. nennt nur A (B nicht markiert, C und D nicht auf dieser Liste). Plan von heute nennt D. Planer markiert und entfernt; Stufe Küche sieht die Markierung, darf aber nicht markieren.
+-- Erwartet: Plan vom 04.03. nennt A und D (B nicht markiert, C nicht auf dieser Liste; D ist schon heute
+-- überfällig und steht darum auch auf den Listen kommender Tage). Plan von heute nennt D. Planer markiert und entfernt; Stufe Küche sieht die Markierung, darf aber nicht markieren.
 begin;
 select plan(6);
 
@@ -25,7 +26,7 @@ set local role authenticated;
 select lives_ok($$insert into tagesliste_dringend (schluessel) values
   ('lagerproduktion|00000000-0000-4000-e900-000000000021'), ('lagerproduktion|00000000-0000-4000-e900-000000000023'),
   ('lagerproduktion|00000000-0000-4000-e900-000000000024')$$, 'Planer markiert');
-select is(tagesplan('2030-03-04') -> 'dringend', '["lagerproduktion|00000000-0000-4000-e900-000000000021"]'::jsonb, 'Plan vom 04.03.: nur A');
+select is(tagesplan('2030-03-04') -> 'dringend', '["lagerproduktion|00000000-0000-4000-e900-000000000021", "lagerproduktion|00000000-0000-4000-e900-000000000024"]'::jsonb, 'Plan vom 04.03.: A und das überfällige D');
 select ok(tagesplan() -> 'dringend' ? 'lagerproduktion|00000000-0000-4000-e900-000000000024', 'Von gestern, heute überfällig: noch dringend');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-e900-0000000000fe","role":"authenticated"}', true);
@@ -34,7 +35,7 @@ select throws_ok($$insert into tagesliste_dringend (schluessel) values ('lagerpr
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-e900-0000000000ff","role":"authenticated"}', true);
 delete from tagesliste_dringend where schluessel = 'lagerproduktion|00000000-0000-4000-e900-000000000021';
-select is(tagesplan('2030-03-04') -> 'dringend', '[]'::jsonb, 'Markierung entfernt');
+select is(tagesplan('2030-03-04') -> 'dringend', '["lagerproduktion|00000000-0000-4000-e900-000000000024"]'::jsonb, 'Markierung von A entfernt, D bleibt');
 
 select * from finish();
 rollback;
