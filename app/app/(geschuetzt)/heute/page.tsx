@@ -28,7 +28,7 @@ import { ZuDrucken } from "@/components/kueche/ZuDrucken";
 import { HeuteSpaeter } from "@/components/kueche/HeuteSpaeter";
 import { einzelnLaden, jetzt, NACHLADEN_NACH, uebernehmen } from "@/lib/heute-laden";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
-import { abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, mengeVon, mengeVorne, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
+import { abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, dringendAnwenden, istDringend, markierbar, mengeVon, mengeVorne, sammelHaken, druckTage, druckTitel, faelligText, freitagAb, sonntagAb, gruppieren, heuteRezeptHref, rezeptSlugVon, istErledigt, istWochenendtag, istPatisserie, nachPosten, ohnePackliste, naechsteTage, POSTEN_OPTIONEN, postenLesen, postenTitel, stand, statusText, tagKurz, tageslisteHref, tagLesen, zielVon, type Buendel, type BuendelSumme, type Gruppierung, type PostenWahl, type TagesZeile } from "@/lib/tagesliste";
 import { Seitenzweck } from "@/components/Seitenzweck";
 import { ZuteilenDialog } from "@/components/kueche/ZuteilenDialog";
 import { nurPerson, personText, stammFolge, zuteilungAnwenden, type Mitarbeiter, type PersonTag, type Zuteilung } from "@/lib/tagesplan";
@@ -54,7 +54,7 @@ async function tageslisteLaden(tag: string) {
   return r.error && istZeitlimit(r.error) ? supabase.rpc("tagesliste", { p_tag: tag }) : r;
 }
 
-type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: string } | null; summen: Map<string, BuendelSumme>; zuteilung: Map<string, Zuteilung>; personen: PersonTag[] };
+type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: string } | null; summen: Map<string, BuendelSumme>; zuteilung: Map<string, Zuteilung>; personen: PersonTag[]; dringend: Set<string> };
 
 /**
  * Tagesliste und Totale in einem Aufruf: tagesliste_mit_summen rechnet die Liste nur einmal (Migration 20261212155408,
@@ -65,25 +65,26 @@ async function heuteLaden(tag: string): Promise<Geladen> {
   let p = await supabase.rpc("tagesplan", { p_tag: tag });
   if (p.error && istZeitlimit(p.error)) p = await supabase.rpc("tagesplan", { p_tag: tag });
   if (p.error?.code !== "PGRST202") {
-    if (p.error) return { data: null, error: p.error, summen: new Map(), zuteilung: new Map(), personen: [] };
-    const d = (p.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[]; zuteilung?: Zuteilung[]; personen?: PersonTag[] };
+    if (p.error) return { data: null, error: p.error, summen: new Map(), zuteilung: new Map(), personen: [], dringend: new Set() };
+    const d = (p.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[]; zuteilung?: Zuteilung[]; personen?: PersonTag[]; dringend?: string[] };
     return {
       data: ohnePackliste(d.zeilen ?? []),
       error: null,
       summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])),
       zuteilung: new Map((d.zuteilung ?? []).map((x) => [x.schluessel, x])),
       personen: d.personen ?? [],
+      dringend: new Set(d.dringend ?? []),
     };
   }
   let r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
   if (r.error && istZeitlimit(r.error)) r = await supabase.rpc("tagesliste_mit_summen", { p_tag: tag });
   if (r.error?.code === "PGRST202") {
     const [z, summen] = await Promise.all([tageslisteLaden(tag), summenLaden(tag)]);
-    return { data: z.data ? ohnePackliste(z.data) : z.data, error: z.error, summen, zuteilung: new Map(), personen: [] };
+    return { data: z.data ? ohnePackliste(z.data) : z.data, error: z.error, summen, zuteilung: new Map(), personen: [], dringend: new Set() };
   }
-  if (r.error) return { data: null, error: r.error, summen: new Map(), zuteilung: new Map(), personen: [] };
+  if (r.error) return { data: null, error: r.error, summen: new Map(), zuteilung: new Map(), personen: [], dringend: new Set() };
   const d = (r.data ?? {}) as { zeilen?: TagesZeile[]; summen?: BuendelSumme[] };
-  return { data: ohnePackliste(d.zeilen ?? []), error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])), zuteilung: new Map(), personen: [] };
+  return { data: ohnePackliste(d.zeilen ?? []), error: null, summen: new Map((d.summen ?? []).map((x) => [x.komponente_id, x])), zuteilung: new Map(), personen: [], dringend: new Set() };
 }
 
 /** Rezept je Komponente (komponente.rezept_id → rezept.slug), für den Knopf «Rezept». Ändert sich selten: einmal pro Besuch. */
@@ -184,6 +185,7 @@ export default function Heute() {
   const [zeilen, setZeilen] = useState<TagesZeile[] | undefined>(undefined);
   const [summen, setSummen] = useState<Map<string, BuendelSumme>>(() => new Map());
   const [zuteilung, setZuteilung] = useState<Map<string, Zuteilung>>(() => new Map());
+  const [dringend, setDringend] = useState<Set<string>>(() => new Set());
   const [personen, setPersonen] = useState<PersonTag[]>([]);
   const [mitarbeiter, setMitarbeiter] = useState<Mitarbeiter[]>([]);
   const [person, setPerson] = useState<string>(personStart);
@@ -237,6 +239,7 @@ export default function Heute() {
         setSummen(r.summen);
         setZuteilung(r.zuteilung);
         setPersonen(r.personen);
+        setDringend(r.dringend);
         setFehler(null);
         // Häkchen, die ohne Netz gemerkt sind, überlagern den geladenen Stand, bis sie nachgesendet sind.
         const wartend = Warteschlange.lesen();
@@ -363,12 +366,34 @@ export default function Heute() {
     spaeterNachladen();
   }
 
+  /** Produktion als dringend markieren oder die Markierung wegnehmen; bei einer Gruppe alle Zeilen auf einmal. */
+  async function dringendSetzen(titel: string, zeilen: TagesZeile[], an: boolean) {
+    const schluessel = zeilen.map((z) => z.schluessel);
+    const anzeigen = (ein: boolean) =>
+      setDringend((alt) => {
+        const neu = new Set(alt);
+        for (const s of schluessel) if (ein) neu.add(s); else neu.delete(s);
+        return neu;
+      });
+    anzeigen(an);
+    const r = an
+      ? await supabase.from("tagesliste_dringend").upsert(schluessel.map((s) => ({ schluessel: s })), { ignoreDuplicates: true })
+      : await supabase.from("tagesliste_dringend").delete().in("schluessel", schluessel);
+    if (r.error) {
+      anzeigen(!an);
+      return melden({ art: "fehler", text: `${titel} nicht markiert: ${fehlerText(r.error)}`, an: false });
+    }
+    melden({ art: "ok", text: an ? `${titel} ist als dringend markiert.` : `${titel} ist nicht mehr dringend.`, an: false });
+    void laden(aktuellerTag.current, true);
+  }
+
   function tagWaehlen(neu: string) {
     if (neu !== tag) {
       setZeilen(undefined);
       setSummen(new Map());
       setZuteilung(new Map());
       setPersonen([]);
+      setDringend(new Set());
     }
     setTag(neu);
     window.history.replaceState(null, "", neu === heute ? "/heute/" : tageslisteHref(neu));
@@ -383,9 +408,10 @@ export default function Heute() {
 
   // Posten-Filter: nur die Anzeige, Häkchen und Laden bleiben gleich.
   // Zuteilung des Tages vor «zuständig»; mit gewählter Person nur deren Zeilen (ihr Zettel).
-  const sicht = useMemo(() => (zeilen ? nachPosten(nurPerson(zuteilungAnwenden(zeilen, zuteilung), person, zuteilung), posten, patisserie) : undefined), [zeilen, zuteilung, person, posten, patisserie]);
+  const sicht = useMemo(() => (zeilen ? nachPosten(nurPerson(dringendAnwenden(zuteilungAnwenden(zeilen, zuteilung), dringend), person, zuteilung), posten, patisserie) : undefined), [zeilen, zuteilung, dringend, person, posten, patisserie]);
   const gruppen = useMemo(() => gruppieren(sicht ?? [], nach), [sicht, nach]);
   const s = stand(sicht ?? []);
+  const anzahlDringend = (sicht ?? []).filter(istDringend).length;
   const qr = useMemo(() => (typeof window === "undefined" ? null : qrMatrix(tageslisteHref(tag, window.location.origin))), [tag]);
   const morgen = plusTage(heute, 1);
   const bis = bisTag(tag);
@@ -411,6 +437,7 @@ export default function Heute() {
       <span className="pl-pass__text">
         <span className="pl-pass__name">{imBuendel ? anlassVon(z) : z.titel}</span>
         <span className="pl-pass__lager">
+          {istDringend(z) ? <StatusPill status="dringend">Dringend</StatusPill> : null}
           {faelligText(z, tag) ? <span>{faelligText(z, tag)}</span> : null}
           {imBuendel || !z.detail ? null : mengeVorne(z) ? <span><b>{mengeVon(z)}</b>{bezugVon(z) ? ` · ${bezugVon(z)}` : ""}</span> : <span>{z.detail}</span>}
           {nach === "bereich" && z.zustaendig ? <span>Verantwortlich: {z.zustaendig}</span> : null}
@@ -423,7 +450,7 @@ export default function Heute() {
       </span>
     );
     return (
-      <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : "pl-pass"} title={z.herleitung ?? undefined}>
+      <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : istDringend(z) ? "pl-pass pl-pass--dringend" : "pl-pass"} title={z.herleitung ?? undefined}>
         {abhakbar(z) ? (
           <div className="pl-pass__haken">
             <label className="pl-pass__kaestchen">
@@ -440,6 +467,11 @@ export default function Heute() {
           </div>
         )}
         <PassAktionen titel={imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel}>
+          {planen && markierbar(z) && !fertig ? (
+            <button type="button" className="pl-pass__rezept" onClick={() => void dringendSetzen(imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel, [z], !z.dringend)} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} ${z.dringend ? "nicht mehr als dringend markieren" : "als dringend markieren"}`}>
+              {z.dringend ? "Nicht dringend" : "Dringend"}
+            </button>
+          ) : null}
           {planen ? (
             <button type="button" className="pl-pass__rezept" onClick={() => setZuteilen({ titel: imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel, zeilen: [z], aktuell: zuteilung.get(z.schluessel)?.name ?? null })} aria-label={`${imBuendel ? `${z.titel}, ${anlassVon(z)}` : z.titel} zuteilen`}>
               {zuteilung.get(z.schluessel)?.name ?? "Zuteilen"}
@@ -466,11 +498,14 @@ export default function Heute() {
   function gruppe(b: Buendel) {
     const kopf = buendelKopf(b, summen);
     const s = sammelHaken(b);
+    const offen = b.zeilen.filter((z) => markierbar(z) && !istErledigt(z));
+    const alleDringend = offen.length > 0 && offen.every(istDringend);
     const inhalt = (
       <>
         <span className="pl-pass__text">
           <span className="pl-pass__name">{b.titel}</span>
           <span className="pl-pass__lager">
+            {offen.some(istDringend) ? <StatusPill status="dringend">Dringend</StatusPill> : null}
             <span>{kopf.anzahl}</span>
             <span>{s.erledigt} von {s.total} erledigt</span>
           </span>
@@ -507,6 +542,11 @@ export default function Heute() {
         )}
         {planen ? (
           <div className="pl-actions pl-pass-gruppe__aktionen pl-print-hide">
+            {offen.length ? (
+              <Button onClick={() => void dringendSetzen(b.titel, offen, !alleDringend)} ariaLabel={`${b.titel} für alle offenen Anlässe ${alleDringend ? "nicht mehr als dringend markieren" : "als dringend markieren"}`}>
+                {alleDringend ? "Alle nicht dringend" : "Alle dringend"}
+              </Button>
+            ) : null}
             <Button onClick={() => setZuteilen({ titel: b.titel, zeilen: b.zeilen, aktuell: null })} ariaLabel={`${b.titel} für alle Anlässe zuteilen`}>
               Alle zuteilen
             </Button>
@@ -631,6 +671,7 @@ export default function Heute() {
         <>
           <div className="pl-list-row pl-print-hide">
             <span className="pl-lead pl-mono">{formatZahl(s.erledigt)} / {formatZahl(s.total)}</span>
+            {anzahlDringend ? <StatusPill status="dringend">{`${formatZahl(anzahlDringend)} dringend`}</StatusPill> : null}
             <span className="pl-progress" role="progressbar" aria-label="Tagesliste erledigt" aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.erledigt}>
               <span className="pl-progress__bar" style={{ width: `${s.total ? (s.erledigt / s.total) * 100 : 0}%` }} />
             </span>
@@ -785,7 +826,7 @@ function DruckTag({ tag, zeilen, summen, nach, heute, titelZusatz = "", mitTitel
             rows={buendeln(g.zeilen).flatMap((b) => {
               const imBuendel = b.zeilen.length > 1;
               const zeilenDruck = b.zeilen.map((z) => {
-                const name = imBuendel ? `↳ ${anlassVon(z)}` : z.titel;
+                const name = `${imBuendel ? "↳ " : ""}${istDringend(z) ? "DRINGEND: " : ""}${imBuendel ? anlassVon(z) : z.titel}`;
                 return {
                   id: z.schluessel,
                   haken: istErledigt(z) ? "☑" : "☐",
@@ -826,7 +867,7 @@ function MehrereDialog({ von: start, onClose, onGeladen }: { von: string; onClos
     setLaedt(false);
     const f = r.find((x) => x.error);
     if (f?.error) return setFehler(fehlerText(f.error));
-    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: zuteilungAnwenden(r[i].data ?? [], r[i].zuteilung), summen: r[i].summen })));
+    onGeladen(tage.map((t, i) => ({ tag: t, zeilen: dringendAnwenden(zuteilungAnwenden(r[i].data ?? [], r[i].zuteilung), r[i].dringend), summen: r[i].summen })));
   }
 
   return (

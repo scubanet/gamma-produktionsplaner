@@ -2,7 +2,10 @@
 // Die Datenbank liefert Aufgaben, Status und Herleitung; hier stehen nur Gruppierung, Texte und Zählung.
 import type { Database } from "./database.types";
 
-export type TagesZeile = Database["public"]["Functions"]["tagesliste"]["Returns"][number];
+export type TagesZeile = Database["public"]["Functions"]["tagesliste"]["Returns"][number] & {
+  /** Als dringend markiert (Tabelle tagesliste_dringend, Wunsch Dominik 27.12.2026); setzt dringendAnwenden. */
+  dringend?: boolean;
+};
 
 /** Total pro Komponente, die mehrfach in der Produktion steht (Funktion tagesliste_buendel). */
 export type BuendelSumme = Database["public"]["Functions"]["tagesliste_buendel"]["Returns"][number];
@@ -38,7 +41,7 @@ export function gruppeVon(z: Pick<TagesZeile, "zustaendig" | "rolle" | "bereich"
 /**
  * Gruppen in fester Reihenfolge: nach Bereich in der Reihenfolge der Datenbank (sortierung);
  * nach Person zuerst «Alle», dann Personen, dann Rollen, dann ohne Rolle, je alphabetisch.
- * In der Gruppe: Überfälliges zuerst, dann nach Sortierung und Titel.
+ * In der Gruppe: Dringendes zuerst, dann Überfälliges, dann nach Sortierung und Titel.
  */
 export function gruppieren(zeilen: TagesZeile[], nach: Gruppierung): { titel: string; zeilen: TagesZeile[] }[] {
   const m = new Map<string, TagesZeile[]>();
@@ -58,12 +61,25 @@ export function gruppieren(zeilen: TagesZeile[], nach: Gruppierung): { titel: st
 
 function zeilenFolge(a: TagesZeile, b: TagesZeile): number {
   const ue = (z: TagesZeile) => (z.status === "ueberfaellig" ? 0 : 1);
-  return ue(a) - ue(b) || (a.sortierung ?? 99) - (b.sortierung ?? 99) || (a.titel ?? "").localeCompare(b.titel ?? "", "de-CH");
+  const dr = (z: TagesZeile) => (z.dringend ? 0 : 1);
+  return dr(a) - dr(b) || ue(a) - ue(b) || (a.sortierung ?? 99) - (b.sortierung ?? 99) || (a.titel ?? "").localeCompare(b.titel ?? "", "de-CH");
 }
 
 export function stand(zeilen: Pick<TagesZeile, "status">[]): { erledigt: number; total: number } {
   return { erledigt: zeilen.filter(istErledigt).length, total: zeilen.length };
 }
+
+/** Dringend markieren lässt sich jede Produktion (ein Produkt), nicht aber Kontrolle, Routinen oder Packen. */
+export const markierbar = (z: Pick<TagesZeile, "bereich" | "komponente_id">) => z.bereich === "produktion" && !!z.komponente_id;
+
+/** Markierungen auf die Zeilen legen. */
+export function dringendAnwenden(zeilen: TagesZeile[], dringend: ReadonlySet<string>): TagesZeile[] {
+  if (!dringend.size) return zeilen;
+  return zeilen.map((z) => (dringend.has(z.schluessel) ? { ...z, dringend: true } : z));
+}
+
+/** Hinweis «dringend» zeigen: nur solange die Produktion offen ist. */
+export const istDringend = (z: Pick<TagesZeile, "dringend" | "status">) => !!z.dringend && !istErledigt(z);
 
 /** Kurztext zum Status für Bildschirm und Druck. */
 export function statusText(status: string): string | null {

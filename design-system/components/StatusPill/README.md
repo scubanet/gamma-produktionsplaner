@@ -9,5 +9,6 @@ Kennzeichnet den Zustand einer Zeile oder eines Anlasses in einem Wort oder eine
 | `warn` | offen, braucht eine Entscheidung | Option, Bestellen |
 | `critical` | echter Fehler, blockiert | Allergen-Konflikt, Lieferung storniert |
 | `neutral` | reine Kategorie | Eigen |
+| `dringend` | von Hand vorgezogen, zuerst erledigen; kein Fehler | Dringend (Heute) |
 
 Regel: Fehlendes Personal oder Gerät ist **kein** Fehler – es gibt den Freelancer-Pool und Miete. Zusatzbedarf ist immer `info`, nie `critical`.
