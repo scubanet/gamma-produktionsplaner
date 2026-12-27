@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, sammelHaken, druckTage, mengenText, mengeVon, mengeVorne, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
+import { ALLE, abhakbar, anlassVon, bezugVon, bisTag, buendelKopf, buendeln, dringendAnwenden, istDringend, markierbar, sammelHaken, druckTage, mengenText, mengeVon, mengeVorne, druckTitel, faelligText, freitagAb, gruppeVon, gruppieren, heuteRezeptHref, rezeptSlugVon, naechsteArbeitstage, naechsteTage, istWochenendtag, sonntagAb, stand, tagKurz, tagLesen, tageslisteHref, zielVon, nachPosten, ohnePackliste, postenLesen, postenTitel, type TagesZeile } from "../lib/tagesliste";
 import { naechsterArbeitstag, doppeltHinweis, schonEingeplant, terminZeile } from "../lib/termin";
 import { routineEingabe, routineStandard, tageText, tagUmschalten } from "../lib/routine";
 
@@ -290,5 +290,28 @@ describe("mengeVorne", () => {
     expect(mengeVorne({ bereich: "produktion", detail: "48 kg · Lager" })).toBe(true);
     expect(mengeVorne({ bereich: "produktion", detail: "ganze Menge · X" })).toBe(false);
     expect(mengeVorne({ bereich: "kontrolle", detail: "4 von 7 gemessen" })).toBe(false);
+  });
+});
+
+describe("Tagesliste dringend", () => {
+  const liste = [
+    z({ schluessel: "a", titel: "Aprikosen", status: "ueberfaellig", komponente_id: "k1" }),
+    z({ schluessel: "b", titel: "Bouillon", komponente_id: "k2" }),
+    z({ schluessel: "c", titel: "Crêpes", komponente_id: "k3" }),
+    z({ schluessel: "d", titel: "Bouillon", komponente_id: "k2", anlass_id: "a2" }),
+  ];
+  it("stellt Dringendes in der Gruppe vor Überfälliges und zieht das ganze Produkt mit nach oben", () => {
+    const [g] = gruppieren(dringendAnwenden(liste, new Set(["d"])), "bereich");
+    expect(g.zeilen.map((x) => x.schluessel)).toEqual(["d", "a", "b", "c"]);
+    expect(buendeln(g.zeilen).map((b) => b.titel)).toEqual(["Bouillon", "Aprikosen", "Crêpes"]);
+  });
+  it("zeigt den Hinweis nur, solange die Produktion offen ist", () => {
+    expect(istDringend(z({ dringend: true }))).toBe(true);
+    expect(istDringend(z({ dringend: true, status: "erledigt" }))).toBe(false);
+    expect(istDringend(z({}))).toBe(false);
+  });
+  it("lässt nur Produktion markieren", () => {
+    expect(markierbar(z({}))).toBe(true);
+    expect(markierbar(z({ bereich: "routine", komponente_id: null as unknown as string }))).toBe(false);
   });
 });

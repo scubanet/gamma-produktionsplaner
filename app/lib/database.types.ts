@@ -6670,6 +6670,25 @@ export type Database = {
         }
         Relationships: []
       }
+      tagesliste_dringend: {
+        Row: {
+          erfasst_am: string
+          erfasst_von: string | null
+          schluessel: string
+        }
+        ComputedFields: never
+        Insert: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          schluessel: string
+        }
+        Update: {
+          erfasst_am?: string
+          erfasst_von?: string | null
+          schluessel?: string
+        }
+        Relationships: []
+      }
       tageszuteilung: {
         Row: {
           erfasst_am: string

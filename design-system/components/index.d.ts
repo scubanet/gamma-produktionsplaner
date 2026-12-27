@@ -13,7 +13,7 @@ export interface UserMenuProps { name?: string; email?: string; signOutLabel?: s
 export interface ButtonProps { variant?: 'primary' | 'secondary' | 'dashed'; icon?: IconName; href?: string; ariaLabel?: string; type?: 'button' | 'submit'; disabled?: boolean; onClick?: () => void; /** Ohne Text nur das Icon; dann ist ariaLabel Pflicht. */ children?: ReactNode; }
 export interface CardProps { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; tone?: 'default' | 'panel'; children?: ReactNode; }
 export interface KpiTileProps { label: ReactNode; value: ReactNode; detail?: ReactNode; tone?: 'default' | 'panel'; }
-export interface StatusPillProps { status?: 'ok' | 'info' | 'warn' | 'critical' | 'neutral'; children: ReactNode; }
+export interface StatusPillProps { status?: 'ok' | 'info' | 'warn' | 'critical' | 'neutral' | 'dringend'; children: ReactNode; }
 export interface LocationTagProps { location?: 'zentral' | 'vorort' | 'logistik'; children?: ReactNode; }
 export interface SegmentedControlProps { label: string; options: { value: string; label: ReactNode }[]; value?: string; defaultValue?: string; onChange?: (value: string) => void; }
 export interface TextFieldProps { label: ReactNode; id?: string; type?: 'text' | 'email' | 'search' | 'tel' | 'date'; name?: string; autoComplete?: string; required?: boolean; invalid?: boolean; value?: string; defaultValue?: string; placeholder?: string; hint?: ReactNode; numeric?: boolean; code?: boolean; multiline?: boolean; rows?: number; onChange?: (e: unknown) => void; }

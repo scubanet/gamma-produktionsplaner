@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.49 | 27.12.2026 | StatusPill `dringend` (`accent` mit `on-accent`): von Hand vorgezogen, kein Fehler, darum nicht `critical`. Zeile `pl-pass--dringend` mit Strich links in `accent` (Seite «Heute»). |
 | 0.48 | 25.12.2026 | Handy-Ansicht beim Drucken auch bei `pl-stand__kopf` (Stand pro Anlass, Vorausplanung, Kontrolle) und `pl-pass-gruppe` (Heute, Küchenpass) auf `screen` begrenzt: auf A4 wieder nebeneinander, Anlässe unter dem Produkt eingerückt. Rezepte waren schon richtig. |
 | 0.47 | 25.12.2026 | Mep-Liste im Druck: Handy-Ansicht gilt nur noch am Bildschirm (`screen`). Auf A4 mit den Rändern des Blatts griff sie auch beim Drucken: Stand und Lagerort brachen um, Spalten waren nicht bündig. Muster SportsAward 3 → 2 Seiten. |
 | 0.46 | 25.12.2026 | Mep-Liste: Lagerort unter dem Stand (`pl-mep-ort`, Tabelle `pl-mep-tabelle--ort`), im Druck auf derselben Zeile hinter dem Stand. |
