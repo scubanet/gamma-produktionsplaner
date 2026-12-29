@@ -11,7 +11,7 @@
 -- Mit 3 l am 06.03.: A braucht 4 → 1 offen, nicht gedeckt. Mit 5 l am 06.03. (haltbar bis 27.03.): A 4, W 1 von 2.
 -- Dazu 1 l am 12.03.: W gedeckt am 12.03. Dazu 9.9 kg am 01.04.: B 0.1 von 10 offen = 1 %, in der Toleranz von 2 %.
 begin;
-select plan(24);
+select plan(26);
 
 insert into pruefregel (code, farbe, text) values
   ('kontrolle_fenster_knapp', 'gelb', 'Test')
@@ -110,6 +110,12 @@ select is((select string_agg(anlass || ' ' || trim_scale(menge_fehlt), ', ' orde
 select is((select menge_im_lager from vorausplanung_produkt('2030-03-04') where produkt_id = '00000000-0000-4000-e000-000000000002'), 9.000, 'Produkt: 4 l Beutel + 5 l ohne Etikett');
 select is((select string_agg(count, ' ') from (select count(*)::text as count from lagerproduktion_ohne_etikett('2030-03-11') where produkt_id = '00000000-0000-4000-e000-000000000002'
            union all select count(*)::text from lagerproduktion_ohne_etikett('2030-03-12') where produkt_id = '00000000-0000-4000-e000-000000000002') x), '1 0', '7 Tage lang, danach nicht mehr');
+
+-- Spiel W abgeschlossen (29.12.2026): kein Bedarf mehr; wieder offen: der Bedarf von 2 kg ist wieder da.
+update service set abgeschlossen_am = now() where anlass_id = '00000000-0000-4000-e000-000000000105';
+select is((select count(*)::int from vorausplanung('2030-03-04') where anlass = 'Test D W'), 0, 'Abgeschlossenes Spiel zählt nicht mehr zum Bedarf');
+update service set abgeschlossen_am = null where anlass_id = '00000000-0000-4000-e000-000000000105';
+select is((select menge_bedarf from vorausplanung('2030-03-04') where anlass = 'Test D W'), 2.000, 'Wieder offen: 2 kg Bedarf');
 
 -- Heute (echter Tag): der Bedarf von morgen steht als Zeile des Anlasses da, bis Lagerproduktion ihn deckt.
 create function pg_temp.heute() returns text language sql as $$
