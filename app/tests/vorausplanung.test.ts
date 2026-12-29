@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  anlassOptionen, auswahlVon, bedarfTitel, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, gerichteKurz, gerichteNach, gerichteVon,
+  anlassOptionen, auswahlVon, bedarfTitel, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, geplantKlasse, geplantNach, gerichteKurz, gerichteNach, gerichteVon,
   knappText, nachProdukt, produkteFuer, tagText, zaehlen,
   type VorausBedarf, type VorausProdukt,
 } from "../lib/vorausplanung";
@@ -95,6 +95,9 @@ describe("Einplanen aus der Vorausplanung", () => {
       { zustand: "jetzt", menge_fehlt: 1.5, datum: "2026-12-27" },
     ];
     expect(ersterEinplanbarer(b)?.datum).toBe("2026-12-27");
+    // Der erste ist schon eingeplant: der Knopf zeigt auf den nächsten; ist alles eingeplant, wieder auf den ersten
+    expect(ersterEinplanbarer(b, (x) => x.datum === "2026-12-27")?.datum).toBe("2027-01-10");
+    expect(ersterEinplanbarer(b, () => true)?.datum).toBe("2026-12-27");
     expect(einplanenMenge({ menge_fehlt: 1.2345 })).toBe("1.235");
     expect(einplanenMenge({ menge_fehlt: 0 })).toBe("");
   });
@@ -110,5 +113,24 @@ describe("Gerichte", () => {
     expect(g).toEqual(["Rigatoni", "Salat", "Suppe"]);
     expect(gerichteKurz(g, 2)).toBe("Rigatoni · Salat · + 1 weitere");
     expect(gerichteKurz([])).toBeNull();
+  });
+});
+
+describe("Schon eingeplant", () => {
+  it("ordnet Produkt und Bedarf zu, getrennt nach Einheitengruppe", () => {
+    const z = {
+      produkt_id: "p1", gruppe: "kg|l", anlass_id: "a", service_id: null, einheit: "kg", stand: "eingeplant", menge_geplant: 4, menge_offen: 0,
+      geplant_am: "2026-12-30", produkt_stand: "teilweise", produkt_menge_geplant: 4, produkt_menge_offen: 6, herleitung: null,
+    };
+    const g = geplantNach([z]);
+    expect(g.produkt({ produkt_id: "p1", gruppe: "kg|l" })?.produkt_stand).toBe("teilweise");
+    expect(g.produkt({ produkt_id: "p1", gruppe: "Stk" })).toBeNull();
+    expect(g.bedarf(bedarf({ produkt_id: "p1", gruppe: "kg|l", anlass_id: "a", service_id: null }))?.stand).toBe("eingeplant");
+    expect(g.bedarf(bedarf({ produkt_id: "p1", gruppe: "kg|l", anlass_id: "b", service_id: null }))).toBeNull();
+  });
+  it("färbt nur Eingeplantes", () => {
+    expect(geplantKlasse("eingeplant")).toContain("pl-geplant--ganz");
+    expect(geplantKlasse("teilweise")).toContain("pl-geplant--teil");
+    expect(geplantKlasse(null)).toBe("");
   });
 });
