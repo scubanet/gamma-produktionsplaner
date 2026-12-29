@@ -11,7 +11,7 @@
 -- Mit 3 l am 06.03.: A braucht 4 → 1 offen, nicht gedeckt. Mit 5 l am 06.03. (haltbar bis 27.03.): A 4, W 1 von 2.
 -- Dazu 1 l am 12.03.: W gedeckt am 12.03. Dazu 9.9 kg am 01.04.: B 0.1 von 10 offen = 1 %, in der Toleranz von 2 %.
 begin;
-select plan(26);
+select plan(33);
 
 insert into pruefregel (code, farbe, text) values
   ('kontrolle_fenster_knapp', 'gelb', 'Test')
@@ -64,6 +64,14 @@ create function pg_temp.zeile(p_name text) returns text language sql as $$
     and (z.anlass_id = (select id from anlass where name = p_name) or (p_name = 'Test D W' and z.saison_id = '00000000-0000-4000-e000-000000000009' and z.welle_nr = 1))
 $$;
 
+-- Vorausplanung, Farbe: Stand des Bedarfs/geplant/offen und Stand des Produkts/geplant/offen; leer = nichts eingeplant.
+create function pg_temp.farbe(p_name text) returns text language sql as $$
+  select concat_ws('/', g.stand, trim_scale(g.menge_geplant), trim_scale(g.menge_offen), g.produkt_stand, trim_scale(g.produkt_menge_geplant), trim_scale(g.produkt_menge_offen))
+  from vorausplanung_geplant('2030-03-04') g join anlass a on a.id = g.anlass_id
+  where a.name = p_name and g.produkt_id = '00000000-0000-4000-e000-000000000002'
+$$;
+
+select is((select count(*)::int from vorausplanung_geplant('2030-03-04') where produkt_id = '00000000-0000-4000-e000-000000000002'), 0, 'Farbe: ohne Lagerproduktion nichts eingeplant');
 select is(pg_temp.zeile('Test D C'), 'lager/-/0', 'C: 3 kg ganz aus dem Lager');
 select is(pg_temp.zeile('Test D D'), 'offen/-/-', 'D: bewusst frisch, kein Vorschlag ans Lager');
 select is(pg_temp.zeile('Test D A'), 'offen/-/4', 'A: 5 kg minus 1 kg Lager = 4 kg');
@@ -74,12 +82,16 @@ select is((select count(*)::int from kontrolle('2030-03-04', 21) where anlass = 
 insert into lagerproduktion (id, komponente_id, tag, menge, einheit) values
   ('00000000-0000-4000-e000-000000000601', '00000000-0000-4000-e000-000000000011', '2030-03-06', 3, 'l');
 select is(pg_temp.zeile('Test D A'), 'offen/-/1', '3 l geplant, A braucht 4: 1 kg offen');
+-- Es fehlen A 4, D 1 (frisch), W 2, B 10 = 17; geplant 3, offen 14
+select is(pg_temp.farbe('Test D A'), 'teilweise/3/1/teilweise/3/14', 'Farbe: A teilweise, 3 von 4 kg');
 select is((select count(*)::int from kontrolle('2030-03-04', 21) where anlass = 'Test D A' and code = 'kontrolle_fenster_knapp'), 1,
   'Kontrolle: zu wenig ans Lager geplant bleibt ein Hinweis (früher zählte jede Lagerproduktion pauschal)');
 
 update lagerproduktion set menge = 5 where id = '00000000-0000-4000-e000-000000000601';
 select is(pg_temp.zeile('Test D A'), 'eingeplant/06.03./0', '5 l am 06.03.: A gedeckt');
 select is(pg_temp.zeile('Test D W'), 'offen/-/1', 'W bekommt den Rest von 1 l, 1 kg fehlt');
+select is(pg_temp.farbe('Test D A'), 'eingeplant/4/0/teilweise/5/12', 'Farbe: A ganz, das Produkt erst teilweise');
+select is(pg_temp.farbe('Test D D'), null, 'Farbe: D frisch, nichts eingeplant');
 select is(pg_temp.zeile('Test D D'), 'offen/-/-', 'D bleibt frisch, die Lagerproduktion zählt nicht');
 select is(pg_temp.zeile('Test D B'), 'offen/-/10', 'B: 5 l vom 06.03. sind am 15.04. abgelaufen');
 select is((select count(*)::int from kontrolle('2030-03-04', 21) where anlass = 'Test D A' and code = 'kontrolle_fenster_knapp'), 0, 'Kontrolle: A eingeplant, kein Hinweis');
@@ -98,7 +110,12 @@ insert into produktion_termin (id, komponente_id, anlass_id, tag) values
   ('00000000-0000-4000-e000-000000000701', '00000000-0000-4000-e000-000000000011', '00000000-0000-4000-e000-000000000101', '2030-03-07');
 select is((select eigener_termin || ' ' || menge_offen from lager_deckung('2030-03-04') where anlass_id = '00000000-0000-4000-e000-000000000101'), 'true 0', 'A: eigener Termin');
 select is((select geplant_am from lager_deckung('2030-03-04') where anlass_id = '00000000-0000-4000-e000-000000000105'), date '2030-03-06', 'W ist damit schon am 06.03. gedeckt');
-delete from produktion_termin where id = '00000000-0000-4000-e000-000000000701';
+select is(pg_temp.farbe('Test D A'), 'eingeplant/4/0/teilweise/15.9/1.1', 'Farbe: alter Termin auf A gilt als eingeplant (4 + 2 + 9.9; offen D 1 und B 0.1)');
+-- Dazu ein Termin auf D: jetzt ist jeder Bedarf eingeplant (B in der Toleranz)
+insert into produktion_termin (id, komponente_id, anlass_id, tag) values
+  ('00000000-0000-4000-e000-000000000702', '00000000-0000-4000-e000-000000000011', '00000000-0000-4000-e000-000000000104', '2030-03-08');
+select is(pg_temp.farbe('Test D D'), 'eingeplant/1/0/eingeplant/16.9/0.1', 'Farbe: Produkt ganz eingeplant');
+delete from produktion_termin where id in ('00000000-0000-4000-e000-000000000701', '00000000-0000-4000-e000-000000000702');
 
 -- Abgehakt ohne Etiketten: 5 l vom 04.03. zählen 7 Tage als Bestand. Bestand 9 → C 3, A 5, W 1 (fehlt 1)
 -- (Der Stempel setzt immer den echten Tag, darum hier kurz aus.)

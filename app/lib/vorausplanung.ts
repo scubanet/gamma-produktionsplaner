@@ -170,9 +170,16 @@ export const zustandText = (z: string | null) => ZUSTAND_TEXT[(z ?? "") as Vorau
 export const einplanbar = (b: Pick<VorausBedarf, "zustand" | "menge_fehlt">): boolean =>
   (b.zustand === "jetzt" || b.zustand === "spaeter") && (b.menge_fehlt ?? 0) > 0;
 
-/** Erster Bedarf eines Produkts, der noch fehlt (Liste ist nach Datum sortiert): Ziel des Knopfs in der Produktzeile. */
-export function ersterEinplanbarer<T extends Pick<VorausBedarf, "zustand" | "menge_fehlt" | "datum">>(bedarfe: T[]): T | null {
-  return [...bedarfe].filter(einplanbar).sort((a, b) => (a.datum ?? "").localeCompare(b.datum ?? ""))[0] ?? null;
+/**
+ * Erster Bedarf eines Produkts, der noch fehlt: Ziel des Knopfs in der Produktzeile. Schon ganz Eingeplantes kommt
+ * zuletzt, damit der Knopf auf das zeigt, was noch zu planen ist.
+ */
+export function ersterEinplanbarer<T extends Pick<VorausBedarf, "zustand" | "menge_fehlt" | "datum">>(bedarfe: T[], eingeplant: (b: T) => boolean = () => false): T | null {
+  return (
+    [...bedarfe]
+      .filter(einplanbar)
+      .sort((a, b) => Number(eingeplant(a)) - Number(eingeplant(b)) || (a.datum ?? "").localeCompare(b.datum ?? ""))[0] ?? null
+  );
 }
 
 const wochentag = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
@@ -239,3 +246,40 @@ export function gerichteKurz(gerichte: string[], max = 3): string | null {
   const rest = gerichte.length - max;
   return gerichte.slice(0, max).join(" · ") + (rest > 0 ? ` · + ${rest} weitere` : "");
 }
+
+// --- Schon eingeplant (Wunsch Dominik 29.12.2026: farbig zeigen, was schon geplant ist) ---
+// View vorausplanung_geplant_heute: nur Bedarfe, für die etwas eingeplant ist. Ohne Zeile ist nichts eingeplant.
+
+export type VorausGeplant = {
+  produkt_id: string | null;
+  gruppe: string | null;
+  anlass_id: string | null;
+  service_id: string | null;
+  einheit: string | null;
+  stand: string | null;
+  menge_geplant: number | null;
+  menge_offen: number | null;
+  geplant_am: string | null;
+  produkt_stand: string | null;
+  produkt_menge_geplant: number | null;
+  produkt_menge_offen: number | null;
+  herleitung: string | null;
+};
+
+const geplantSchluessel = (b: Parameters<typeof bedarfSchluessel>[0] & { gruppe: string | null }) => `${bedarfSchluessel(b)}|${b.gruppe}`;
+
+export type Geplant = {
+  /** Eingeplantes zum ganzen Produkt (irgendeine seiner Zeilen, die Produktfelder sind überall gleich). */
+  produkt: (p: { produkt_id: string | null; gruppe: string | null }) => VorausGeplant | null;
+  bedarf: (b: VorausBedarf) => VorausGeplant | null;
+};
+
+export function geplantNach(zeilen: VorausGeplant[]): Geplant {
+  const produkte = new Map(zeilen.map((z) => [produktSchluessel(z), z]));
+  const bedarfe = new Map(zeilen.map((z) => [geplantSchluessel(z), z]));
+  return { produkt: (p) => produkte.get(produktSchluessel(p)) ?? null, bedarf: (b) => bedarfe.get(geplantSchluessel(b)) ?? null };
+}
+
+/** Farbe der Zeile: ganz eingeplant grün, teilweise gelb, sonst keine. */
+export const geplantKlasse = (stand: string | null | undefined): string =>
+  stand === "eingeplant" ? " pl-geplant pl-geplant--ganz" : stand === "teilweise" ? " pl-geplant pl-geplant--teil" : "";
