@@ -11,7 +11,7 @@
 -- Mit 3 l am 06.03.: A braucht 4 → 1 offen, nicht gedeckt. Mit 5 l am 06.03. (haltbar bis 27.03.): A 4, W 1 von 2.
 -- Dazu 1 l am 12.03.: W gedeckt am 12.03. Dazu 9.9 kg am 01.04.: B 0.1 von 10 offen = 1 %, in der Toleranz von 2 %.
 begin;
-select plan(33);
+select plan(32);
 
 insert into pruefregel (code, farbe, text) values
   ('kontrolle_fenster_knapp', 'gelb', 'Test')
