@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 // oder schreibend abgefragt werden. Begründete Ausnahme: im Kommentar direkt davor «seiten: klein».
 const GROSS = [
   "anlass_komponente_bedarf", "anlass_produktionsstand", "artikel", "artikel_mit_preis", "druckauftrag",
-  "etikett_beutel", "gericht_katalog", "gericht_komponente", "gericht_warenkosten", "komponente",
+  "etikett_beutel", "inventur_beutel_stand", "inventur_liste", "inventur_position", "inventur_zaehlung", "gericht_katalog", "gericht_komponente", "gericht_warenkosten", "komponente",
   "komponente_pruefhinweis", "komponente_zuteilung", "lager_bedarf", "lager_bestand", "lager_einheit",
   "lagerbewegung", "lagereinheit", "menuelinie_komponente", "planung_service_komponente", "preisliste",
   "produkt", "produktion_checkliste", "produktion_checkliste_anlass", "produktionsliste", "produktionsliste_anlass",

@@ -675,6 +675,11 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 
 
 /* Knopf nur mit Icon (0.44): so breit wie hoch. */
+/* Zählzeile (Inventur): −, Feld, + und der Knopf zum Bestätigen auf einer Linie; am Handy der Knopf auf eigener Zeile. */
+.pl-zaehler { display: grid; grid-template-columns: 56px minmax(72px, 120px) 56px minmax(140px, 1fr); gap: var(--space-2); align-items: end; max-width: 560px; }
+.pl-zaehler > .pl-btn { min-height: 48px; justify-content: center; }
+.pl-zaehler .pl-field__input { min-height: 48px; text-align: center; font-size: 18px; }
+@media (max-width: 420px) { .pl-zaehler { grid-template-columns: 56px 1fr 56px; } .pl-zaehler > .pl-btn:last-child { grid-column: 1 / -1; } }
 .pl-knopfpaar { display: inline-flex; gap: var(--space-2); }
 .pl-btn--icon { width: var(--control-height); padding: 0; justify-content: center; }
 

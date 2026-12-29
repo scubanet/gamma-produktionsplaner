@@ -725,6 +725,7 @@ export default function Scannen() {
         ) : (
           <EmptyState title="Noch nichts zu scannen" text="Gescannt wird für die Services bestätigter Anlässe." />
         )}
+        <Card title="Inventur" meta="Lager zählen, unabhängig vom Anlass: Beutel, Zukauf und Rohware pro Lagerort" actions={<Button variant="primary" href="/scannen/inventur/" ariaLabel="Inventur öffnen">Öffnen</Button>} />
       </main>
     );
   }

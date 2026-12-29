@@ -1034,6 +1034,7 @@ export type Database = {
           einheit: string | null
           gebinde_g: number | null
           id: string
+          lagerort_id: string | null
           lieferant_id: string | null
           name: string
           preisquelle: string | null
@@ -1047,6 +1048,7 @@ export type Database = {
           einheit?: string | null
           gebinde_g?: number | null
           id?: string
+          lagerort_id?: string | null
           lieferant_id?: string | null
           name: string
           preisquelle?: string | null
@@ -1059,6 +1061,7 @@ export type Database = {
           einheit?: string | null
           gebinde_g?: number | null
           id?: string
+          lagerort_id?: string | null
           lieferant_id?: string | null
           name?: string
           preisquelle?: string | null
@@ -1066,6 +1069,13 @@ export type Database = {
           verlust_pct?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "artikel_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "artikel_lieferant_id_fkey"
             columns: ["lieferant_id"]
@@ -2352,6 +2362,266 @@ export type Database = {
           quelle?: string
         }
         Relationships: []
+      }
+      inventur: {
+        Row: {
+          gebucht_am: string | null
+          gebucht_von: string | null
+          gestartet_am: string
+          gestartet_von: string | null
+          id: string
+          name: string
+          stichtag: string
+          verworfen_am: string | null
+          verworfen_von: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          gebucht_am?: string | null
+          gebucht_von?: string | null
+          gestartet_am?: string
+          gestartet_von?: string | null
+          id?: string
+          name: string
+          stichtag: string
+          verworfen_am?: string | null
+          verworfen_von?: string | null
+        }
+        Update: {
+          gebucht_am?: string | null
+          gebucht_von?: string | null
+          gestartet_am?: string
+          gestartet_von?: string | null
+          id?: string
+          name?: string
+          stichtag?: string
+          verworfen_am?: string | null
+          verworfen_von?: string | null
+        }
+        Relationships: []
+      }
+      inventur_beutel: {
+        Row: {
+          gescannt_am: string
+          gescannt_von: string | null
+          inventur_id: string
+          lagereinheit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          gescannt_am?: string
+          gescannt_von?: string | null
+          inventur_id: string
+          lagereinheit_id: string
+        }
+        Update: {
+          gescannt_am?: string
+          gescannt_von?: string | null
+          inventur_id?: string
+          lagereinheit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_beutel_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_beutel_lagereinheit_id_fkey"
+            columns: ["lagereinheit_id"]
+            isOneToOne: false
+            referencedRelation: "lagereinheit"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventur_position: {
+        Row: {
+          abgelaufen: number | null
+          art: string
+          artikel_id: string | null
+          bezeichnung: string
+          code: string | null
+          einheit: string
+          fehlt: number | null
+          gefunden: number | null
+          gezaehlt: number | null
+          gruppe: string | null
+          herleitung: string | null
+          id: string
+          inhalt: number | null
+          inventur_id: string
+          menge: number | null
+          ohne_etikett: number | null
+          orte: string | null
+          preis: number | null
+          produkt_id: string | null
+          soll: number | null
+          status: string
+          wert: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          abgelaufen?: number | null
+          art: string
+          artikel_id?: string | null
+          bezeichnung: string
+          code?: string | null
+          einheit: string
+          fehlt?: number | null
+          gefunden?: number | null
+          gezaehlt?: number | null
+          gruppe?: string | null
+          herleitung?: string | null
+          id?: string
+          inhalt?: number | null
+          inventur_id: string
+          menge?: number | null
+          ohne_etikett?: number | null
+          orte?: string | null
+          preis?: number | null
+          produkt_id?: string | null
+          soll?: number | null
+          status: string
+          wert?: number | null
+        }
+        Update: {
+          abgelaufen?: number | null
+          art?: string
+          artikel_id?: string | null
+          bezeichnung?: string
+          code?: string | null
+          einheit?: string
+          fehlt?: number | null
+          gefunden?: number | null
+          gezaehlt?: number | null
+          gruppe?: string | null
+          herleitung?: string | null
+          id?: string
+          inhalt?: number | null
+          inventur_id?: string
+          menge?: number | null
+          ohne_etikett?: number | null
+          orte?: string | null
+          preis?: number | null
+          produkt_id?: string | null
+          soll?: number | null
+          status?: string
+          wert?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "produkt"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventur_zaehlung: {
+        Row: {
+          anzahl: number
+          artikel_id: string | null
+          bezeichnung: string
+          einheit: string
+          gezaehlt_am: string
+          gezaehlt_von: string | null
+          id: string
+          inhalt: number
+          inventur_id: string
+          koch_id: string | null
+          lagerort_id: string
+          menge: number | null
+          produkt_id: string | null
+          soll: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          anzahl: number
+          artikel_id?: string | null
+          bezeichnung: string
+          einheit: string
+          gezaehlt_am?: string
+          gezaehlt_von?: string | null
+          id?: string
+          inhalt?: number
+          inventur_id: string
+          koch_id?: string | null
+          lagerort_id: string
+          menge?: never | null
+          produkt_id?: string | null
+          soll?: number | null
+        }
+        Update: {
+          anzahl?: number
+          artikel_id?: string | null
+          bezeichnung?: string
+          einheit?: string
+          gezaehlt_am?: string
+          gezaehlt_von?: string | null
+          id?: string
+          inhalt?: number
+          inventur_id?: string
+          koch_id?: string | null
+          lagerort_id?: string
+          menge?: never | null
+          produkt_id?: string | null
+          soll?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_zaehlung_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_koch_id_fkey"
+            columns: ["koch_id"]
+            isOneToOne: false
+            referencedRelation: "koch"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "produkt"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       karte: {
         Row: {
@@ -9951,6 +10221,68 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      inventur_beutel_stand: {
+        Row: {
+          abgelaufen: number | null
+          bewegt: boolean | null
+          einheit: string | null
+          fehlt: number | null
+          fruehestes_datum: string | null
+          gefunden: number | null
+          gezaehlt: number | null
+          groesse_pruefen: boolean | null
+          inhalt: number | null
+          inventur_id: string | null
+          kategorie: string | null
+          lagerort_id: string | null
+          ohne_etikett: number | null
+          orte: string | null
+          produkt: string | null
+          produkt_code: string | null
+          produkt_id: string | null
+          sicher: number | null
+          soll: number | null
+          status: string | null
+        }
+        Relationships: []
+      }
+      inventur_liste: {
+        Row: {
+          abgelaufen: number | null
+          art: string | null
+          artikel_id: string | null
+          bezeichnung: string | null
+          code: string | null
+          einheit: string | null
+          fehlt: number | null
+          gefunden: number | null
+          gezaehlt: number | null
+          gruppe: string | null
+          herleitung: string | null
+          inhalt: number | null
+          inventur_id: string | null
+          menge: number | null
+          ohne_etikett: number | null
+          orte: string | null
+          preis: number | null
+          produkt_id: string | null
+          soll: number | null
+          status: string | null
+          wert: number | null
+        }
+        Relationships: []
+      }
+      inventur_summe: {
+        Row: {
+          art: string | null
+          gezaehlt: number | null
+          inventur_id: string | null
+          ohne_preis: number | null
+          positionen: number | null
+          wert: number | null
+        }
+        Relationships: []
+      }
       karte_uebersicht: {
         Row: {
           anlass: string | null
@@ -15304,6 +15636,81 @@ export type Database = {
           saison_id: string
           welle_nr: number
         }[]
+      }
+      inventur_beutel_scannen: {
+        Args: {
+          p_inventur: string
+          p_seriennummer: string
+        }
+        Returns: Json
+      }
+      inventur_buchen: {
+        Args: {
+          p_inventur: string
+        }
+        Returns: Json
+      }
+      inventur_groesse_korrigieren: {
+        Args: {
+          p_alt: number
+          p_einheit: string
+          p_inventur: string
+          p_neu: number
+          p_produkt: string
+        }
+        Returns: number
+      }
+      inventur_offen: {
+        Args: {
+          p_inventur: string
+        }
+        Returns: undefined
+      }
+      inventur_starten: {
+        Args: {
+          p_stichtag: string
+        }
+        Returns: string
+      }
+      inventur_verwerfen: {
+        Args: {
+          p_inventur: string
+        }
+        Returns: undefined
+      }
+      inventur_zaehlen: {
+        Args: {
+          p_anzahl: number
+          p_einheit: string
+          p_inhalt: number
+          p_inventur: string
+          p_koch?: string
+          p_lagerort: string
+          p_produkt: string
+          p_zeitpunkt?: string
+        }
+        Returns: undefined
+      }
+      inventur_zaehlung_loeschen: {
+        Args: {
+          p_id: string
+        }
+        Returns: undefined
+      }
+      inventur_zukauf_zaehlen: {
+        Args: {
+          p_anzahl: number
+          p_artikel: string
+          p_bezeichnung: string
+          p_einheit: string
+          p_id: string
+          p_inhalt?: number
+          p_inventur: string
+          p_koch?: string
+          p_lagerort: string
+          p_zeitpunkt?: string
+        }
+        Returns: undefined
       }
       ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_kueche: { Args: Record<PropertyKey, never>; Returns: boolean }
