@@ -1,6 +1,7 @@
 -- Inventur in der Scan-App (Entscheid Dominik 29.12.2026: Beutel, Zukauf und Rohware zusammen, mit Warenwert).
 -- Gezählt wird pro Lagerort und Produkt; gescannt nur, wo die Zahl nicht stimmt. Der Bestand ändert sich erst mit
--- inventur_buchen. Was nicht gezählt wurde, bleibt unverändert.
+-- inventur_buchen. Was nicht gezählt wurde, bleibt unverändert,
+-- auch wenn ein Teil an einem anderen Ort gezählt ist und der übliche Lagerort noch fehlt.
 --   * inventur: eine Inventur; höchstens eine ist offen.
 --   * inventur_zaehlung: Zählungen. Beutel: eine Zeile pro Ort, Produkt und Beutelgrösse. Zukauf: beliebig viele Zeilen.
 --   * inventur_beutel: gescannte Beutel. Im Bestand = «sicher da» (wird nicht ausgebucht), sonst = wieder gefunden.
@@ -113,7 +114,7 @@ with offen as (
 ), zaehlung as (
   select z.inventur_id, z.produkt_id, z.einheit, z.inhalt, sum(z.anzahl)::int as gezaehlt, min(z.gezaehlt_am) as seit,
          (array_agg(z.soll order by z.gezaehlt_am desc, z.id))[1] as soll,
-         string_agg(k.name || ': ' || trim_scale(z.anzahl), ', ' order by k.reihenfolge, k.name) as orte
+         string_agg(k.name || ': ' || trim_scale(z.anzahl), ', ' order by k.reihenfolge, k.name) as orte, array_agg(z.lagerort_id) as ort_ids
   from offen o join inventur_zaehlung z on z.inventur_id = o.id join kuehlstelle k on k.id = z.lagerort_id
   where z.produkt_id is not null group by 1, 2, 3, 4
 ), scan as (
@@ -126,23 +127,28 @@ with offen as (
   union select inventur_id, produkt_id, einheit, inhalt from zaehlung
   union select inventur_id, produkt_id, einheit, inhalt from scan
 ), rechnung as (
-  select s.*, coalesce(z.soll, b.beutel, 0) as soll, z.gezaehlt, coalesce(x.sicher, 0) as sicher, coalesce(x.gefunden, 0) as gefunden,
-         coalesce(b.abgelaufen, 0) as abgelaufen, b.fruehestes_datum, z.orte, z.seit,
-         case when z.gezaehlt is not null then greatest(coalesce(z.soll, 0) + coalesce(x.gefunden, 0) - z.gezaehlt, 0) end as fehlt,
-         case when z.gezaehlt is not null then greatest(z.gezaehlt - coalesce(z.soll, 0) - coalesce(x.gefunden, 0), 0) end as ohne_etikett
+  select s.*, p.nr, p.name, p.kategorie, p.lagerort_id, coalesce(z.soll, b.beutel, 0) as soll, z.gezaehlt, coalesce(x.sicher, 0) as sicher,
+         coalesce(x.gefunden, 0) as gefunden, coalesce(b.abgelaufen, 0) as abgelaufen, b.fruehestes_datum, z.orte, z.seit,
+         coalesce(z.soll, 0) + coalesce(x.gefunden, 0) as erwartet,
+         coalesce(p.lagerort_id <> all (z.ort_ids) and z.gezaehlt < z.soll + coalesce(x.gefunden, 0), false) as unvollstaendig
   from schluessel s
+  join produkt p on p.id = s.produkt_id
   left join bestand b using (inventur_id, produkt_id, einheit, inhalt)
   left join zaehlung z using (inventur_id, produkt_id, einheit, inhalt)
   left join scan x using (inventur_id, produkt_id, einheit, inhalt)
+), differenz as (
+  select r.*, case when r.gezaehlt is not null and not r.unvollstaendig then greatest(r.erwartet - r.gezaehlt, 0) end as fehlt,
+         case when r.gezaehlt is not null then greatest(r.gezaehlt - r.erwartet, 0) end as ohne_etikett
+  from rechnung r
 )
-select r.inventur_id, r.produkt_id, 'P' || lpad(p.nr::text, 4, '0') as produkt_code, p.name as produkt, p.kategorie, r.einheit, r.inhalt,
-       p.lagerort_id, r.soll, r.gezaehlt, r.sicher, r.gefunden, r.fehlt, r.ohne_etikett, r.abgelaufen, r.fruehestes_datum, r.orte,
-       case when r.gezaehlt is null then 'nicht_gezaehlt' when r.fehlt > 0 then 'weniger' when r.ohne_etikett > 0 then 'mehr' else 'stimmt' end as status,
+select r.inventur_id, r.produkt_id, 'P' || lpad(r.nr::text, 4, '0') as produkt_code, r.name as produkt, r.kategorie, r.einheit, r.inhalt,
+       r.lagerort_id, r.soll, r.gezaehlt, r.sicher, r.gefunden, r.fehlt, r.ohne_etikett, r.abgelaufen, r.fruehestes_datum, r.orte,
+       case when r.gezaehlt is null then 'nicht_gezaehlt' when r.unvollstaendig then 'unvollstaendig' when r.fehlt > 0 then 'weniger' when r.ohne_etikett > 0 then 'mehr' else 'stimmt' end as status,
        (r.einheit in ('kg', 'l') and r.inhalt > 25) as groesse_pruefen,
        coalesce(exists (select 1 from lagerbewegung l join lagereinheit e on e.id = l.lagereinheit_id join charge c on c.id = e.charge_id
                         where c.produkt_id = r.produkt_id and e.einheit = r.einheit and e.menge = r.inhalt and l.zeitpunkt > r.seit), false) as bewegt
-from rechnung r join produkt p on p.id = r.produkt_id;
-comment on view public.inventur_beutel_stand is 'Offene Inventur, Beutel: Soll (Bestand beim Zählen), gezählt, gescannt, Differenz. fehlt = Soll + wieder gefundene − gezählt; ohne_etikett = gezählt − Soll − gefunden.';
+from differenz r;
+comment on view public.inventur_beutel_stand is 'Offene Inventur, Beutel: Soll (Bestand beim Zählen), gezählt, gescannt, Differenz. fehlt = Soll + wieder gefundene − gezählt; ohne_etikett = gezählt − Soll − gefunden. unvollstaendig = weniger als erwartet, aber am üblichen Lagerort nicht gezählt: wird beim Buchen nicht ausgebucht.';
 
 -- Inventarliste der offenen Inventur mit Warenwert. Preise liest nur, wer Preise sehen darf (RLS der Preistabellen).
 create view public.inventur_liste with (security_invoker = true) as
@@ -151,9 +157,9 @@ select b.inventur_id, 'beutel'::text as art, b.produkt_id, null::uuid as artikel
        m.menge, w.preis, round(m.menge * w.preis, 2) as wert,
        case when b.gezaehlt is null then 'nicht gezählt'
             else concat_ws(' ', b.gezaehlt || case when a.rest > 0 then ' − ' || a.rest || ' abgelaufen' else '' end || ' Beutel ×', trim_scale(b.inhalt), b.einheit,
-                 '=', trim_scale(m.menge), b.einheit) || coalesce(' × CHF ' || round(w.preis, 2) || ' (Warenkosten Rezept)', '; [Preis]') end as herleitung
+                 '=', trim_scale(m.menge), b.einheit) || coalesce(' × CHF ' || round(w.preis, 2) || ' (Warenkosten Rezept)', '; [Preis]') || case when b.status = 'unvollstaendig' then '; üblicher Lagerort nicht gezählt' else '' end end as herleitung
 from inventur_beutel_stand b
-cross join lateral (select greatest(b.abgelaufen - coalesce(b.fehlt, 0), 0) as rest) a
+cross join lateral (select case when b.status = 'unvollstaendig' then 0 else greatest(b.abgelaufen - coalesce(b.fehlt, 0), 0) end as rest) a
 cross join lateral (select case when b.gezaehlt is not null then greatest(b.gezaehlt - a.rest, 0) * b.inhalt end as menge) m
 left join lateral (
   select r.chf_pro_kg as preis from komponente k join rezept_warenkosten r on r.rezept_id = k.rezept_id
@@ -369,7 +375,7 @@ begin
   with aus as (
     update lagereinheit e set zustand = 'entsorgt' from charge c
     where c.id = e.charge_id and e.zustand = 'im_lager' and coalesce(e.verbrauchen_bis_neu, c.verbrauchen_bis) < v_heute
-      and exists (select 1 from inventur_position p where p.inventur_id = p_inventur and p.art = 'beutel' and p.gezaehlt is not null
+      and exists (select 1 from inventur_position p where p.inventur_id = p_inventur and p.art = 'beutel' and p.gezaehlt is not null and p.status <> 'unvollstaendig'
                     and p.produkt_id = c.produkt_id and p.einheit = e.einheit and p.inhalt = e.menge)
     returning e.id
   ), druck as (

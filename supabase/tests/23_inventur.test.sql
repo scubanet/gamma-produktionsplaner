@@ -3,9 +3,10 @@
 --   Suppe 2 × 1 l: gezählt 4, ein ausgebuchter Beutel gescannt → 1 zurück, 1 ohne Etikett. Danach 3 im Lager
 --   Gratin 1 × 1 kg: nicht gezählt → bleibt. Butter 3 × 1 kg, 1 abgelaufen: gezählt 3 → 2 kg, abgelaufener entsorgt
 --   Rolle 2 × 300 kg statt 0.3 kg: korrigiert, gezählt 2 → 0.6 kg
+--   Jus 2 × 1 l, üblicher Ort A: nur in B 1 gezählt → unvollständig, bleibt
 --   Zukauf: Öl 3 × 5 + 1.2 = 16.2 l × CHF 4.50 = 72.90; Mehl 2.5 Sack ohne Artikel → kein Preis
 begin;
-select plan(30);
+select plan(32);
 
 insert into auth.users (id) values ('00000000-0000-4000-b230-000000000001'), ('00000000-0000-4000-b230-000000000002');
 insert into app_admin (user_id) values ('00000000-0000-4000-b230-000000000001');
@@ -25,16 +26,16 @@ insert into zutat (gruppe_id, artikel_id, bezeichnung, menge_g, reihenfolge) val
   ('00000000-0000-4000-b230-000000000052', '00000000-0000-4000-b230-000000000042', 'Test Tomate', 500, 1);
 insert into produkt (id, nr, name, kategorie)
   select ('00000000-0000-4000-b230-00000000010' || n)::uuid, 99960 + n, name, 'Test'
-  from (values (1, 'Test Inventur Sauce'), (2, 'Test Inventur Suppe'), (3, 'Test Inventur Gratin'), (4, 'Test Inventur Butter'), (5, 'Test Inventur Rolle')) x(n, name);
+  from (values (1, 'Test Inventur Sauce'), (2, 'Test Inventur Suppe'), (3, 'Test Inventur Gratin'), (4, 'Test Inventur Butter'), (5, 'Test Inventur Rolle'), (6, 'Test Inventur Jus')) x(n, name);
 insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name, produkt_id, rezept_id)
   select ('00000000-0000-4000-b230-00000000020' || n)::uuid, '00000000-0000-4000-b230-000000000003', 'Test', n, 'Test Inventur ' || n,
          ('00000000-0000-4000-b230-00000000010' || n)::uuid, case when n = 1 then '00000000-0000-4000-b230-000000000051'::uuid end
-  from generate_series(1, 5) n;
+  from generate_series(1, 6) n;
 insert into charge (id, produkt_id, komponente_id, produziert_am, haltbarkeit_tage, verbrauchen_bis)
   select ('00000000-0000-4000-b230-0000000003' || nr)::uuid, ('00000000-0000-4000-b230-00000000010' || n)::uuid, ('00000000-0000-4000-b230-00000000020' || n)::uuid, von, 30, bis
   from (values ('11', 1, date '2026-01-01', date '2090-01-01'), ('12', 1, '2026-01-02', '2090-02-01'), ('13', 1, '2026-01-03', '2090-03-01'),
                ('21', 2, '2026-01-01', '2090-01-01'), ('31', 3, '2026-01-01', '2090-01-01'),
-               ('41', 4, '2026-01-01', '2090-01-01'), ('42', 4, '2025-01-01', '2025-02-01'), ('51', 5, '2026-01-01', '2090-01-01')) x(nr, n, von, bis);
+               ('41', 4, '2026-01-01', '2090-01-01'), ('42', 4, '2025-01-01', '2025-02-01'), ('51', 5, '2026-01-01', '2090-01-01'), ('61', 6, '2025-01-01', '2025-02-01')) x(nr, n, von, bis);
 insert into lagereinheit (charge_id, seriennummer, laufnummer, menge, einheit, zustand)
   select ('00000000-0000-4000-b230-0000000003' || nr)::uuid, serie, lauf, menge, einheit, zustand
   from (values ('11', 'TESTNVA2', 1, 2, 'kg', 'im_lager'), ('11', 'TESTNVB2', 2, 2, 'kg', 'im_lager'), ('12', 'TESTNVC2', 1, 2, 'kg', 'im_lager'),
@@ -42,7 +43,7 @@ insert into lagereinheit (charge_id, seriennummer, laufnummer, menge, einheit, z
                ('21', 'TESTNVF2', 1, 1, 'l', 'im_lager'), ('21', 'TESTNVG2', 2, 1, 'l', 'im_lager'), ('21', 'TESTNVH2', 3, 1, 'l', 'verbraucht'), ('21', 'TESTNVJ2', 4, 1, 'l', 'in_kiste'),
                ('31', 'TESTNVK2', 1, 1, 'kg', 'im_lager'),
                ('41', 'TESTNVM2', 1, 1, 'kg', 'im_lager'), ('41', 'TESTNVN2', 2, 1, 'kg', 'im_lager'), ('42', 'TESTNVP2', 1, 1, 'kg', 'im_lager'),
-               ('51', 'TESTNVQ2', 1, 300, 'kg', 'im_lager'), ('51', 'TESTNVR2', 2, 300, 'kg', 'im_lager')) x(nr, serie, lauf, menge, einheit, zustand);
+               ('51', 'TESTNVQ2', 1, 300, 'kg', 'im_lager'), ('51', 'TESTNVR2', 2, 300, 'kg', 'im_lager'), ('61', 'TESTNVS2', 1, 1, 'l', 'im_lager'), ('61', 'TESTNVT2', 2, 1, 'l', 'im_lager')) x(nr, serie, lauf, menge, einheit, zustand);
 
 create function pg_temp.p(n integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-b230-00000000010' || n)::uuid $$;
 create function pg_temp.ort(b text) returns uuid language sql immutable as $$ select ('00000000-0000-4000-b230-0000000000' || case b when 'A' then '11' else '12' end)::uuid $$;
@@ -75,6 +76,9 @@ select is(pg_temp.st(2), 'mehr/2/4/0/1', 'Davon einer ohne Etikett');
 select inventur_zaehlen(pg_temp.inv(), pg_temp.ort('A'), pg_temp.p(4), 'kg', 1, 3);
 select inventur_zaehlen(pg_temp.inv(), pg_temp.ort('A'), pg_temp.p(5), 'kg', 300, 2);
 select is((select groesse_pruefen from inventur_beutel_stand where produkt_id = pg_temp.p(5)), true, '300 kg pro Beutel fallen auf');
+update produkt set lagerort_id = pg_temp.ort('A') where id = pg_temp.p(6);
+select inventur_zaehlen(pg_temp.inv(), pg_temp.ort('B'), pg_temp.p(6), 'l', 1, 1);
+select is(pg_temp.st(6), 'unvollstaendig/2/1/-/0', 'Üblicher Lagerort nicht gezählt: keine Fehlmenge');
 select is(pg_temp.st(3), 'nicht_gezaehlt/1/-/-/-', 'Gratin nicht gezählt');
 
 select inventur_zukauf_zaehlen('00000000-0000-4000-b230-000000000901', pg_temp.inv(), pg_temp.ort('A'), '00000000-0000-4000-b230-000000000041', null, null, 3, 5);
@@ -94,6 +98,7 @@ select is((select a from ergebnis), '{"zurueck": 1, "fehlt": 2, "abgelaufen": 1,
 select is(pg_temp.lager(1), 'A2,D2,E2', 'Sauce: gescannter ältester bleibt, die zwei nächstältesten sind weg');
 select is(pg_temp.lager(2), 'F2,G2,H2', 'Suppe: gefundener Beutel ist zurück');
 select is(pg_temp.lager(3), 'K2', 'Nicht Gezähltes bleibt');
+select is(pg_temp.lager(6), 'S2,T2', 'Unvollständig Gezähltes bleibt ganz im Lager');
 select is(pg_temp.lager(4), 'M2,N2', 'Abgelaufener Beutel ist entsorgt');
 select is((select trim_scale(menge) || '/' || trim_scale(wert) from inventur_position where inventur_id = (select id from ergebnis) and produkt_id = pg_temp.p(1)), '6/30', 'Sauce: 6 kg zu CHF 5');
 select is((select trim_scale(menge)::text from inventur_position where inventur_id = (select id from ergebnis) and produkt_id = pg_temp.p(4)), '2', 'Butter: ohne den abgelaufenen');
