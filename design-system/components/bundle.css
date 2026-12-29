@@ -290,10 +290,11 @@
 .pl-stand__zahlen { font-weight: 400; }
 .pl-stand__nicht { display: block; }
 /* Schon eingeplant (Vorausplanung): ganze Zeile in der Farbe des Status, ganz = ok, teilweise = warn; dazu immer eine StatusPill, nie nur Farbe. */
-.pl-geplant--ganz { --geplant-bg: var(--status-ok-bg); --geplant-ink: var(--status-ok-ink); }
-.pl-geplant--teil { --geplant-bg: var(--status-warn-bg); --geplant-ink: var(--status-warn-ink); }
-.pl-stand.pl-geplant > summary, .pl-list-row.pl-geplant { padding-left: var(--space-3); padding-right: var(--space-3); background: var(--geplant-bg); color: var(--geplant-ink); box-shadow: inset 4px 0 0 var(--geplant-ink); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.pl-stand.pl-geplant--ganz > summary, .pl-list-row.pl-geplant--ganz { background: var(--status-ok-bg); color: var(--status-ok-ink); box-shadow: inset 4px 0 0 var(--status-ok-ink); }
+.pl-stand.pl-geplant--teil > summary, .pl-list-row.pl-geplant--teil { background: var(--status-warn-bg); color: var(--status-warn-ink); box-shadow: inset 4px 0 0 var(--status-warn-ink); }
+.pl-stand.pl-geplant > summary, .pl-list-row.pl-geplant { padding-left: var(--space-3); padding-right: var(--space-3); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .pl-stand.pl-geplant > summary :is(.pl-small, .pl-muted), .pl-list-row.pl-geplant :is(.pl-small, .pl-muted) { color: inherit; }
+@media screen and (max-width: 720px) { .pl-list-row.pl-geplant { flex-wrap: wrap; } .pl-list-row.pl-geplant .pl-list-row__titel { flex-basis: 100%; } }
 .pl-geplant .pl-pill:is(.pl-pill--ok, .pl-pill--warn) { background: var(--surface); color: var(--ink); }
 @media screen and (max-width: 720px) { .pl-stand__kopf { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } }
 @media print { .pl-split { display: block; } .pl-split__detail { display: none; } }

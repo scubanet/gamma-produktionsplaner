@@ -73,7 +73,7 @@ const menge = (n: number | null, einheit: string | null) => formatMengeLesbar(n,
 
 /** Schild «eingeplant» bzw. «teilweise eingeplant» mit Menge. */
 function GeplantPill({ stand, geplant, offen, einheit, am }: { stand: string | null; geplant: number | null; offen: number | null; einheit: string | null; am?: string | null }) {
-  if (stand === "eingeplant") return <StatusPill status="ok">{am ? `Eingeplant bis ${tagText(am)}` : "Eingeplant"}</StatusPill>;
+  if (stand === "eingeplant") return <StatusPill status="ok">{am ? `Eingeplant am ${tagText(am)}` : "Eingeplant"}</StatusPill>;
   return <StatusPill status="warn">{`Teilweise eingeplant: ${menge(geplant, einheit)}, offen ${menge(offen, einheit)}`}</StatusPill>;
 }
 
