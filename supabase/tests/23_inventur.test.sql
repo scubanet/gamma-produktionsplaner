@@ -90,7 +90,7 @@ select throws_ok($$select inventur_buchen(pg_temp.inv())$$, '42501', null, 'Buch
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-b230-000000000001","role":"authenticated"}', true);
 select is(inventur_groesse_korrigieren(pg_temp.inv(), pg_temp.p(5), 'kg', 300, 0.3), 2, 'Beutelgewicht korrigiert, 2 Beutel');
 select is(pg_temp.st(5), 'stimmt/2/2/0/0', 'Die Zählung geht mit der neuen Grösse mit');
-select is((select menge || '/' || preis || '/' || wert from inventur_liste where bezeichnung = 'Test Öl'), '16.2/4.5/72.90', 'Öl: 3 × 5 + 1.2 l zu CHF 4.50, doppelt gesendet zählt einmal');
+select is((select trim_scale(menge) || '/' || trim_scale(preis) || '/' || trim_scale(wert) from inventur_liste where bezeichnung = 'Test Öl'), '16.2/4.5/72.9', 'Öl: 3 × 5 + 1.2 l zu CHF 4.50, doppelt gesendet zählt einmal');
 select is((select orte from inventur_liste where bezeichnung = 'Test Öl'), 'Test Ort A: 15, Test Ort B: 1.2', 'Öl: Menge pro Ort');
 
 create temp table ergebnis on commit drop as select pg_temp.inv() as id, inventur_buchen(pg_temp.inv()) as a;
