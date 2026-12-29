@@ -175,8 +175,16 @@ left join artikel_mit_preis a on a.id = z.artikel_id
 left join lieferant l on l.id = a.lieferant_id;
 comment on view public.inventur_liste is 'Inventarliste der offenen Inventur: Beutel (Warenkosten aus dem Rezept) und Zukauf (Preisliste). Fehlt ein Preis, bleiben Preis und Wert leer. Nach dem Buchen steht dasselbe in inventur_position.';
 
-grant select on public.inventur_beutel_stand, public.inventur_liste to authenticated;
-revoke all on public.inventur_beutel_stand, public.inventur_liste from anon;
+-- Summen der Inventarliste pro Inventur und Art, offen oder gebucht; ohne_preis sagt, wie vollständig der Warenwert ist.
+create view public.inventur_summe with (security_invoker = true) as
+select x.inventur_id, x.art, count(*)::int as positionen, (count(*) filter (where x.menge is not null))::int as gezaehlt,
+       (count(*) filter (where x.menge > 0 and x.preis is null))::int as ohne_preis, sum(x.wert) as wert
+from (select inventur_id, art, menge, preis, wert from inventur_liste union all select inventur_id, art, menge, preis, wert from inventur_position) x
+group by 1, 2;
+comment on view public.inventur_summe is 'Warenwert der Inventur pro Art: Summe der Positionen mit Preis, dazu die Zahl der gezählten Positionen ohne Preis.';
+
+grant select on public.inventur_beutel_stand, public.inventur_liste, public.inventur_summe to authenticated;
+revoke all on public.inventur_beutel_stand, public.inventur_liste, public.inventur_summe from anon;
 
 -- Sperrt die offene Inventur gegen gleichzeitiges Buchen und prüft die Anmeldung.
 create function public.inventur_offen(p_inventur uuid) returns void

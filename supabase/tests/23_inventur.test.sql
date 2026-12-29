@@ -5,7 +5,7 @@
 --   Rolle 2 × 300 kg statt 0.3 kg: korrigiert, gezählt 2 → 0.6 kg
 --   Zukauf: Öl 3 × 5 + 1.2 = 16.2 l × CHF 4.50 = 72.90; Mehl 2.5 Sack ohne Artikel → kein Preis
 begin;
-select plan(29);
+select plan(30);
 
 insert into auth.users (id) values ('00000000-0000-4000-b230-000000000001'), ('00000000-0000-4000-b230-000000000002');
 insert into app_admin (user_id) values ('00000000-0000-4000-b230-000000000001');
@@ -98,6 +98,7 @@ select is(pg_temp.lager(4), 'M2,N2', 'Abgelaufener Beutel ist entsorgt');
 select is((select trim_scale(menge) || '/' || trim_scale(wert) from inventur_position where inventur_id = (select id from ergebnis) and produkt_id = pg_temp.p(1)), '6/30', 'Sauce: 6 kg zu CHF 5');
 select is((select trim_scale(menge)::text from inventur_position where inventur_id = (select id from ergebnis) and produkt_id = pg_temp.p(4)), '2', 'Butter: ohne den abgelaufenen');
 select is((select menge || '/' || coalesce(wert::text, 'offen') from inventur_position where inventur_id = (select id from ergebnis) and bezeichnung = 'Test Mehl'), '2.5/offen', 'Ohne Preis bleibt der Wert offen');
+select is((select positionen || '/' || gezaehlt || '/' || ohne_preis || '/' || wert from inventur_summe where inventur_id = (select id from ergebnis) and art = 'zukauf'), '2/2/1/72.90', 'Summe Zukauf: Öl CHF 72.90, Mehl ohne Preis');
 select throws_ok(format('select inventur_buchen(%L)', (select id from ergebnis)), '23514', null, 'Zweimal buchen geht nicht');
 select throws_ok(format('select inventur_zaehlen(%L, pg_temp.ort(''A''), pg_temp.p(1), ''kg'', 2, 1)', (select id from ergebnis)), '23514', null, 'Nach dem Buchen wird nicht mehr gezählt');
 
