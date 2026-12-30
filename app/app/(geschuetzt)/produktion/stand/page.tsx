@@ -3,8 +3,8 @@
 // Stand pro Anlass (Wunsch Dominik 10.12.2026): pro Anlass auf einen Blick, was produziert ist und was noch produziert
 // werden muss. Zahlen und Herleitung aus den Views anlass_produktionsstand(_summe); abgehakt wird weiter im Küchenpass.
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EmptyState, Notice, SegmentedControl, Skeleton, StatusPill } from "@/lib/planer";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge } from "@/lib/format";
@@ -15,9 +15,31 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, standDetail, standKopf, summeOhne,
-  type GerichtZeile, type StandSumme, type StandZeile,
+  anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nachAnlass, nichtProduziertText, passHref, produktSuchen, SORTIERUNGEN, sortieren, sortierungLesen, standDetail, standKopf, summeOhne,
+  type GerichtZeile, type Gruppe, type Sortierung, type StandSumme, type StandZeile,
 } from "@/lib/anlass-stand";
+
+const SORTIERUNG_SPEICHER = "gamma.stand.sortierung";
+const GLIEDERUNG_SPEICHER = "gamma.stand.gliederung";
+type Gliederung = "stand" | "liste";
+
+const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
+
+// Sortierung und Gliederung bleiben pro Gerät. Beim statischen Vorrendern gibt es kein window: dann gilt die Vorgabe.
+function gemerkt(schluessel: string): string | null {
+  try {
+    return window.localStorage.getItem(schluessel);
+  } catch {
+    return null;
+  }
+}
+function merken(schluessel: string, w: string) {
+  try {
+    window.localStorage.setItem(schluessel, w);
+  } catch {
+    // Ohne Speicher gilt die Wahl bis zum Neuladen.
+  }
+}
 
 type Daten = { summen: StandSumme[]; zeilen: Map<string, StandZeile[]>; gerichte: Map<string, string[]> };
 
@@ -69,6 +91,14 @@ export default function StandProAnlass() {
   // Aufgeklappte Anlässe bleiben nach dem Neuladen offen.
   const [offen, setOffen] = useState<Set<string>>(new Set());
 
+  const [sortierung, setSortierung] = useState<Sortierung>(() => sortierungLesen(gemerkt(SORTIERUNG_SPEICHER)));
+  const [gliederung, setGliederung] = useState<Gliederung>(() => (gemerkt(GLIEDERUNG_SPEICHER) === "liste" ? "liste" : "stand"));
+  const [suche, setSuche] = useState("");
+  // Bei langen Listen bleibt das Tippen flüssig; die Treffer folgen kurz danach.
+  const gesucht = useDeferredValue(suche).trim();
+  // Während der Suche sind Anlässe mit Treffern offen; hier stehen die von Hand zugeklappten.
+  const [zu, setZu] = useState<Set<string>>(new Set());
+
   const neuLaden = useCallback(() => {
     laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, []);
@@ -94,6 +124,56 @@ export default function StandProAnlass() {
   }, [daten, pat, auswahl]);
   const anlaesse = useMemo(() => (sicht ? anlaesseFuer(sicht.summen, auswahl === "alle") : []), [sicht, auswahl]);
 
+  // Pro Anlass die gesuchten und sortierten Produkte; bei einer Suche nur Anlässe mit Treffern.
+  const liste = useMemo(() => {
+    if (!daten || !sicht) return [];
+    return anlaesse
+      .map((s) => ({ s, zeilen: sortieren(produktSuchen(sicht.zeilen.get(s.anlass_id!) ?? [], gesucht, daten.gerichte), sortierung, daten.gerichte) }))
+      .filter((x) => !gesucht || x.zeilen.length > 0);
+  }, [daten, sicht, anlaesse, gesucht, sortierung]);
+  const treffer = liste.reduce((n, x) => n + x.zeilen.length, 0);
+
+  const zeile = (z: StandZeile, s: StandSumme, g: Gruppe) => {
+    const h = planen ? einplanenHerkunft(z, s) : null;
+    const fuer = gerichteText(z, daten!.gerichte);
+    return (
+      <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
+        <span className="pl-list-row__titel">
+          {z.komponente ?? "[Komponente]"}
+          {fuer ? (
+            <>
+              <br />
+              <span className="pl-small">{fuer}</span>
+            </>
+          ) : null}
+          <br />
+          <span className="pl-small">{zeileText(z)}</span>
+          {haltbarkeitText(z) ? (
+            <>
+              <br />
+              <span className="pl-small pl-muted" title={z.haltbarkeit_herleitung ? `Haltbarkeit: ${z.haltbarkeit_herleitung}` : undefined}>
+                {haltbarkeitText(z)}
+              </span>
+            </>
+          ) : null}
+          {h && gliederung === "liste" ? (
+            <>
+              <br />
+              <StatusPill status={g.pill}>{g.titel}</StatusPill>
+            </>
+          ) : null}
+        </span>
+        {h ? (
+          <span className="pl-print-hide">
+            <Button onClick={() => setEinplanen({ z, h })} ariaLabel={`${z.komponente} auf einen Tag einplanen`}>Einplanen</Button>
+          </span>
+        ) : (
+          <StatusPill status={g.pill}>{g.titel}</StatusPill>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
       <header className="pl-head">
@@ -110,7 +190,7 @@ export default function StandProAnlass() {
 
       <p className="pl-lead">Was pro Anlass schon produziert ist und was noch produziert werden muss. Abgehakt wird im Küchenpass; hier kommt der Stand zusammen.</p>
 
-      <div className="pl-actions pl-print-hide">
+      <div className="pl-filter pl-print-hide">
         <SegmentedControl
           label="Anlässe"
           value={auswahl}
@@ -120,6 +200,40 @@ export default function StandProAnlass() {
             { value: "alle", label: "Alle, auch durchgeführte" },
           ]}
         />
+        <div className="pl-filter__zeile">
+          <TextField
+            id="stand-suche"
+            type="search"
+            label="Produkt suchen"
+            value={suche}
+            onChange={(e) => {
+              setSuche(wert(e));
+              setZu(new Set());
+            }}
+            placeholder="Name, Kategorie oder Gericht"
+          />
+          <Select
+            id="stand-sortierung"
+            label="Sortieren nach"
+            value={sortierung}
+            onChange={(v) => {
+              const w = sortierungLesen(v);
+              setSortierung(w);
+              merken(SORTIERUNG_SPEICHER, w);
+            }}
+            options={SORTIERUNGEN}
+          />
+          <SegmentedControl
+            label="Gliedern"
+            value={gliederung}
+            onChange={(v) => {
+              const w: Gliederung = v === "liste" ? "liste" : "stand";
+              setGliederung(w);
+              merken(GLIEDERUNG_SPEICHER, w);
+            }}
+            options={[{ value: "stand", label: "Nach Stand" }, { value: "liste", label: "Eine Liste" }]}
+          />
+        </div>
       </div>
 
       <PatisserieHinweis anzahl={sicht?.weg ?? 0} was={["Komponente", "Komponenten"]} />
@@ -131,19 +245,27 @@ export default function StandProAnlass() {
         <EmptyState title="Keine Anlässe mit Produktion" text="Sobald ein bestätigter Anlass Gerichte hat, steht er hier." />
       ) : null}
 
-      {anlaesse.map((s) => {
-        const gruppen = gruppieren(sicht?.zeilen.get(s.anlass_id!) ?? []);
+      {daten && gesucht && anlaesse.length ? (
+        <p className="pl-small" role="status">
+          {treffer
+            ? `${treffer} Treffer für «${gesucht}» in ${liste.length} ${liste.length === 1 ? "Anlass" : "Anlässen"}. Balken und Zahlen gelten für den ganzen Anlass.`
+            : `Kein Produkt für «${gesucht}»${auswahl === "kommend" ? " in den kommenden Anlässen" : ""}.`}
+        </p>
+      ) : null}
+
+      {liste.map(({ s, zeilen }) => {
+        const gruppen = gruppieren(zeilen);
         const nicht = nichtProduziertText(s);
         return (
           <details
             key={s.anlass_id}
             className="pl-details pl-stand"
-            open={offen.has(s.anlass_id!)}
+            open={gesucht ? !zu.has(s.anlass_id!) : offen.has(s.anlass_id!)}
             onToggle={(e) => {
               const auf = (e.currentTarget as HTMLDetailsElement).open;
-              setOffen((m) => {
+              (gesucht ? setZu : setOffen)((m) => {
                 const n = new Set(m);
-                if (auf) n.add(s.anlass_id!);
+                if (gesucht ? !auf : auf) n.add(s.anlass_id!);
                 else n.delete(s.anlass_id!);
                 return n;
               });
@@ -170,47 +292,19 @@ export default function StandProAnlass() {
                 {s.produktion === "wellen" ? " · Produziert wird in den Wellen der Saison; ein Produkt gilt als produziert, wenn alle Wellen für diesen Anlass abgehakt sind." : null}
               </p>
               {s.herleitung ? <p className="pl-small pl-muted">Herleitung: {s.herleitung}</p> : null}
-              {gruppen.map((g) => (
-                <section key={g.stand}>
-                  <h3 className="pl-section-title">
-                    {g.titel} <span className="pl-mono pl-small">{g.zeilen.length}</span>
-                  </h3>
-                  {g.zeilen.map((z) => {
-                    const h = planen ? einplanenHerkunft(z, s) : null;
-                    const fuer = gerichteText(z, daten!.gerichte);
-                    return (
-                      <div key={`${z.komponente_id}|${z.einheit}`} className="pl-list-row" title={z.herleitung ? `Herleitung: ${z.herleitung}` : undefined}>
-                        <span className="pl-list-row__titel">
-                          {z.komponente ?? "[Komponente]"}
-                          {fuer ? (
-                            <>
-                              <br />
-                              <span className="pl-small">{fuer}</span>
-                            </>
-                          ) : null}
-                          <br />
-                          <span className="pl-small">{zeileText(z)}</span>
-                          {haltbarkeitText(z) ? (
-                            <>
-                              <br />
-                              <span className="pl-small pl-muted" title={z.haltbarkeit_herleitung ? `Haltbarkeit: ${z.haltbarkeit_herleitung}` : undefined}>
-                                {haltbarkeitText(z)}
-                              </span>
-                            </>
-                          ) : null}
-                        </span>
-                        {h ? (
-                          <span className="pl-print-hide">
-                            <Button onClick={() => setEinplanen({ z, h })} ariaLabel={`${z.komponente} auf einen Tag einplanen`}>Einplanen</Button>
-                          </span>
-                        ) : (
-                          <StatusPill status={g.pill}>{g.titel}</StatusPill>
-                        )}
-                      </div>
-                    );
-                  })}
-                </section>
-              ))}
+              {gliederung === "liste"
+                ? zeilen.map((z) => {
+                    const g = gruppen.find((x) => x.stand === z.stand);
+                    return g ? zeile(z, s, g) : null;
+                  })
+                : gruppen.map((g) => (
+                    <section key={g.stand}>
+                      <h3 className="pl-section-title">
+                        {g.titel} <span className="pl-mono pl-small">{g.zeilen.length}</span>
+                      </h3>
+                      {g.zeilen.map((z) => zeile(z, s, g))}
+                    </section>
+                  ))}
             </div>
           </details>
         );

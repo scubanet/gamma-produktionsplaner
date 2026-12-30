@@ -2,6 +2,7 @@
 // Gezählt und hergeleitet wird in der Datenbank (Views anlass_produktionsstand und anlass_produktionsstand_summe,
 // Migration 20261210123040); hier wird nur sortiert, gruppiert und beschriftet.
 import { imArchiv } from "./leitstand";
+import { suchen } from "./suche";
 import type { TeilHerkunft } from "./teilproduktion";
 
 export type Stand = "offen" | "teilweise" | "produziert" | "vor_ort" | "lager" | "zukauf";
@@ -56,13 +57,47 @@ export const GRUPPEN: { stand: Stand; titel: string; pill: "neutral" | "info" | 
 
 export type Gruppe = { stand: Stand; titel: string; pill: "neutral" | "info" | "ok" | "warn"; zeilen: StandZeile[] };
 
-/** Zeilen eines Anlasses nach Stand gruppiert (Reihenfolge GRUPPEN), innerhalb nach Kategorie und Name. Leere Gruppen fallen weg. */
-export function gruppieren(zeilen: StandZeile[]): Gruppe[] {
-  const sortiert = [...zeilen].sort(
-    (a, b) => (a.kategorie ?? "").localeCompare(b.kategorie ?? "", "de-CH") || (a.komponente ?? "").localeCompare(b.komponente ?? "", "de-CH"),
-  );
-  return GRUPPEN.map((g) => ({ ...g, zeilen: sortiert.filter((z) => z.stand === g.stand) })).filter((g) => g.zeilen.length > 0);
+/** Wonach die Produkte innerhalb eines Anlasses sortiert sind (Wunsch Dominik 30.12.2026). */
+export type Sortierung = "kategorie" | "name" | "gericht" | "haltbarkeit" | "lagerung" | "eingeplant";
+
+export const SORTIERUNGEN: { value: Sortierung; label: string }[] = [
+  { value: "kategorie", label: "Kategorie" },
+  { value: "name", label: "Name A–Z" },
+  { value: "gericht", label: "Gericht" },
+  { value: "haltbarkeit", label: "Haltbarkeit, kürzeste zuerst" },
+  { value: "lagerung", label: "Lagerung" },
+  { value: "eingeplant", label: "Eingeplanter Tag" },
+];
+
+/** Gemerkte Wahl aus dem Gerät; Unbekanntes ergibt die Vorgabe «Kategorie». */
+export const sortierungLesen = (text: string | null): Sortierung => SORTIERUNGEN.find((x) => x.value === text)?.value ?? "kategorie";
+
+const text = (a: string | null | undefined, b: string | null | undefined) => (a && b ? a.localeCompare(b, "de-CH") : a ? -1 : b ? 1 : 0);
+
+/** Sortiert Zeilen; ohne Angabe zum Kriterium stehen sie zuletzt, bei Gleichstand entscheidet der Name. */
+export function sortieren(zeilen: StandZeile[], nach: Sortierung, gerichte: Map<string, string[]> = new Map()): StandZeile[] {
+  const gericht = (z: StandZeile) => gerichte.get(gerichtSchluessel(z))?.[0];
+  // Wie die Anzeige: der eingeplante Tag zählt nur, solange noch etwas zu produzieren ist.
+  const tag = (z: StandZeile) => (z.stand === "offen" || z.stand === "teilweise" ? z.eingeplant_am : null);
+  const vergleich: Record<Sortierung, (a: StandZeile, b: StandZeile) => number> = {
+    kategorie: (a, b) => text(a.kategorie, b.kategorie),
+    name: () => 0,
+    gericht: (a, b) => text(gericht(a), gericht(b)),
+    haltbarkeit: (a, b) => (a.haltbarkeit_tage || Number.MAX_SAFE_INTEGER) - (b.haltbarkeit_tage || Number.MAX_SAFE_INTEGER),
+    lagerung: (a, b) => text(a.lagerung, b.lagerung),
+    eingeplant: (a, b) => text(tag(a), tag(b)),
+  };
+  return [...zeilen].sort((a, b) => vergleich[nach](a, b) || text(a.komponente, b.komponente));
 }
+
+/** Zeilen eines Anlasses nach Stand gruppiert (Reihenfolge GRUPPEN), innerhalb in der Reihenfolge der Zeilen. Leere Gruppen fallen weg. */
+export function gruppieren(zeilen: StandZeile[]): Gruppe[] {
+  return GRUPPEN.map((g) => ({ ...g, zeilen: zeilen.filter((z) => z.stand === g.stand) })).filter((g) => g.zeilen.length > 0);
+}
+
+/** Produkte suchen: nach Name, Kategorie oder Gericht. */
+export const produktSuchen = (zeilen: StandZeile[], suche: string, gerichte: Map<string, string[]>): StandZeile[] =>
+  suchen(zeilen, suche, (z) => [z.komponente, z.kategorie, ...(gerichte.get(gerichtSchluessel(z)) ?? [])]);
 
 /** Zeilen nach Anlass. */
 export function nachAnlass(zeilen: StandZeile[]): Map<string, StandZeile[]> {
