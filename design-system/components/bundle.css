@@ -682,6 +682,38 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 
 
 /* Knopf nur mit Icon (0.44): so breit wie hoch. */
+/* Zählzeile (Inventur): −, Feld, + und der Knopf zum Bestätigen auf einer Linie; am Handy der Knopf auf eigener Zeile. */
+.pl-zaehler { display: grid; grid-template-columns: 56px minmax(72px, 120px) 56px minmax(140px, 1fr); gap: var(--space-2); align-items: end; max-width: 560px; }
+.pl-zaehler > .pl-btn { min-height: 48px; justify-content: center; }
+.pl-zaehler .pl-field__input { min-height: 48px; text-align: center; font-size: 18px; }
+@media (max-width: 420px) { .pl-zaehler { grid-template-columns: 56px 1fr 56px; } .pl-zaehler > .pl-btn:last-child { grid-column: 1 / -1; } }
+/* Zeile der Zählliste: links Produkt, Angaben und Stand, rechts die Zählzeile; am Handy untereinander, am iPad eine Zeile. */
+.pl-zaehlzeile { display: grid; gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.pl-zaehlzeile__titel { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.pl-zaehlzeile__stand { display: flex; align-items: center; gap: var(--space-3); }
+.pl-zaehlzeile__stand .pl-link { min-height: 44px; padding: 0 var(--space-1); border: 0; background: none; font: inherit; font-size: 15px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (min-width: 700px) {
+  .pl-zaehlzeile { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--space-2) 0; }
+  .pl-zaehlzeile .pl-zaehler { grid-template-columns: 56px 80px 56px 140px; }
+  .pl-zaehlzeile .pl-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Druckliste (Lagerliste): auf Papier abhaken und von Hand ausfüllen. Spalten: Haken, Produkt, Beutelgrösse, Bestand, Datum, gezählt, Bemerkung. */
+.pl-druckliste__haken { display: inline-block; width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: var(--radius-sm); vertical-align: middle; }
+.pl-druckliste__linie { display: block; min-width: 64px; height: 24px; border-bottom: 1px solid var(--border-control); }
+@media print {
+  .pl-druckliste .pl-table { table-layout: fixed; width: 100%; }
+  .pl-druckliste .pl-table th, .pl-druckliste .pl-table td { padding: 0.8mm 1.5mm; vertical-align: middle; white-space: normal; }
+  .pl-druckliste .pl-table th:nth-child(1) { width: 9mm; }
+  .pl-druckliste .pl-table th:nth-child(3) { width: 21mm; }
+  .pl-druckliste .pl-table th:nth-child(4) { width: 16mm; }
+  .pl-druckliste .pl-table th:nth-child(5) { width: 24mm; }
+  .pl-druckliste .pl-table th:nth-child(6) { width: 20mm; }
+  .pl-druckliste .pl-table th:nth-child(7) { width: 44mm; }
+  .pl-druckliste .pl-table { font-size: 9pt; line-height: 1.25; }
+  .pl-druckliste .pl-table .pl-sub { display: inline; margin-left: 1.5mm; font-size: 7.5pt; }
+  .pl-druckliste__haken { width: 4.5mm; height: 4.5mm; }
+  .pl-druckliste__linie { min-width: 0; height: 5.5mm; }
+}
 .pl-knopfpaar { display: inline-flex; gap: var(--space-2); }
 .pl-btn--icon { width: var(--control-height); padding: 0; justify-content: center; }
 

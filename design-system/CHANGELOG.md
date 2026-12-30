@@ -2,6 +2,8 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.52 | 30.12.2026 | Druckliste zum Ausfüllen `pl-druckliste`: Kästchen `pl-druckliste__haken` und Schreiblinie `pl-druckliste__linie` in DataTable-Zellen, auf A4 mit fester Spaltenbreite und Zeilenhöhe für den Stift (Lager › Lagerliste). Zeile `pl-zaehlzeile` um `pl-zaehler`: am Handy untereinander, ab 700 px eine Zeile pro Produkt (Inventur auf dem iPad). |
+| 0.51 | 30.12.2026 | Zählzeile `pl-zaehler`: −, Zahlenfeld, + und Knopf zum Bestätigen auf einer Linie (48 px hoch), am Handy der Knopf auf eigener Zeile (Scannen › Inventur). |
 | 0.50 | 29.12.2026 | Zeile `pl-geplant` für `pl-stand` und `pl-list-row`: schon Eingeplantes als ganze Zeile in Farbe, `pl-geplant--ganz` (`status-ok`) und `pl-geplant--teil` (`status-warn`), mit Strich links und StatusPill auf `surface` (Seite «Vorausplanung»). |
 | 0.49 | 27.12.2026 | StatusPill `dringend` (`accent` mit `on-accent`): von Hand vorgezogen, kein Fehler, darum nicht `critical`. Zeile `pl-pass--dringend` mit Strich links in `accent` (Seite «Heute»). |
 | 0.48 | 25.12.2026 | Handy-Ansicht beim Drucken auch bei `pl-stand__kopf` (Stand pro Anlass, Vorausplanung, Kontrolle) und `pl-pass-gruppe` (Heute, Küchenpass) auf `screen` begrenzt: auf A4 wieder nebeneinander, Anlässe unter dem Produkt eingerückt. Rezepte waren schon richtig. |

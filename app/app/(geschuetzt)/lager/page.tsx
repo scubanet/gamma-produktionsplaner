@@ -166,6 +166,7 @@ export default function Lager() {
           <div className="pl-sub">Etikettierte Beutel mit Seriennummer. Der Bestand entsteht beim Anlegen der Etiketten.</div>
         </div>
         <div className="pl-actions pl-print-hide">
+          <Button icon="print" href="/lager/liste/">Lagerliste drucken</Button>
           <Button variant="primary" icon="plus" onClick={() => setEinlagern(true)}>Produkt einlagern</Button>
         </div>
       </header>

@@ -1034,6 +1034,7 @@ export type Database = {
           einheit: string | null
           gebinde_g: number | null
           id: string
+          lagerort_id: string | null
           lieferant_id: string | null
           name: string
           preisquelle: string | null
@@ -1047,6 +1048,7 @@ export type Database = {
           einheit?: string | null
           gebinde_g?: number | null
           id?: string
+          lagerort_id?: string | null
           lieferant_id?: string | null
           name: string
           preisquelle?: string | null
@@ -1059,6 +1061,7 @@ export type Database = {
           einheit?: string | null
           gebinde_g?: number | null
           id?: string
+          lagerort_id?: string | null
           lieferant_id?: string | null
           name?: string
           preisquelle?: string | null
@@ -1066,6 +1069,20 @@ export type Database = {
           verlust_pct?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "artikel_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "artikel_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
+          },
           {
             foreignKeyName: "artikel_lieferant_id_fkey"
             columns: ["lieferant_id"]
@@ -1642,6 +1659,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "druckauftrag_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -2353,6 +2377,357 @@ export type Database = {
         }
         Relationships: []
       }
+      inventur: {
+        Row: {
+          gebucht_am: string | null
+          gebucht_von: string | null
+          gestartet_am: string
+          gestartet_von: string | null
+          id: string
+          name: string
+          stichtag: string
+          verworfen_am: string | null
+          verworfen_von: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          gebucht_am?: string | null
+          gebucht_von?: string | null
+          gestartet_am?: string
+          gestartet_von?: string | null
+          id?: string
+          name: string
+          stichtag: string
+          verworfen_am?: string | null
+          verworfen_von?: string | null
+        }
+        Update: {
+          gebucht_am?: string | null
+          gebucht_von?: string | null
+          gestartet_am?: string
+          gestartet_von?: string | null
+          id?: string
+          name?: string
+          stichtag?: string
+          verworfen_am?: string | null
+          verworfen_von?: string | null
+        }
+        Relationships: []
+      }
+      inventur_beutel: {
+        Row: {
+          gescannt_am: string
+          gescannt_von: string | null
+          inventur_id: string
+          lagereinheit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          gescannt_am?: string
+          gescannt_von?: string | null
+          inventur_id: string
+          lagereinheit_id: string
+        }
+        Update: {
+          gescannt_am?: string
+          gescannt_von?: string | null
+          inventur_id?: string
+          lagereinheit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_beutel_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_beutel_lagereinheit_id_fkey"
+            columns: ["lagereinheit_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_beutel"
+            referencedColumns: ["lagereinheit_id"]
+          },
+          {
+            foreignKeyName: "inventur_beutel_lagereinheit_id_fkey"
+            columns: ["lagereinheit_id"]
+            isOneToOne: false
+            referencedRelation: "lager_einheit"
+            referencedColumns: ["lagereinheit_id"]
+          },
+          {
+            foreignKeyName: "inventur_beutel_lagereinheit_id_fkey"
+            columns: ["lagereinheit_id"]
+            isOneToOne: false
+            referencedRelation: "lagereinheit"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventur_position: {
+        Row: {
+          abgelaufen: number | null
+          art: string
+          artikel_id: string | null
+          bezeichnung: string
+          code: string | null
+          einheit: string
+          fehlt: number | null
+          gefunden: number | null
+          gezaehlt: number | null
+          gruppe: string | null
+          herleitung: string | null
+          id: string
+          inhalt: number | null
+          inventur_id: string
+          menge: number | null
+          ohne_etikett: number | null
+          orte: string | null
+          preis: number | null
+          produkt_id: string | null
+          soll: number | null
+          status: string
+          wert: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          abgelaufen?: number | null
+          art: string
+          artikel_id?: string | null
+          bezeichnung: string
+          code?: string | null
+          einheit: string
+          fehlt?: number | null
+          gefunden?: number | null
+          gezaehlt?: number | null
+          gruppe?: string | null
+          herleitung?: string | null
+          id?: string
+          inhalt?: number | null
+          inventur_id: string
+          menge?: number | null
+          ohne_etikett?: number | null
+          orte?: string | null
+          preis?: number | null
+          produkt_id?: string | null
+          soll?: number | null
+          status: string
+          wert?: number | null
+        }
+        Update: {
+          abgelaufen?: number | null
+          art?: string
+          artikel_id?: string | null
+          bezeichnung?: string
+          code?: string | null
+          einheit?: string
+          fehlt?: number | null
+          gefunden?: number | null
+          gezaehlt?: number | null
+          gruppe?: string | null
+          herleitung?: string | null
+          id?: string
+          inhalt?: number | null
+          inventur_id?: string
+          menge?: number | null
+          ohne_etikett?: number | null
+          orte?: string | null
+          preis?: number | null
+          produkt_id?: string | null
+          soll?: number | null
+          status?: string
+          wert?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel_mit_preis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "preisliste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_position_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_beutel"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_position_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bestand"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_position_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "lager_einheit"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_position_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "produkt"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventur_zaehlung: {
+        Row: {
+          anzahl: number
+          artikel_id: string | null
+          bezeichnung: string
+          einheit: string
+          gezaehlt_am: string
+          gezaehlt_von: string | null
+          id: string
+          inhalt: number
+          inventur_id: string
+          koch_id: string | null
+          lagerort_id: string
+          menge: number | null
+          produkt_id: string | null
+          soll: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          anzahl: number
+          artikel_id?: string | null
+          bezeichnung: string
+          einheit: string
+          gezaehlt_am?: string
+          gezaehlt_von?: string | null
+          id?: string
+          inhalt?: number
+          inventur_id: string
+          koch_id?: string | null
+          lagerort_id: string
+          menge?: never
+          produkt_id?: string | null
+          soll?: number | null
+        }
+        Update: {
+          anzahl?: number
+          artikel_id?: string | null
+          bezeichnung?: string
+          einheit?: string
+          gezaehlt_am?: string
+          gezaehlt_von?: string | null
+          id?: string
+          inhalt?: number
+          inventur_id?: string
+          koch_id?: string | null
+          lagerort_id?: string
+          menge?: never
+          produkt_id?: string | null
+          soll?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventur_zaehlung_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "artikel_mit_preis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_artikel_id_fkey"
+            columns: ["artikel_id"]
+            isOneToOne: false
+            referencedRelation: "preisliste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_inventur_id_fkey"
+            columns: ["inventur_id"]
+            isOneToOne: false
+            referencedRelation: "inventur"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_koch_id_fkey"
+            columns: ["koch_id"]
+            isOneToOne: false
+            referencedRelation: "koch"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_beutel"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bestand"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "lager_einheit"
+            referencedColumns: ["produkt_id"]
+          },
+          {
+            foreignKeyName: "inventur_zaehlung_produkt_id_fkey"
+            columns: ["produkt_id"]
+            isOneToOne: false
+            referencedRelation: "produkt"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       karte: {
         Row: {
           anlass_id: string | null
@@ -2586,6 +2961,13 @@ export type Database = {
             foreignKeyName: "kiste_auf_traeger_id_fkey"
             columns: ["auf_traeger_id"]
             isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
             referencedRelation: "kiste"
             referencedColumns: ["id"]
           },
@@ -2615,6 +2997,13 @@ export type Database = {
             columns: ["beipack_zu_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_beipack_zu_id_fkey"
+            columns: ["beipack_zu_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -3046,8 +3435,8 @@ export type Database = {
           id: string
           kiste_id: string | null
           lagereinheit_id: string
-          zeitpunkt: string
           vorgang: string | null
+          zeitpunkt: string
         }
         ComputedFields: never
         Insert: {
@@ -3057,8 +3446,8 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           lagereinheit_id: string
-          zeitpunkt?: string
           vorgang?: string | null
+          zeitpunkt?: string
         }
         Update: {
           art?: string
@@ -3067,8 +3456,8 @@ export type Database = {
           id?: string
           kiste_id?: string | null
           lagereinheit_id?: string
-          zeitpunkt?: string
           vorgang?: string | null
+          zeitpunkt?: string
         }
         Relationships: [
           {
@@ -3076,6 +3465,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "lagerbewegung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -3209,6 +3605,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "lagereinheit_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -4510,6 +4913,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "packliste_abgehakt_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -6287,6 +6697,13 @@ export type Database = {
             foreignKeyName: "scan_kiste_id_fkey"
             columns: ["kiste_id"]
             isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "scan_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
             referencedRelation: "kiste"
             referencedColumns: ["id"]
           },
@@ -6473,8 +6890,8 @@ export type Database = {
       }
       service: {
         Row: {
-          abgeschlossen_am: string | null
           abfahrt_am: string | null
+          abgeschlossen_am: string | null
           anlass_id: string
           datum: string | null
           gaeste: number
@@ -6485,8 +6902,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          abgeschlossen_am?: string | null
           abfahrt_am?: string | null
+          abgeschlossen_am?: string | null
           anlass_id: string
           datum?: string | null
           gaeste: number
@@ -6496,8 +6913,8 @@ export type Database = {
           reihenfolge: number
         }
         Update: {
-          abgeschlossen_am?: string | null
           abfahrt_am?: string | null
+          abgeschlossen_am?: string | null
           anlass_id?: string
           datum?: string | null
           gaeste?: number
@@ -7100,6 +7517,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -7936,7 +8360,149 @@ export type Database = {
           gerichte: string[] | null
           komponente_id: string | null
         }
-        Relationships: []
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_lager_anrechnung"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_haltbarkeit"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_deckungsbeitrag"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kalkulation"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kostenart"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_mit_umsatz"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_produktionsstand_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_uebersicht"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "offerte_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["anlass_id"]
+          },
+        ]
       }
       anlass_kostenart: {
         Row: {
@@ -9907,7 +10473,169 @@ export type Database = {
           titel: string | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "mep_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "kiste_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_deckungsbeitrag"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kalkulation"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_kostenart"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_mit_umsatz"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_produktionsstand_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_uebersicht"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "offerte_summe"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["anlass_id"]
+          },
+          {
+            foreignKeyName: "service_anlass_id_fkey"
+            columns: ["anlass_id"]
+            isOneToOne: false
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["anlass_id"]
+          },
+        ]
       }
       geraet_mit_preis: {
         Row: {
@@ -9947,6 +10675,100 @@ export type Database = {
           name: string | null
           wk_inkl_zuschlag_chf: number | null
           wk_rohware_chf: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      inventur_beutel_stand: {
+        Row: {
+          abgelaufen: number | null
+          bewegt: boolean | null
+          einheit: string | null
+          fehlt: number | null
+          fruehestes_datum: string | null
+          gefunden: number | null
+          gezaehlt: number | null
+          groesse_pruefen: boolean | null
+          inhalt: number | null
+          inventur_id: string | null
+          kategorie: string | null
+          lagerort_id: string | null
+          ohne_etikett: number | null
+          orte: string | null
+          produkt: string | null
+          produkt_code: string | null
+          produkt_id: string | null
+          sicher: number | null
+          soll: number | null
+          status: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "produkt_kategorie_fkey"
+            columns: ["kategorie"]
+            isOneToOne: false
+            referencedRelation: "kategorie"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "produkt_kategorie_fkey"
+            columns: ["kategorie"]
+            isOneToOne: false
+            referencedRelation: "kategorie_mit_preis"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "kuehlstelle"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produkt_lagerort_id_fkey"
+            columns: ["lagerort_id"]
+            isOneToOne: false
+            referencedRelation: "temperatur_heute"
+            referencedColumns: ["kuehlstelle_id"]
+          },
+        ]
+      }
+      inventur_liste: {
+        Row: {
+          abgelaufen: number | null
+          art: string | null
+          artikel_id: string | null
+          bezeichnung: string | null
+          code: string | null
+          einheit: string | null
+          fehlt: number | null
+          gefunden: number | null
+          gezaehlt: number | null
+          gruppe: string | null
+          herleitung: string | null
+          inhalt: number | null
+          inventur_id: string | null
+          menge: number | null
+          ohne_etikett: number | null
+          orte: string | null
+          preis: number | null
+          produkt_id: string | null
+          soll: number | null
+          status: string | null
+          wert: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      inventur_summe: {
+        Row: {
+          art: string | null
+          gezaehlt: number | null
+          inventur_id: string | null
+          ohne_preis: number | null
+          positionen: number | null
+          wert: number | null
         }
         ComputedFields: never
         Relationships: []
@@ -14393,6 +15215,13 @@ export type Database = {
             foreignKeyName: "transporttemperatur_kiste_id_fkey"
             columns: ["kiste_id"]
             isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "transporttemperatur_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
             referencedRelation: "kiste"
             referencedColumns: ["id"]
           },
@@ -14579,6 +15408,7 @@ export type Database = {
           service_id: string | null
           stand: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vorausplanung_gericht: {
@@ -14588,6 +15418,7 @@ export type Database = {
           produkt_id: string | null
           service_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       vorausplanung_uebersicht: {
@@ -15040,6 +15871,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      anlass_abschliessen: {
+        Args: { p_anlass: string; p_entscheide?: Json }
+        Returns: Json
+      }
       anlass_anlegen: {
         Args: {
           p_datum: string
@@ -15053,10 +15888,6 @@ export type Database = {
           p_status?: string
         }
         Returns: string
-      }
-      anlass_abschliessen: {
-        Args: { p_anlass: string; p_entscheide?: Json }
-        Returns: Json
       }
       anlass_ende: { Args: { p_anlass: string }; Returns: string }
       anlass_geschirr_vorschlagen: {
@@ -15323,6 +16154,53 @@ export type Database = {
           welle_nr: number
         }[]
       }
+      inventur_beutel_scannen: {
+        Args: { p_inventur: string; p_seriennummer: string }
+        Returns: Json
+      }
+      inventur_buchen: { Args: { p_inventur: string }; Returns: Json }
+      inventur_groesse_korrigieren: {
+        Args: {
+          p_alt: number
+          p_einheit: string
+          p_inventur: string
+          p_neu: number
+          p_produkt: string
+        }
+        Returns: number
+      }
+      inventur_offen: { Args: { p_inventur: string }; Returns: undefined }
+      inventur_starten: { Args: { p_stichtag: string }; Returns: string }
+      inventur_verwerfen: { Args: { p_inventur: string }; Returns: undefined }
+      inventur_zaehlen: {
+        Args: {
+          p_anzahl: number
+          p_einheit: string
+          p_inhalt: number
+          p_inventur: string
+          p_koch?: string
+          p_lagerort: string
+          p_produkt: string
+          p_zeitpunkt?: string
+        }
+        Returns: undefined
+      }
+      inventur_zaehlung_loeschen: { Args: { p_id: string }; Returns: undefined }
+      inventur_zukauf_zaehlen: {
+        Args: {
+          p_anzahl: number
+          p_artikel: string
+          p_bezeichnung: string
+          p_einheit: string
+          p_id: string
+          p_inhalt?: number
+          p_inventur: string
+          p_koch?: string
+          p_lagerort: string
+          p_zeitpunkt?: string
+        }
+        Returns: undefined
+      }
       ist_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_kueche: { Args: Record<PropertyKey, never>; Returns: boolean }
       ist_planer: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -15393,11 +16271,8 @@ export type Database = {
         Args: { p_benutzer: string; p_kiste: string; p_nochmals?: boolean }
         Returns: Json
       }
+      kisten_fertig: { Args: { p_service: string }; Returns: Json }
       koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
-      kisten_fertig: {
-        Args: { p_service: string }
-        Returns: Json
-      }
       komponente_artikel_vorschlag: {
         Args: { p_anzahl?: number; p_saison: string; p_schwelle?: number }
         Returns: {
@@ -15461,6 +16336,36 @@ export type Database = {
               text: string
             }[]
           }
+      kontrolle_knapp_bis: { Args: { p_heute: string }; Returns: string }
+      kontrolle_produktion: {
+        Args: { p_heute: string; p_tage?: number }
+        Returns: {
+          anlass: string
+          anlass_id: string
+          code: string
+          datum: string
+          einheit: string
+          fruehestens: string
+          gruppe: string
+          menge_fehlt: number
+          produkt: string
+          produkt_id: string
+          service: string
+          spaetestens: string
+          termin_spaet: string
+        }[]
+      }
+      kontrolle_tage: {
+        Args: { p_heute: string }
+        Returns: {
+          herleitung: string
+          kg: number
+          posten: string
+          produkte: number
+          stueck: number
+          tag: string
+        }[]
+      }
       lager_deckung: {
         Args: { p_heute: string }
         Returns: {
@@ -15575,11 +16480,8 @@ export type Database = {
         Args: { p_anlass: string; p_produktion: string; p_saison?: string }
         Returns: string
       }
+      packen_zuruecknehmen: { Args: { p_vorgang: string }; Returns: Json }
       palette_einrollen: { Args: { p_palette: string }; Returns: Json }
-      packen_zuruecknehmen: {
-        Args: { p_vorgang: string }
-        Returns: Json
-      }
       palette_oeffnen: {
         Args: { p_grund: string; p_palette: string }
         Returns: Json
