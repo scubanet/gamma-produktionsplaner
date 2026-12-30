@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { einheitLabel, grammProStueck } from "../lib/stueck";
 import { deckungText, eingeplantListe, lagerZeileEinplanen, verschiebenMengeText, vorschlagArgs, vorschlagMenge } from "../lib/einplanen";
 
 const HEUTE = "2026-12-23";
@@ -17,6 +18,21 @@ describe("Einplanen immer ans Lager", () => {
     expect(lagerZeileEinplanen("k1", "kg", { ...e, menge: "" }, HEUTE)).toHaveProperty("fehler");
     expect(lagerZeileEinplanen("k1", "kg", { ...e, tag: "2026-12-22" }, HEUTE)).toEqual({ fehler: "Der Tag liegt in der Vergangenheit." });
     expect(lagerZeileEinplanen("k1", "kg", { ...e, tag: HEUTE }, HEUTE)).toHaveProperty("menge", 12.5);
+  });
+
+  it("plant auch in Stück, nur ganze Zahlen", () => {
+    const e = { tag: "2026-12-24", menge: "3000", bemerkung: "" };
+    expect(lagerZeileEinplanen("k1", "Stk", e, HEUTE)).toMatchObject({ menge: 3000, einheit: "Stk" });
+    expect(lagerZeileEinplanen("k1", "Stk", { ...e, menge: "12.5" }, HEUTE)).toEqual({ fehler: "Menge: bei Stück eine ganze Zahl." });
+  });
+
+  it("liest das Gewicht pro Stück", () => {
+    expect(grammProStueck("13")).toBe(13);
+    expect(grammProStueck(" 12,5 ")).toBe(12.5);
+    expect(grammProStueck("")).toBeNull();
+    expect(grammProStueck("0")).toBeUndefined();
+    expect(grammProStueck("ca. 13")).toBeUndefined();
+    expect(einheitLabel("Stk")).toBe("Stück");
   });
 
   it("zeigt alte Termine und Lagerproduktion zusammen nach Tag", () => {

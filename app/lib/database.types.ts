@@ -16435,6 +16435,15 @@ export type Database = {
           liefertermin: string
         }[]
       }
+      menge_in_gruppe: {
+        Args: {
+          p_einheit: string
+          p_gruppe: string
+          p_menge: number
+          p_stueck_g: number
+        }
+        Returns: number
+      }
       menge_lesbar: {
         Args: { p_einheit: string; p_menge: number }
         Returns: string
@@ -16448,6 +16457,15 @@ export type Database = {
           p_ungefaehr?: boolean
         }
         Returns: string
+      }
+      menge_umrechnen: {
+        Args: {
+          p_menge: number
+          p_nach: string
+          p_stueck_g?: number
+          p_von: string
+        }
+        Returns: number
       }
       menuelinie_gericht_eigen: {
         Args: {

@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Dialog, ItemList, Notice, Select, Skeleton, TextField } from "@/lib/planer";
+import { Button, Dialog, ItemList, Notice, SegmentedControl, Select, Skeleton, TextField } from "@/lib/planer";
 import { useStufe } from "@/components/Anmeldung";
+import { StueckGewicht, useStueckGewicht } from "@/components/kueche/StueckGewicht";
+import { ETIKETT_EINHEITEN } from "@/lib/etikett";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMengeLesbar } from "@/lib/format";
+import { einheitLabel } from "@/lib/stueck";
 import { darf } from "@/lib/stufe";
-import { LAGER_EINHEITEN, lagerEingabe, lagerNeuesProdukt, neuMoeglich, produktCode, produktSuchen, schonEingeplant, type LagerFormular, type LagerProdukt, type LagerZeile } from "@/lib/lagerproduktion";
+import { lagerEingabe, lagerNeuesProdukt, neuMoeglich, produktCode, produktSuchen, schonEingeplant, type LagerFormular, type LagerProdukt, type LagerZeile } from "@/lib/lagerproduktion";
 
 type Frueher = { id: string; menge: number; einheit: string; tag: string; erledigt_am: string | null };
 
@@ -37,6 +40,7 @@ export function LagerDialog({ zeile, tag, onClose, onGespeichert }: { zeile: Lag
   }));
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
+  const stueck = useStueckGewicht(f.komponente);
 
   useEffect(() => {
     let gilt = true;
@@ -92,6 +96,11 @@ export function LagerDialog({ zeile, tag, onClose, onGespeichert }: { zeile: Lag
     if ("fehler" in a) return setFehler(a.fehler);
     setSpeichert(true);
     setFehler(null);
+    const gewichtFehler = a.einheit === "Stk" ? await stueck.speichern() : null;
+    if (gewichtFehler) {
+      setSpeichert(false);
+      return setFehler(gewichtFehler);
+    }
     const r = zeile?.id
       ? await supabase.from("lagerproduktion").update(a).eq("id", zeile.id).select("id")
       : await supabase.from("lagerproduktion").insert(a).select("id");
@@ -158,12 +167,16 @@ export function LagerDialog({ zeile, tag, onClose, onGespeichert }: { zeile: Lag
             />
           ) : null}
           {doppelt ? <Notice role="status" title="Schon auf der Liste">{doppelt}</Notice> : null}
+          <div>
+            <div className="pl-label">Einheit</div>
+            <SegmentedControl label="Einheit der geplanten Menge" value={f.einheit} onChange={(e: string) => set({ einheit: e })} options={ETIKETT_EINHEITEN} />
+          </div>
           <div className="pl-grid-2">
-            <TextField id="lager-menge" label="Menge" numeric value={f.menge} onChange={(e) => set({ menge: wert(e) })} hint="z. B. 150 l oder 240 Stk" required />
-            <Select id="lager-einheit" label="Einheit" value={f.einheit} onChange={(v: string) => set({ einheit: v })} options={LAGER_EINHEITEN.map((e) => ({ value: e, label: e }))} />
+            <TextField id="lager-menge" label={`Menge in ${einheitLabel(f.einheit)}`} numeric value={f.menge} onChange={(e) => set({ menge: wert(e) })} hint={f.einheit === "Stk" ? "z. B. 3000" : "z. B. 12.5"} required />
             <TextField id="lager-tag" type="date" label="Produktionstag" value={f.tag} onChange={(e) => set({ tag: wert(e) })} hint="auch früher zum Nachtragen" required />
             <TextField id="lager-bemerkung" label="Bemerkung" value={f.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} hint="optional, z. B. «4 Beutel à 500 g»" />
           </div>
+          {f.einheit === "Stk" && f.komponente ? <StueckGewicht stand={stueck} menge={f.menge} /> : null}
         </>
       )}
     </Dialog>

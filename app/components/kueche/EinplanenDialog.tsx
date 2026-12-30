@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Dialog, Notice, Skeleton, TextField } from "@/lib/planer";
+import { Button, Dialog, Notice, SegmentedControl, Skeleton, TextField } from "@/lib/planer";
+import { StueckGewicht, umrechnen, useStueckGewicht } from "@/components/kueche/StueckGewicht";
+import { ETIKETT_EINHEITEN } from "@/lib/etikett";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatMengeLesbar } from "@/lib/format";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { eingeplantListe, lagerZeileEinplanen, vorschlagArgs, vorschlagMenge, type Eingeplant, type EinplanenVorschlag } from "@/lib/einplanen";
+import { einheitLabel } from "@/lib/stueck";
 import { doppeltHinweis, naechsterArbeitstag, schonEingeplant, terminZeile } from "@/lib/termin";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 
@@ -44,6 +47,12 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
   const [rechnung, setRechnung] = useState<EinplanenVorschlag | null | undefined>(undefined);
   const [tag, setTag] = useState(() => vorschlag?.tag ?? naechsterArbeitstag(heute));
   const [menge, setMenge] = useState("");
+  /** Von Hand getippte Menge: der Vorschlag überschreibt sie nicht mehr. */
+  const [eigene, setEigene] = useState(false);
+  /** Gewählte Einheit; null = die des Bedarfs (Wunsch Dominik 30.12.2026: auch in Stück planen). */
+  const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+  const planEinheit = gewaehlt ?? rechnung?.einheit ?? "kg";
+  const stueck = useStueckGewicht(rechnung ? komponenteId : "");
   const [bemerkung, setBemerkung] = useState(vorschlag?.bemerkung ?? "");
   const [ladefehler, setLadefehler] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -78,13 +87,32 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     abfragen().then(
       (r) => {
         uebernehmen(r);
-        setMenge(r.rechnung ? vorschlagMenge(r.rechnung) : (vorschlag?.menge ?? ""));
+        if (!r.rechnung) setMenge(vorschlag?.menge ?? "");
       },
       // Ohne Stand wird nicht gespeichert: sonst liesse sich doppelt einplanen.
       (e) => setLadefehler(fehlerText(e)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abfragen, uebernehmen]);
+
+  // Vorschlag in der gewählten Einheit; ohne Gewicht pro Stück bleibt das Feld leer.
+  const stueckG = stueck.gramm;
+  useEffect(() => {
+    if (!rechnung || eigene) return;
+    let gilt = true;
+    umrechnen(Number(rechnung.menge), rechnung.einheit, planEinheit, stueckG).then((m) => gilt && setMenge(m === null ? "" : vorschlagMenge({ menge: m })));
+    return () => {
+      gilt = false;
+    };
+  }, [rechnung, eigene, planEinheit, stueckG]);
+
+  function einheitWaehlen(e: string) {
+    if (e === planEinheit) return;
+    // 12 kg sind nicht 12 Stück: beim Wechsel zu oder von Stück gilt wieder der Vorschlag.
+    if (e === "Stk" || planEinheit === "Stk") setEigene(false);
+    setGewaehlt(e);
+    setFehler(null);
+  }
 
   /** Nach dem Speichern oder Löschen: Liste und Vorschlag neu; ein Fehler hier heisst nicht «nicht gespeichert». */
   async function neuLaden() {
@@ -101,7 +129,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
   async function einplanen() {
     if (rechnung === undefined || laeuft.current) return;
     const eingabe = { tag, menge, bemerkung };
-    const lager = rechnung ? lagerZeileEinplanen(komponenteId, rechnung.einheit, eingabe, heute) : null;
+    const lager = rechnung ? lagerZeileEinplanen(komponenteId, planEinheit, eingabe, heute) : null;
     const zeile = lager ?? terminZeile(herkunft, komponenteId, einheit, eingabe, heute);
     if ("fehler" in zeile) return setFehler(zeile.fehler);
     if (schonEingeplant(termine ?? [], zeile)) return setFehler(`Für ${formatDatum(tag)} ist das schon eingeplant${zeile.menge != null ? " (gleiche Menge)" : ""}.`);
@@ -114,6 +142,12 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     laeuft.current = true;
     setSpeichert(true);
     setFehler(null);
+    const gewichtFehler = lager && planEinheit === "Stk" ? await stueck.speichern() : null;
+    if (gewichtFehler) {
+      setSpeichert(false);
+      laeuft.current = false;
+      return setFehler(gewichtFehler);
+    }
     const r =
       lager && !("fehler" in lager)
         ? await supabase.from("lagerproduktion").insert(lager).select("id")
@@ -126,9 +160,9 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     setMeldung(`${komponente} ist auf ${formatDatum(tag)} eingeplant${zeile.menge != null ? ` (${formatMengeLesbar(zeile.menge, zeile.einheit ?? "")}${lager ? " ans Lager" : ""})` : ""}.`);
     setDoppelt(null);
     setMenge("");
+    setEigene(false);
     setBemerkung("");
-    const neu = await neuLaden();
-    if (neu?.rechnung) setMenge(vorschlagMenge(neu.rechnung));
+    await neuLaden();
     laeuft.current = false;
     onGeaendert?.();
   }
@@ -141,8 +175,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
     if (!r.data?.length) return setFehler("Nicht gelöscht: keine Berechtigung oder schon weg.");
     setDoppelt(null);
     setMeldung(t.art === "lager" ? "Lagerproduktion gelöscht." : "Termin gelöscht.");
-    const neu = await neuLaden();
-    if (neu?.rechnung) setMenge(vorschlagMenge(neu.rechnung));
+    await neuLaden();
     onGeaendert?.();
   }
 
@@ -204,18 +237,28 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
 
           <section>
             <h2 className="pl-section-title">{rechnung ? "Ans Lager produzieren" : "Neuer Termin"}</h2>
+            {rechnung ? (
+              <div>
+                <div className="pl-label">Einheit</div>
+                <SegmentedControl label="Einheit der geplanten Menge" value={planEinheit} onChange={einheitWaehlen} options={ETIKETT_EINHEITEN} />
+              </div>
+            ) : null}
             <div className="pl-grid-2">
               <TextField id="termin-tag" type="date" label="Produzieren am" value={tag} onChange={(e) => setTag(wert(e))} required hint="Erscheint an diesem Tag in «Heute»" />
               <TextField
                 id="termin-menge"
-                label={rechnung ? `Menge in ${rechnung.einheit}` : einheit ? `Menge in ${einheit}` : "Menge"}
+                label={rechnung ? `Menge in ${einheitLabel(planEinheit)}` : einheit ? `Menge in ${einheit}` : "Menge"}
                 required={!!rechnung}
                 numeric
                 value={menge}
-                onChange={(e) => setMenge(wert(e))}
+                onChange={(e) => {
+                  setMenge(wert(e));
+                  setEigene(true);
+                }}
                 hint={rechnung ? (rechnung.herleitung ?? undefined) : einheit ? `leer = ${alles}` : `ohne Einheit nur ${alles}`}
               />
             </div>
+            {rechnung && planEinheit === "Stk" ? <StueckGewicht stand={stueck} menge={menge} bedarfInKg={rechnung.einheit !== "Stk"} /> : null}
             <TextField id="termin-bemerkung" label="Bemerkung" value={bemerkung} onChange={(e) => setBemerkung(wert(e))} placeholder="z. B. Nachproduktion" />
             <p className="pl-small">
               {rechnung
