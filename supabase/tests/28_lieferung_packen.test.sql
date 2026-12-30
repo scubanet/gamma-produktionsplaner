@@ -60,6 +60,16 @@ create function pg_temp.verteilt(uuid) returns text language sql as $$
   from gepackt_pro_service g join service s on s.id = g.service_id where g.produkt_id = $1 and s.id::text like '%-9800-%'
 $$;
 
+-- Gesperrt (kein Recht) oder leer (Row Level Security), beides ist richtig.
+create function pg_temp.sichtbar() returns int language plpgsql as $$
+declare t text; n int; total int := 0;
+begin
+  foreach t in array array['kiste', 'lieferung', 'kiste_zukauf', 'kistenetikett', 'empfang_meldung', 'lieferung_kiste', 'lieferung_inhalt', 'empfang_offen'] loop
+    begin execute format('select count(*) from public.%I', t) into n; total := total + n; exception when insufficient_privilege then null; end;
+  end loop;
+  return total;
+end $$;
+
 select throws_ok($$select lieferung_oeffnen(array['00000000-0000-4000-9800-000000000301'::uuid])$$, '42501', null, 'Ohne Anmeldung nicht erlaubt');
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-9800-000000000001"}', true);
 
@@ -131,7 +141,7 @@ create temp table kode on commit drop as select code from e where r = 2;
 grant select on tok, kode to anon;
 select set_config('request.jwt.claims', '', true);
 set local role anon;
-select throws_ok('select 1 from kiste', '42501', null, 'Ohne Anmeldung kein Zugriff auf die Tabellen');
+select is(pg_temp.sichtbar(), 0, 'Ohne Anmeldung keine einzige Zeile aus den Tabellen und Views');
 select is(empfang_lesen('00000000000000000000000000000000'), null, 'Falscher Schlüssel: nichts');
 select is(jsonb_array_length(empfang_lesen((select p from tok)) -> 'kisten'), 3, 'Drei Kisten auf der Palette');
 select is(jsonb_path_query_array(empfang_melden((select p from tok), array(select code from kode), '{}', 'Test'), '$.kisten[*] ? (@.fehlt == true).titel') ->> 0 is not null, true, 'Kiste 2 fehlt');
