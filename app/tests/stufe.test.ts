@@ -27,12 +27,12 @@ describe("Stufen", () => {
     for (const p of ["/", "/produktion/", "/kueche/", "/lager/", "/temperatur/", "/einkauf/", "/rezepte/", "/katalog/", "/systemzuteilung/", "/anlaesse/", "/offerten/", "/benutzer/", "/stammdaten/", "/eine-neue-seite/", "/einkauf/zutaten/"]) {
       expect(sichtbar("scannen", p), p).toBe(false);
     }
-    for (const p of ["/scannen/", "/packliste/", "/e/", "/e"]) {
+    for (const p of ["/packen/", "/scannen/", "/packliste/", "/e/", "/e"]) {
       expect(sichtbar("scannen", p), p).toBe(true);
     }
   });
   it("Navigation für Scannen: nur Packen; Scannen ist der Knopf in der Kopfzeile", () => {
-    expect(hauptnav("/packliste/", "scannen").map((x) => [x.label, x.href, x.current])).toEqual([["Heute", "/packliste/", true]]);
+    expect(hauptnav("/packliste/", "scannen").map((x) => [x.label, x.href, x.current])).toEqual([["Heute", "/packen/", true]]);
     // Eine einzige Seite im Bereich: keine Reiter.
     expect(unternav("/packliste/", "scannen")).toEqual([]);
     expect(sichtbar("scannen", "/scannen/")).toBe(true);

@@ -35,7 +35,7 @@ const GESPERRT: Record<Exclude<Stufe, "scannen">, string[]> = {
 export const darf = (stufe: Stufe, recht: Recht) => RECHTE[stufe].includes(recht);
 
 /** «Scannen» sieht nur diese Seiten (Pfad gleich oder darunter); alles andere ist gesperrt, auch neue Seiten. */
-const NUR_SCANNEN = ["/scannen", "/packliste", "/e"];
+const NUR_SCANNEN = ["/packen", "/scannen", "/packliste", "/e"];
 
 export function sichtbar(stufe: Stufe, pfad: string): boolean {
   const p = pfad.length > 1 ? pfad.replace(/\/+$/, "") : pfad;

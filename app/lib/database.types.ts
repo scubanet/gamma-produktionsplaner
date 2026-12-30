@@ -1621,6 +1621,7 @@ export type Database = {
           lagereinheit_id: string | null
           status: string
           variante: string
+          vorrat_anzahl: number | null
           zpl: string | null
           zu_drucken: boolean
         }
@@ -1636,6 +1637,7 @@ export type Database = {
           lagereinheit_id?: string | null
           status?: string
           variante?: string
+          vorrat_anzahl?: number | null
           zpl?: string | null
           zu_drucken?: boolean
         }
@@ -1650,6 +1652,7 @@ export type Database = {
           lagereinheit_id?: string | null
           status?: string
           variante?: string
+          vorrat_anzahl?: number | null
           zpl?: string | null
           zu_drucken?: boolean
         }
@@ -1687,6 +1690,13 @@ export type Database = {
             columns: ["kiste_id"]
             isOneToOne: false
             referencedRelation: "ladeliste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "druckauftrag_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung_kiste"
             referencedColumns: ["kiste_id"]
           },
           {
@@ -1843,6 +1853,142 @@ export type Database = {
           wert?: number | null
         }
         Relationships: []
+      }
+      empfang_meldung: {
+        Row: {
+          erledigt_am: string | null
+          erledigt_von: string | null
+          gemeldet_am: string
+          gemeldet_von: string | null
+          id: string
+          kiste_id: string | null
+          position: string | null
+          traeger_id: string
+          was: string
+        }
+        ComputedFields: never
+        Insert: {
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          gemeldet_am?: string
+          gemeldet_von?: string | null
+          id?: string
+          kiste_id?: string | null
+          position?: string | null
+          traeger_id: string
+          was: string
+        }
+        Update: {
+          erledigt_am?: string | null
+          erledigt_von?: string | null
+          gemeldet_am?: string
+          gemeldet_von?: string | null
+          id?: string
+          kiste_id?: string | null
+          position?: string | null
+          traeger_id?: string
+          was?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste_gewicht"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "ladeliste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "kiste_gewicht"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "ladeliste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "empfang_meldung_traeger_id_fkey"
+            columns: ["traeger_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["kiste_id"]
+          },
+        ]
       }
       energiepreis: {
         Row: {
@@ -2895,13 +3041,18 @@ export type Database = {
           code: string
           eingerollt_am: string | null
           eingerollt_von: string | null
+          empfang_token: string | null
+          empfangen_am: string | null
+          empfangen_von: string | null
           erstellt_am: string
           erstellt_von: string | null
+          etikett_nummer: number | null
           gebinde_id: string | null
           gemischt: boolean
           id: string
           lagerort_id: string | null
           laufnummer: number
+          lieferung_id: string | null
           produkt_id: string | null
           service_id: string
           traeger: boolean
@@ -2916,13 +3067,18 @@ export type Database = {
           code: string
           eingerollt_am?: string | null
           eingerollt_von?: string | null
+          empfang_token?: string | null
+          empfangen_am?: string | null
+          empfangen_von?: string | null
           erstellt_am?: string
           erstellt_von?: string | null
+          etikett_nummer?: number | null
           gebinde_id?: string | null
           gemischt?: boolean
           id?: string
           lagerort_id?: string | null
           laufnummer: number
+          lieferung_id?: string | null
           produkt_id?: string | null
           service_id: string
           traeger?: boolean
@@ -2936,13 +3092,18 @@ export type Database = {
           code?: string
           eingerollt_am?: string | null
           eingerollt_von?: string | null
+          empfang_token?: string | null
+          empfangen_am?: string | null
+          empfangen_von?: string | null
           erstellt_am?: string
           erstellt_von?: string | null
+          etikett_nummer?: number | null
           gebinde_id?: string | null
           gemischt?: boolean
           id?: string
           lagerort_id?: string | null
           laufnummer?: number
+          lieferung_id?: string | null
           produkt_id?: string | null
           service_id?: string
           traeger?: boolean
@@ -2989,6 +3150,13 @@ export type Database = {
             foreignKeyName: "kiste_auf_traeger_id_fkey"
             columns: ["auf_traeger_id"]
             isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
             referencedRelation: "rollwagen_liste"
             referencedColumns: ["kiste_id"]
           },
@@ -3031,8 +3199,22 @@ export type Database = {
             foreignKeyName: "kiste_beipack_zu_id_fkey"
             columns: ["beipack_zu_id"]
             isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_beipack_zu_id_fkey"
+            columns: ["beipack_zu_id"]
+            isOneToOne: false
             referencedRelation: "rollwagen_liste"
             referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_etikett_nummer_fkey"
+            columns: ["etikett_nummer"]
+            isOneToOne: false
+            referencedRelation: "kistenetikett"
+            referencedColumns: ["nummer"]
           },
           {
             foreignKeyName: "kiste_gebinde_id_fkey"
@@ -3054,6 +3236,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "temperatur_heute"
             referencedColumns: ["kuehlstelle_id"]
+          },
+          {
+            foreignKeyName: "kiste_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "kiste_produkt_id_fkey"
@@ -3168,6 +3357,172 @@ export type Database = {
             referencedColumns: ["service_id"]
           },
         ]
+      }
+      kiste_zukauf: {
+        Row: {
+          einheit: string
+          geaendert_am: string
+          geaendert_von: string | null
+          kiste_id: string
+          komponente_id: string
+          menge: number
+        }
+        ComputedFields: never
+        Insert: {
+          einheit: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          kiste_id: string
+          komponente_id: string
+          menge: number
+        }
+        Update: {
+          einheit?: string
+          geaendert_am?: string
+          geaendert_von?: string | null
+          kiste_id?: string
+          komponente_id?: string
+          menge?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "kiste_gewicht"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "ladeliste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_kiste_id_fkey"
+            columns: ["kiste_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_lager_anrechnung"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_haltbarkeit"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "kiste_zukauf_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+        ]
+      }
+      kistenetikett: {
+        Row: {
+          code: string
+          erstellt_am: string
+          erstellt_von: string | null
+          lagerung: string
+          nummer: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          erstellt_am?: string
+          erstellt_von?: string | null
+          lagerung: string
+          nummer?: never
+        }
+        Update: {
+          code?: string
+          erstellt_am?: string
+          erstellt_von?: string | null
+          lagerung?: string
+          nummer?: never
+        }
+        Relationships: []
       }
       koch: {
         Row: {
@@ -3847,6 +4202,139 @@ export type Database = {
           vorlauf_tage?: number
         }
         Relationships: []
+      }
+      lieferung: {
+        Row: {
+          datum: string
+          erstellt_am: string
+          erstellt_von: string | null
+          id: string
+          ort: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          datum: string
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          ort?: string | null
+        }
+        Update: {
+          datum?: string
+          erstellt_am?: string
+          erstellt_von?: string | null
+          id?: string
+          ort?: string | null
+        }
+        Relationships: []
+      }
+      lieferung_service: {
+        Row: {
+          lieferung_id: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          lieferung_id: string
+          service_id: string
+        }
+        Update: {
+          lieferung_id?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lieferung_service_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "mep_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+        ]
       }
       lohnsatz: {
         Row: {
@@ -9575,6 +10063,20 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      empfang_offen: {
+        Row: {
+          datum: string
+          gemeldet_am: string
+          gemeldet_von: string | null
+          id: string
+          inhalt: string | null
+          ort: string | null
+          traeger: string | null
+          was: string
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       etikett_beutel: {
         Row: {
           allergene: string | null
@@ -10636,6 +11138,21 @@ export type Database = {
             referencedColumns: ["anlass_id"]
           },
         ]
+      }
+      gepackt_pro_service: {
+        Row: {
+          beutel: number | null
+          einheit: string | null
+          geteilt: boolean | null
+          kisten: number | null
+          menge: number | null
+          menge_offen: number | null
+          produkt_id: string | null
+          service_id: string | null
+          zu_klaeren: number | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       geraet_mit_preis: {
         Row: {
@@ -12011,6 +12528,161 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      lieferung_auswahl: {
+        Row: {
+          anlaesse: string | null
+          datum: string | null
+          lieferung_id: string | null
+          ort: string | null
+          service_ids: string[] | null
+          services: string[] | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "lieferung_service_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lieferung_inhalt: {
+        Row: {
+          art: string | null
+          beutel: number | null
+          einheit: string | null
+          gewicht_kg: number | null
+          kiste_id: string | null
+          lieferung_id: string | null
+          menge: number | null
+          name: string | null
+          position: string | null
+          tk: boolean | null
+          verbrauchen_bis: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      lieferung_kiste: {
+        Row: {
+          art: string
+          auf_traeger_id: string | null
+          code: string
+          empfang_token: string | null
+          erstellt_am: string
+          fertig_am: string | null
+          gebinde: string | null
+          gebinde_id: string | null
+          gekuehlt_kg: number | null
+          gemischt_tk: boolean | null
+          gesamt_kg: number | null
+          herleitung: string | null
+          kiste_id: string
+          kisten: number
+          ladung_kg: number | null
+          lagerung: string | null
+          lieferung_id: string | null
+          lose_kg: number
+          nummer: number
+          ohne_gewicht: number | null
+          positionen: number
+          tara_fehlt: boolean | null
+          tara_kg: number | null
+          titel: string | null
+          tk_kg: number | null
+          traeger: boolean
+          voll_am: string | null
+          zustand: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_zu_drucken"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "kiste"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "kiste_gewicht"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "ladeliste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung_kiste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_auf_traeger_id_fkey"
+            columns: ["auf_traeger_id"]
+            isOneToOne: false
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["kiste_id"]
+          },
+          {
+            foreignKeyName: "kiste_gebinde_id_fkey"
+            columns: ["gebinde_id"]
+            isOneToOne: false
+            referencedRelation: "gebinde"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kiste_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lieferung_summe: {
+        Row: {
+          gesamt_kg: number | null
+          kisten_ohne_traeger: number
+          lieferung_id: string | null
+          ohne_gewicht: number | null
+          ohne_tara: number
+          traeger: number
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "kiste_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       logistik_gewicht: {
         Row: {
@@ -15776,6 +16448,173 @@ export type Database = {
           },
         ]
       }
+      zukauf_pro_service: {
+        Row: {
+          einheit: string | null
+          erledigt: boolean
+          komponente_id: string | null
+          lieferung_id: string | null
+          menge: number | null
+          service_id: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "kiste_lieferung_id_fkey"
+            columns: ["lieferung_id"]
+            isOneToOne: false
+            referencedRelation: "lieferung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "bedarf_service_welle"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "lager_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "mep_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_fortschritt"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_ohne_etikett"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "packliste_soll"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "planung_service_komponente"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "rollwagen_liste"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_auswahl"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_gericht_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "lieferung_service_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "service_komponente_bedarf"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "anlass_lager_anrechnung"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_haltbarkeit"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "etikett_vorschlag_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_pruefhinweis"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "komponente_zuteilung"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktion_checkliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste"
+            referencedColumns: ["komponente_id"]
+          },
+          {
+            foreignKeyName: "menuelinie_komponente_komponente_id_fkey"
+            columns: ["komponente_id"]
+            isOneToOne: false
+            referencedRelation: "produktionsliste_anlass"
+            referencedColumns: ["komponente_id"]
+          },
+        ]
+      }
       zutat_skaliert: {
         Row: {
           annahme: boolean | null
@@ -16089,6 +16928,18 @@ export type Database = {
           menge_fehlt: number
         }[]
       }
+      empfang_erledigt: { Args: { p_meldung: string }; Returns: undefined }
+      empfang_lesen: { Args: { p_token: string }; Returns: Json }
+      empfang_melden: {
+        Args: {
+          p_kisten?: string[]
+          p_name?: string
+          p_positionen?: string[]
+          p_token: string
+        }
+        Returns: Json
+      }
+      empfang_traeger_intern: { Args: { p_token: string }; Returns: string }
       etikett_produktionstag: {
         Args: {
           p_anlass?: string
@@ -16323,6 +17174,12 @@ export type Database = {
         Returns: Json
       }
       kisten_fertig: { Args: { p_service: string }; Returns: Json }
+      kistencode_neu: { Args: Record<PropertyKey, never>; Returns: string }
+      kistenetikett_nochmals: { Args: { p_nummer: number }; Returns: Json }
+      kistenetiketten_drucken: {
+        Args: { p_anzahl: number; p_lagerung: string }
+        Returns: Json
+      }
       koch_pruefen: { Args: { p_koch: string }; Returns: undefined }
       komponente_artikel_vorschlag: {
         Args: { p_anzahl?: number; p_saison: string; p_schwelle?: number }
@@ -16485,6 +17342,68 @@ export type Database = {
           liefertermin: string
         }[]
       }
+      lieferung_alles_packen: { Args: { p_kiste: string }; Returns: Json }
+      lieferung_kiste_gebinde: {
+        Args: { p_gebinde: string; p_kiste: string }
+        Returns: undefined
+      }
+      lieferung_kiste_intern: {
+        Args: {
+          p_code: string
+          p_gebinde: string
+          p_lieferung: string
+          p_nummer: number
+          p_traeger: boolean
+        }
+        Returns: string
+      }
+      lieferung_kiste_scannen: {
+        Args: { p_code: string; p_gebinde?: string; p_lieferung: string }
+        Returns: Json
+      }
+      lieferung_kiste_voll: { Args: { p_kiste: string }; Returns: Json }
+      lieferung_oeffnen: { Args: { p_services: string[] }; Returns: string }
+      lieferung_packen: {
+        Args: {
+          p_anzahl?: number
+          p_kiste: string
+          p_menge?: number
+          p_position: string
+        }
+        Returns: Json
+      }
+      lieferung_positionen: {
+        Args: { p_lieferung: string }
+        Returns: {
+          abteilung: string
+          abteilung_sortierung: number
+          art: string
+          beutel: number
+          beutel_noetig: number
+          einheit: string
+          erledigt: boolean
+          grund: string
+          herleitung: string
+          ist: number
+          komponente_id: string
+          lager_beutel: number
+          lager_fehlt: number
+          name: string
+          position_id: string
+          produkt_id: string
+          services: number
+          soll: number
+          status: string
+          tk: boolean
+          zaehlt: boolean
+        }[]
+      }
+      lieferung_traeger_fertig: { Args: { p_traeger: string }; Returns: Json }
+      lieferung_traeger_neu: {
+        Args: { p_art: string; p_lieferung: string }
+        Returns: Json
+      }
+      lieferung_traeger_oeffnen: { Args: { p_traeger: string }; Returns: Json }
       menge_in_gruppe: {
         Args: {
           p_einheit: string
@@ -16940,6 +17859,8 @@ export type Database = {
       zpl_datum: { Args: { p_datum: string }; Returns: string }
       zpl_feld: { Args: { p_max?: number; p_text: string }; Returns: string }
       zpl_kiste: { Args: { p_kiste: string }; Returns: string }
+      zpl_kistenetikett: { Args: { p_nummer: number }; Returns: string }
+      zpl_lieferung_traeger: { Args: { p_traeger: string }; Returns: string }
       zpl_nummern: { Args: { p_nr: number[] }; Returns: string }
       zutat_artikel_loesen: {
         Args: { p_artikel: string; p_schluessel: string }
