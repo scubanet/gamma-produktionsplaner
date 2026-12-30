@@ -74,7 +74,7 @@ export const suchRezeptHref = (slug: string) => `/rezepte/?r=${encodeURIComponen
 export const KUECHENWOERTER: Record<string, string> = {
   "/heute/": "tagesliste aufgaben todo produzieren kochen auftauen abhaken",
   "/kueche/": "etiketten etikette drucken nachdrucken ausdrucken abhaken komponenten",
-  "/packliste/": "packliste einpacken kisten kiste paletten palette rollwagen ifco verladen ausliefern mitnehmen",
+  "/packen/": "packliste lieferung einpacken kisten kiste paletten palette rollwagen ifco verladen ausliefern mitnehmen",
   "/lager/": "lagerbestand bestand vorrat etiketten tiefkühler kühlraum kühlzelle economat trockenlager",
   "/temperatur/": "temperatur kühlschrank haccp messen eintragen",
   "/einkauf/morgen/": "einkaufen einkaufsliste",

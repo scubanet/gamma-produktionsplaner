@@ -158,6 +158,19 @@ Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küche
 - **Lagerliste drucken:** alle Beutel im Lager pro Lagerort auf einem eigenen Blatt, mit Kästchen und Platz für die gezählte Zahl und eine Bemerkung. Gebucht wird damit nichts. «Auf dem iPad zählen» öffnet dieselbe Liste zum Antippen (Inventur).
 - **Bedarf der Spiele:** pro Spiel, was gebraucht wird und was dafür im Lager liegt. «Fehlt noch» ist kein Fehler. Derselbe Beutel steht bei jedem Spiel, für das er reicht.
 
+## Packen: Lieferung, Kisten, Rollwagen
+
+Unter «Heute» › «Packen», am besten am iPad. Geht nur mit Netz.
+
+- **Etiketten auf Vorrat:** Stapel TK oder gekühlt drucken und an die leeren IFCOs hängen. Neutral, nur Nummer und QR-Code. Kommt die Kiste zurück, gilt das Etikett wieder.
+- **Lieferung öffnen:** eine Lieferung ist alles, was am gleichen Tag an den gleichen Ort geht, auch über mehrere Services.
+- **In Kisten:** Etikett der Kiste einmal scannen oder die Nummer tippen. Produkt antippen: der Planer bucht die nötigen Beutel, älteste zuerst. Mit − und + weniger oder mehr. Zukauf kommt mit seiner Menge in die Kiste. «Kiste voll»: die Kiste steht auf der offenen Palette oder dem offenen Rollwagen.
+- **Direkt auf den Rollwagen** (kleine Anlässe): «Direkt auf Rollwagen», dann Produkte einzeln antippen oder «Alles auf den Rollwagen». Kein Kisten-Etikett, kein Scan. Kisten und lose Ware dürfen auf denselben Wagen.
+- **Fertig:** das Etikett für den Wagen geht an den Drucker, die Packliste mit Gesamtgewicht öffnet sich. Zweimal drucken: ein Blatt an den Wagen, eines für den Transport. «Öffnen» macht den Wagen wieder auf, solange er nicht angekommen ist.
+- **Gewicht:** Inhalt und Kiste, 1 l = 1 kg angenommen. Fehlt die Tara von Palette oder Rollwagen, steht «[Tara]»; eintragen unter Stammdaten › Gebinde.
+- **Empfang ohne Anmeldung:** QR-Code am Wagen mit der Handykamera scannen. Was fehlt antippen, bestätigen. Die Küche sieht es auf «Heute» unter «Beim Empfang fehlt». Die Seite zeigt nur diesen Wagen, ohne Preise, bis 14 Tage nach der Lieferung. Die Temperatur steht nicht dort, sie wird weiterhin unter «Temperaturen» eingetragen.
+- Rückschub, Abschluss und die Packliste pro Service bleiben unter «Packliste pro Service» und «Scannen».
+
 ## Scannen: Packen nach Packliste
 
 Am Handy unter «Scannen», wie Einkaufen mit Einkaufszettel.

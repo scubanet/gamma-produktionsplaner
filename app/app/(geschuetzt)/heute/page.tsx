@@ -25,6 +25,7 @@ import { verschiebbar } from "@/lib/verschieben";
 import { PassAktionen } from "@/components/kueche/PassAktionen";
 import { MeineAufgaben } from "@/components/kueche/MeineAufgaben";
 import { KontrolleKurz } from "@/components/kueche/KontrolleKurz";
+import { EmpfangMeldungen } from "@/components/kueche/EmpfangMeldungen";
 import { ZuDrucken } from "@/components/kueche/ZuDrucken";
 import { HeuteSpaeter } from "@/components/kueche/HeuteSpaeter";
 import { einzelnLaden, jetzt, NACHLADEN_NACH, uebernehmen } from "@/lib/heute-laden";
@@ -681,6 +682,7 @@ export default function Heute() {
       {personen.length ? <Tagesbesetzung personen={personen} tag={tag} /> : null}
 
       <KontrolleKurz aktiv={tag === heute} />
+      <EmpfangMeldungen aktiv={tag === heute} />
       <ZuDrucken aktiv={tag === heute} onMeldung={(text, art) => melden({ art, text, an: false })} />
       <MeineAufgaben tag={tag} heute={heute} kuerzel={kuerzel} onMeldung={(text, art) => melden({ art, text, an: false })} />
 

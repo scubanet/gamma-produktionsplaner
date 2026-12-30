@@ -6,7 +6,7 @@
 -- Gewicht: IFCO 2 kg. Kiste Fleisch 16 + 2 = 18, Brötchen 7.5 + 2 = 9.5, Eis 2 + 2 = 4 → 31.5 kg, davon TK 4 kg.
 -- Do 07.03.2030, 20 Gäste, ohne Kisten: Fleisch 2 kg (1 Beutel) und 20 Brötchen (1 kg) auf den Rollwagen (30 kg) → 33 kg.
 begin;
-select plan(48);
+select plan(49);
 
 insert into auth.users (id) values ('00000000-0000-4000-9800-000000000001');
 update gebinde set aktiv = false;
@@ -69,8 +69,8 @@ select results_eq($$select ort, services from lieferung_auswahl where '00000000-
 insert into t select 'l', lieferung_oeffnen((select service_ids from lieferung_auswahl where '00000000-0000-4000-9800-000000000301' = any (service_ids)));
 select is(lieferung_oeffnen(array['00000000-0000-4000-9800-000000000302'::uuid]), pg_temp.id('l'), 'Nochmals öffnen: gleiche Lieferung');
 select is((select count(*)::int from kiste where service_id = '00000000-0000-4000-9800-000000000302' and zustand <> 'aufgeloest'), 0, 'Leerer Rollwagen aus dem alten Ablauf fällt weg');
-select results_eq($$select name, soll, ist, beutel_noetig, tk from lieferung_positionen(pg_temp.id('l')) order by name$$,
-  $$values ('Test Brötchen', 150::numeric, 0::numeric, null::int, false), ('Test Eis', 3, 0, 2, true), ('Test Fleisch', 15, 0, 8, false)$$, 'Bedarf über beide Services, nötige Beutel');
+select results_eq($$select name, soll, ist, beutel_noetig, lager_fehlt, tk from lieferung_positionen(pg_temp.id('l')) order by name$$,
+  $$values ('Test Brötchen', 150::numeric, 0::numeric, null::int, null::numeric, false), ('Test Eis', 3, 0, 2, 1, true), ('Test Fleisch', 15, 0, 8, 0, false)$$, 'Bedarf über beide Services, nötige Beutel');
 
 -- Etiketten auf Vorrat: ein Auftrag pro Stapel
 select is(kistenetiketten_drucken('gekuehlt', 2) ->> 'farbe', 'gruen', 'Zwei gekühlte Etiketten');
@@ -113,6 +113,7 @@ select is(lieferung_kiste_voll(pg_temp.id('k3')) ->> 'ergebnis', 'ok', 'Kiste 3 
 select is(lieferung_kiste_voll(pg_temp.id('k2')) ->> 'ergebnis', 'ok', 'Kiste 2 auch');
 select results_eq($$select kisten, gesamt_kg, tk_kg, gekuehlt_kg, tara_fehlt from lieferung_kiste where kiste_id = pg_temp.id('p')$$,
   $$values (3, 31.500, 4.000, 27.500, true)$$, 'Gesamtgewicht 18 + 9.5 + 4, Tara der Palette fehlt');
+select is((select gesamt_kg from lieferung_summe where lieferung_id = pg_temp.id('l')), 31.500, 'Gesamtgewicht der Lieferung zählt Kisten auf der Palette nur einmal');
 select is(lieferung_traeger_fertig(pg_temp.id('p')) ->> 'ergebnis', 'ok', 'Palette fertig');
 select ok(zpl_kiste(pg_temp.id('p')) like '%31.5 kg + [Tara]%', 'Gewicht auf dem Etikett der Palette');
 select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-000000000031:kg', 1) ->> 'ergebnis', 'nicht_offen', 'Fertige Palette ist zu');
@@ -125,7 +126,6 @@ select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r'
 select is(lieferung_kiste_scannen(pg_temp.id('l2'), (select code from e where r = 1)) ->> 'ergebnis', 'andere_lieferung', 'Kiste 1 ist noch unterwegs');
 
 -- Empfang ohne Anmeldung
-insert into t select 'tok', null; 
 create temp table tok on commit drop as select empfang_token as p from kiste where id = pg_temp.id('p');
 create temp table kode on commit drop as select code from e where r = 2;
 grant select on tok, kode to anon;

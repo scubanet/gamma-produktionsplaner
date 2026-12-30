@@ -291,6 +291,14 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 - **Gewicht (Migration 46):** `kiste_gewicht` rechnet pro Kiste Netto (Beutel in kg, 1 l = 1 kg als Annahme), Tara aus dem Gebinde der Kiste (`kiste.gebinde_id`, beim Anlegen gewählt; ohne Angabe das einzige aktive Gebinde) und Brutto, sofern vollständig. Im Soll gilt als Planwert die Tara des Gebindes am Rezept. `logistik_gewicht` zeigt pro Spiel und Transportart das Soll aus dem Bedarf (Kisten: pro Produkt Bedarf ÷ Füllmenge pro Gebinde, aufgerundet) und das Ist aus den gepackten Kisten. Was sich nicht wiegen lässt, steht als Anzahl daneben (Produkte in Stück, ohne Menge, ohne Füllmenge, ohne Tara) und das betroffene Total ist leer. Transportart leer = Lagerart fehlt. Keine Obergrenze pro Kiste, keine Prüfung der Nutzlast.
 - Noch nicht gebaut: Anhalt «rund n Beutel» in der Packliste (mit `komponente_packmass` seit Migration 46 möglich), ZPL für das Kisten-Etikett (Etappe 3).
 
+### Lieferung, Vorrats-Etiketten und Empfang (Migrationen 20261231000500 und 20261231001000)
+
+- **Lieferung:** `lieferung` und `lieferung_service`; Vorschläge in `lieferung_auswahl` (gleicher Transporttag, gleicher Ort). Kisten und Ladungsträger einer Lieferung tragen `kiste.lieferung_id`; `service_id` ist dort nur der erste Service.
+- **Verteilung:** `gepackt_pro_service` und `zukauf_pro_service` verteilen den Inhalt einer Lieferung auf ihre Services: zeitlich erster bis zum Soll, der letzte nimmt den Rest. Packliste, Vorausplanung und Lageranrechnung lesen nur noch dort.
+- **Etiketten auf Vorrat:** `kistenetikett`. Beim Scannen bekommt die Kiste Code und Nummer des Etiketts; beim nächsten Gebrauch erhält die alte Kiste einen neuen Code. Ein Stapel ist ein Druckauftrag (`vorrat_anzahl`) mit mehreren ZPL-Blöcken.
+- **Packen:** `lieferung_packen` setzt die Menge in der Kiste, doppelte Tipps buchen nichts doppelt. Zukauf steht mit Menge in `kiste_zukauf`. Gewicht: `lieferung_inhalt`, `lieferung_kiste`, `lieferung_summe`.
+- **Empfang:** `empfang_lesen` und `empfang_melden` sind die einzigen Funktionen für `anon`. Sie brauchen `kiste.empfang_token` (122 Bit Zufall) und zeigen nur diesen Ladungsträger. Meldungen: `empfang_meldung`, `empfang_offen`.
+
 ### Kleinanlässe (Migration 20261201104129)
 
 - `anlass.produktion`: `wellen` (Standard) oder `anlass` (Kleinanlass). Check: ein Kleinanlass hat keine Saison (`saison_id` leer). Damit fällt er aus allen Saison-Views (Wellen, Einkauf, Packliste, Lagerbedarf), die über `anlass.saison_id` laufen. Abweichung von der Spezifikation, die jede Saison-View einzeln filtern wollte.

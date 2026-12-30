@@ -256,6 +256,12 @@ select k.kiste_id, k.lieferung_id, k.code, k.nummer, k.art, k.titel, k.traeger, 
 from k left join auf a on a.kiste_id = k.kiste_id;
 comment on view public.lieferung_kiste is 'Kisten und Ladungsträger einer Lieferung mit Gewicht: Inhalt samt Zukauf + Tara; Ladungsträger = Kisten + lose Ware + eigene Tara. gesamt_kg enthält eine fehlende Tara nicht (tara_fehlt).';
 
+create view public.lieferung_summe with (security_invoker = true) as
+select k.lieferung_id, count(*) filter (where k.traeger)::integer as traeger, count(*) filter (where not k.traeger)::integer as kisten_ohne_traeger,
+       sum(k.gesamt_kg) as gesamt_kg, count(*) filter (where k.tara_fehlt)::integer as ohne_tara, sum(k.ohne_gewicht)::integer as ohne_gewicht
+from lieferung_kiste k where k.auf_traeger_id is null group by 1;
+comment on view public.lieferung_summe is 'Gesamtgewicht der Lieferung: Ladungsträger samt Kisten und Kisten ohne Ladungsträger. Fehlende Tara ist nicht enthalten (ohne_tara).';
+
 -- Was es zu packen gibt: angelegte Lieferungen und Vorschläge aus den Services (gleicher Tag, gleicher Ort).
 create view public.lieferung_auswahl with (security_invoker = true) as
 with s as (
@@ -277,7 +283,7 @@ comment on view public.lieferung_auswahl is 'Lieferungen zum Packen. lieferung_i
 
 create function public.lieferung_positionen(p_lieferung uuid)
 returns table (position_id text, art text, produkt_id uuid, komponente_id uuid, name text, einheit text, soll numeric, ist numeric, beutel integer, beutel_noetig integer,
-               status text, erledigt boolean, zaehlt boolean, grund text, tk boolean, abteilung text, abteilung_sortierung integer, lager_beutel integer, services integer, herleitung text)
+               status text, erledigt boolean, zaehlt boolean, grund text, tk boolean, abteilung text, abteilung_sortierung integer, lager_beutel integer, lager_fehlt numeric, services integer, herleitung text)
 language sql stable
 set search_path = public
 as $$
@@ -302,7 +308,8 @@ as $$
          case when not z.zaehlt then 'zusaetzlich' when f.fertig then 'erreicht' when z.soll is null then 'ohne_soll' else 'offen' end,
          f.fertig, z.zaehlt, z.grund,
          coalesce((select bool_or(k.lager_tk) from komponente k where case when z.art = 'beutel' then k.produkt_id = z.produkt_id else k.id = z.komponente_id end), false),
-         z.abteilung, z.abteilung_sortierung, coalesce(l.beutel, 0), z.services,
+         z.abteilung, z.abteilung_sortierung, coalesce(l.beutel, 0),
+         case when z.art = 'beutel' and z.zaehlt then greatest(z.soll - z.ist - coalesce(l.menge, 0), 0) end, z.services,
          concat_ws('; ', 'Bedarf ' || coalesce(trim_scale(z.soll)::text, '[Menge]') || ' ' || z.einheit || ' aus ' || z.services || case when z.services = 1 then ' Service' else ' Services' end,
                    case when z.ohne_menge then 'bei einem Service fehlt die Menge' end,
                    'gepackt ' || trim_scale(z.ist) || ' ' || z.einheit || case when z.art = 'beutel' then ' in ' || coalesce(g.beutel, 0) || ' Beuteln' else '' end,
@@ -312,9 +319,9 @@ as $$
   cross join lateral (select case when z.art = 'abhaken' then z.alle_erledigt else z.zaehlt and coalesce(z.ist >= z.soll, false) end as fertig) f
   -- Nötige Beutel für den Rest, älteste zuerst (gleiche Reihenfolge wie lieferung_packen).
   left join lateral (
-    select count(*)::integer as beutel, count(*) filter (where y.vorher < z.soll - z.ist)::integer as noetig
+    select count(*)::integer as beutel, sum(y.menge) as menge, count(*) filter (where y.vorher < z.soll - z.ist)::integer as noetig
     from (
-      select sum(e.menge) over (order by coalesce(e.verbrauchen_bis_neu, c.verbrauchen_bis), c.produziert_am, e.seriennummer rows unbounded preceding) - e.menge as vorher
+      select e.menge, sum(e.menge) over (order by coalesce(e.verbrauchen_bis_neu, c.verbrauchen_bis), c.produziert_am, e.seriennummer rows unbounded preceding) - e.menge as vorher
       from lagereinheit e join charge c on c.id = e.charge_id
       where c.produkt_id = z.produkt_id and e.einheit = z.einheit and e.zustand = 'im_lager' and coalesce(e.verbrauchen_bis_neu, c.verbrauchen_bis) >= (select tag from ab)
     ) y
@@ -358,6 +365,10 @@ begin
     select min(coalesce(s.abfahrt_am, s.datum)), (array_agg(btrim(a.ort) order by s.datum, s.reihenfolge, s.id) filter (where btrim(a.ort) <> ''))[1], count(*) into v_tag, v_ort, v_n
     from service s join anlass a on a.id = s.anlass_id where s.id = any (p_services);
     if v_n = 0 or v_tag is null then raise exception 'Service nicht gefunden oder ohne Datum.' using errcode = 'P0002'; end if;
+    -- Später erfasster Service am gleichen Tag und Ort: kommt in die bestehende Lieferung.
+    select l.id into v_id from lieferung l where l.datum = v_tag and lower(l.ort) = lower(v_ort) order by l.erstellt_am limit 1;
+  end if;
+  if v_id is null then
     insert into lieferung (datum, ort, erstellt_von) values (v_tag, v_ort, auth.uid()) returning id into v_id;
   end if;
   insert into lieferung_service (service_id, lieferung_id) select x, v_id from unnest(p_services) x on conflict (service_id) do nothing;
@@ -779,7 +790,7 @@ begin
 end $$;
 
 -- 6. Rechte: nur angemeldete Benutzer, interne Funktionen niemand ----------------------------------------------------------
-revoke all on public.gepackt_pro_service, public.zukauf_pro_service, public.lieferung_inhalt, public.lieferung_kiste, public.lieferung_auswahl from anon;
+revoke all on public.gepackt_pro_service, public.zukauf_pro_service, public.lieferung_inhalt, public.lieferung_kiste, public.lieferung_auswahl, public.lieferung_summe from anon;
 do $$
 declare
   f regprocedure;

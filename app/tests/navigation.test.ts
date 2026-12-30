@@ -47,7 +47,7 @@ describe("Navigation in Bereichen", () => {
     expect([...alle].sort()).toEqual(
       [
         "/", "/anlaesse/", "/benutzer/", "/bestellen/", "/einkauf/", "/einkauf/lieferanten/", "/einkauf/morgen/", "/einkauf/preisliste/", "/einkauf/zuordnen/", "/einkauf/zutaten/",
-        "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packliste/", "/produktion/", "/produktion/aufwand/", "/produktion/kontrolle/", "/produktion/stand/", "/produktion/vorausplanung/",
+        "/heute/", "/heute/routinen/", "/katalog/", "/kueche/", "/lager/", "/offerten/", "/packen/", "/produktion/", "/produktion/aufwand/", "/produktion/kontrolle/", "/produktion/stand/", "/produktion/vorausplanung/",
         "/produktion/wellen/", "/rentabilitaet/", "/ressourcen/", "/rezepte/", "/stammdaten/", "/systemzuteilung/", "/temperatur/",
       ].sort(),
     );
