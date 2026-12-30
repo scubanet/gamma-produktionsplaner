@@ -289,6 +289,13 @@
 .pl-stand__balken { margin: 0; }
 .pl-stand__zahlen { font-weight: 400; }
 .pl-stand__nicht { display: block; }
+/* Schon eingeplant (Vorausplanung): ganze Zeile in der Farbe des Status, ganz = ok, teilweise = warn; dazu immer eine StatusPill, nie nur Farbe. */
+.pl-stand.pl-geplant--ganz > summary, .pl-list-row.pl-geplant--ganz { background: var(--status-ok-bg); color: var(--status-ok-ink); box-shadow: inset 4px 0 0 var(--status-ok-ink); }
+.pl-stand.pl-geplant--teil > summary, .pl-list-row.pl-geplant--teil { background: var(--status-warn-bg); color: var(--status-warn-ink); box-shadow: inset 4px 0 0 var(--status-warn-ink); }
+.pl-stand.pl-geplant > summary, .pl-list-row.pl-geplant { padding-left: var(--space-3); padding-right: var(--space-3); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.pl-stand.pl-geplant > summary :is(.pl-small, .pl-muted), .pl-list-row.pl-geplant :is(.pl-small, .pl-muted) { color: inherit; }
+@media screen and (max-width: 720px) { .pl-list-row.pl-geplant { flex-wrap: wrap; } .pl-list-row.pl-geplant .pl-list-row__titel { flex-basis: 100%; } }
+.pl-geplant .pl-pill:is(.pl-pill--ok, .pl-pill--warn) { background: var(--surface); color: var(--ink); }
 @media screen and (max-width: 720px) { .pl-stand__kopf { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } }
 @media print { .pl-split { display: block; } .pl-split__detail { display: none; } }
 
@@ -680,6 +687,33 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 .pl-zaehler > .pl-btn { min-height: 48px; justify-content: center; }
 .pl-zaehler .pl-field__input { min-height: 48px; text-align: center; font-size: 18px; }
 @media (max-width: 420px) { .pl-zaehler { grid-template-columns: 56px 1fr 56px; } .pl-zaehler > .pl-btn:last-child { grid-column: 1 / -1; } }
+/* Zeile der Zählliste: links Produkt, Angaben und Stand, rechts die Zählzeile; am Handy untereinander, am iPad eine Zeile. */
+.pl-zaehlzeile { display: grid; gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.pl-zaehlzeile__titel { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.pl-zaehlzeile__stand { display: flex; align-items: center; gap: var(--space-3); }
+.pl-zaehlzeile__stand .pl-link { min-height: 44px; }
+@media (min-width: 700px) {
+  .pl-zaehlzeile { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--space-2) 0; }
+  .pl-zaehlzeile .pl-zaehler { grid-template-columns: 56px 80px 56px 140px; }
+  .pl-zaehlzeile .pl-field__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Druckliste (Lagerliste): auf Papier abhaken und von Hand ausfüllen. Spalten: Haken, Produkt, Beutelgrösse, Bestand, Datum, gezählt, Bemerkung. */
+.pl-druckliste__haken { display: inline-block; width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: var(--radius-sm); vertical-align: middle; }
+.pl-druckliste__linie { display: block; min-width: 64px; height: 24px; border-bottom: 1px solid var(--border-control); }
+@media print {
+  .pl-druckliste .pl-table { table-layout: fixed; width: 100%; }
+  .pl-druckliste .pl-table th, .pl-druckliste .pl-table td { padding: 0.8mm 1.5mm; vertical-align: middle; white-space: normal; }
+  .pl-druckliste .pl-table th:nth-child(1) { width: 9mm; }
+  .pl-druckliste .pl-table th:nth-child(3) { width: 21mm; }
+  .pl-druckliste .pl-table th:nth-child(4) { width: 16mm; }
+  .pl-druckliste .pl-table th:nth-child(5) { width: 24mm; }
+  .pl-druckliste .pl-table th:nth-child(6) { width: 20mm; }
+  .pl-druckliste .pl-table th:nth-child(7) { width: 44mm; }
+  .pl-druckliste .pl-table { font-size: 9pt; line-height: 1.25; }
+  .pl-druckliste .pl-table .pl-sub { display: inline; margin-left: 1.5mm; font-size: 7.5pt; }
+  .pl-druckliste__haken { width: 4.5mm; height: 4.5mm; }
+  .pl-druckliste__linie { min-width: 0; height: 5.5mm; }
+}
 .pl-knopfpaar { display: inline-flex; gap: var(--space-2); }
 .pl-btn--icon { width: var(--control-height); padding: 0; justify-content: center; }
 

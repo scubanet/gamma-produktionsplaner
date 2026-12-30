@@ -133,3 +133,36 @@ export function bestandNachKategorie(zeilen: Bestand[], reihenfolge: string[]): 
       zeilen: liste.sort((a, b) => (a.produkt ?? "").localeCompare(b.produkt ?? "", "de-CH") || (a.einheit ?? "").localeCompare(b.einheit ?? "", "de-CH")),
     }));
 }
+
+export type LagerlisteZeile = { id: string; produkt: string; produkt_code: string; inhalt: number | null; einheit: string | null; beutel: number; abgelaufen: number; bis: string | null };
+export type LagerlisteGruppe = { ort: string; name: string; zeilen: LagerlisteZeile[] };
+
+/**
+ * Druckliste fürs Zählen (Wunsch Dominik 30.12.2026): Beutel im Lager pro Lagerort, Produkt und Beutelgrösse, abgelaufene
+ * inbegriffen, weil sie auch im Regal liegen. Lagerorte in ihrer Reihenfolge; ohne Lagerort am Schluss, nach Lagerung getrennt.
+ */
+export function lagerliste(
+  einheiten: Pick<Einheit, "produkt_id" | "produkt" | "produkt_code" | "menge" | "einheit" | "lagerort_id" | "lagerort" | "lagerung" | "abgelaufen" | "verbrauchen_bis">[],
+  orte: { id: string }[],
+): LagerlisteGruppe[] {
+  const gruppen = new Map<string, LagerlisteGruppe>();
+  for (const e of einheiten) {
+    const ort = e.lagerort_id ?? "ohne";
+    const name = e.lagerort_id ? (e.lagerort ?? "[Lagerort]") : `Ohne Lagerort · ${e.lagerung ?? "Lagerung offen"}`;
+    const g = gruppen.get(name) ?? { ort, name, zeilen: [] };
+    gruppen.set(name, g);
+    const id = `${e.produkt_id}|${e.einheit}|${e.menge}`;
+    let z = g.zeilen.find((x) => x.id === id);
+    if (!z) g.zeilen.push((z = { id, produkt: e.produkt ?? "[Produkt]", produkt_code: e.produkt_code ?? "[Produkt]", inhalt: e.menge, einheit: e.einheit, beutel: 0, abgelaufen: 0, bis: null }));
+    z.beutel += 1;
+    if (e.abgelaufen) z.abgelaufen += 1;
+    if (e.verbrauchen_bis && (!z.bis || e.verbrauchen_bis < z.bis)) z.bis = e.verbrauchen_bis;
+  }
+  const rang = (g: LagerlisteGruppe) => {
+    const i = orte.findIndex((o) => o.id === g.ort);
+    return g.ort === "ohne" ? Infinity : i < 0 ? orte.length : i;
+  };
+  const liste = [...gruppen.values()].sort((a, b) => (rang(a) === rang(b) ? a.name.localeCompare(b.name, "de-CH") : rang(a) - rang(b)));
+  for (const g of liste) g.zeilen.sort((a, b) => a.produkt.localeCompare(b.produkt, "de-CH") || (a.inhalt ?? 0) - (b.inhalt ?? 0));
+  return liste;
+}

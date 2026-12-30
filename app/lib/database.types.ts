@@ -14895,6 +14895,24 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      vorausplanung_geplant_heute: {
+        Row: {
+          anlass_id: string | null
+          einheit: string | null
+          geplant_am: string | null
+          gruppe: string | null
+          herleitung: string | null
+          menge_geplant: number | null
+          menge_offen: number | null
+          produkt_id: string | null
+          produkt_menge_geplant: number | null
+          produkt_menge_offen: number | null
+          produkt_stand: string | null
+          service_id: string | null
+          stand: string | null
+        }
+        Relationships: []
+      }
       vorausplanung_gericht: {
         Row: {
           anlass_id: string | null
@@ -16262,6 +16280,24 @@ export type Database = {
           spaetestens: string
           vorlauf_tage: number
           zustand: string
+        }[]
+      }
+      vorausplanung_geplant: {
+        Args: { p_heute: string }
+        Returns: {
+          anlass_id: string
+          einheit: string
+          geplant_am: string
+          gruppe: string
+          herleitung: string
+          menge_geplant: number
+          menge_offen: number
+          produkt_id: string
+          produkt_menge_geplant: number
+          produkt_menge_offen: number
+          produkt_stand: string
+          service_id: string
+          stand: string
         }[]
       }
       vorausplanung_gerichte: {

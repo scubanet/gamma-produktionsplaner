@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf } from "../lib/lager";
+import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf, lagerliste } from "../lib/lager";
 
 const b = (p: Partial<Bestand>): Bestand => ({
   beutel: 4, beutel_abgelaufen: 0, einheit: "kg", lagerort: null, lagerort_id: null, fruehestes_datum: "2026-12-29", kategorie: "Sauce", lagerung: "0–2 °C", menge: 8, menge_abgelaufen: 0,
@@ -96,5 +96,23 @@ describe("Lager: Bedarf der Spiele", () => {
       { serviceId: "s1", titel: "Spengler Cup · Spiel 1", datum: "2026-12-26", reihenfolge: 1, produkte: 2, gedeckt: 1 },
       { serviceId: "s2", titel: "Spengler Cup · Spiel 2", datum: "2026-12-27", reihenfolge: 2, produkte: 1, gedeckt: 1 },
     ]);
+  });
+});
+
+describe("Lagerliste zum Drucken", () => {
+  const e = (id: string, menge: number, ort: string | null, bis: string, teil = {}) => ({
+    produkt_id: id, produkt: `Produkt ${id}`, produkt_code: id, menge, einheit: "kg", lagerort_id: ort, lagerort: ort && `Ort ${ort}`, lagerung: "TK −18 °C", abgelaufen: false, verbrauchen_bis: bis, ...teil,
+  });
+  const orte = [{ id: "b" }, { id: "a" }];
+
+  it("zählt Beutel pro Ort, Produkt und Grösse, abgelaufene inbegriffen, mit dem frühesten Datum", () => {
+    const l = lagerliste([e("1", 2, "a", "2027-02-01"), e("1", 2, "a", "2026-12-01", { abgelaufen: true }), e("1", 0.5, "a", "2027-03-01")], orte);
+    expect(l).toHaveLength(1);
+    expect(l[0].zeilen.map((z) => [z.inhalt, z.beutel, z.abgelaufen, z.bis])).toEqual([[0.5, 1, 0, "2027-03-01"], [2, 2, 1, "2026-12-01"]]);
+  });
+
+  it("folgt der Reihenfolge der Lagerorte; ohne Lagerort steht am Schluss, nach Lagerung getrennt", () => {
+    const l = lagerliste([e("1", 2, null, "2027-01-01"), e("2", 2, null, "2027-01-01", { lagerung: null }), e("3", 2, "a", "2027-01-01"), e("4", 2, "b", "2027-01-01")], orte);
+    expect(l.map((g) => g.name)).toEqual(["Ort b", "Ort a", "Ohne Lagerort · Lagerung offen", "Ohne Lagerort · TK −18 °C"]);
   });
 });

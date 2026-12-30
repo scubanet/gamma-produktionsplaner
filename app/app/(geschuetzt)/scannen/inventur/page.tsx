@@ -186,7 +186,7 @@ export default function InventurSeite() {
             </div>
             {dazu && ort !== null ? <ProduktDazu stand={d.stand} onZaehlen={zaehlen} onFertig={() => setDazu(false)} /> : null}
             {sichtbar.length ? (
-              <div className="pl-stack">
+              <div>
                 {sichtbar.map((p) => (
                   <Beutelzeile key={p.schluessel} p={p} gesperrt={!ziel} onZaehlen={(n) => zaehlen({ id: p.produktId, name: p.produkt }, p.einheit, p.inhalt, n)}
                     onZurueck={() => p.zaehlungId && d.erfassen({ art: "loeschen", ziel: p.zaehlungId })} />
@@ -217,7 +217,7 @@ export default function InventurSeite() {
           if (o.id === OHNE && !f.total) return null;
           const text = o.id === OHNE ? `${anz(f.total, "Produkt", "Produkte")} noch ohne festen Ort` : `${f.gezaehlt} von ${f.total} Produkten gezählt${zukauf ? ` · ${zukauf} Zukauf` : ""}`;
           return (
-            <Card key={o.id} title={o.name} meta={text} actions={<Button variant={f.total > f.gezaehlt ? "primary" : "secondary"} ariaLabel={`${o.name} zählen`} onClick={() => { setFilter("offen"); zeigen({ art: "ort", ort: o.id }); }}>Zählen</Button>} />
+            <Card key={o.id} title={o.name} meta={text} actions={<Button variant={f.total > f.gezaehlt ? "primary" : "secondary"} ariaLabel={`${o.name} zählen`} onClick={() => { setFilter(window.innerWidth >= 700 ? "alle" : "offen"); zeigen({ art: "ort", ort: o.id }); }}>Zählen</Button>} />
           );
         })}
       </div>

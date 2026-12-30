@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, StatusPill, TextField } from "@/lib/planer";
+import { Button, StatusPill, TextField } from "@/lib/planer";
 import { formatMengeLesbar, formatZahl } from "@/lib/format";
 import { anzahlLesen, type Position } from "@/lib/inventur";
 
@@ -21,12 +21,17 @@ export default function Beutelzeile({ p, gesperrt, onZaehlen, onZurueck }: { p: 
     p.abgelaufen ? `${formatZahl(p.abgelaufen)} abgelaufen` : "",
   ];
   return (
-    <Card
-      title={p.produkt}
-      meta={teile.filter(Boolean).join(" · ")}
-      actions={p.hier !== null ? <StatusPill status={p.hier === vorschlag ? "ok" : "warn"}>{`${formatZahl(p.hier)} gezählt${p.wartet ? ", wartet" : ""}`}</StatusPill> : undefined}
-    >
-      <div className="pl-stack">
+    <div className="pl-zaehlzeile">
+      <div className="pl-zaehlzeile__text">
+        <div className="pl-zaehlzeile__titel">{p.produkt}</div>
+        <div className="pl-small">{teile.filter(Boolean).join(" · ")}</div>
+        {p.hier !== null ? (
+          <div className="pl-zaehlzeile__stand">
+            <StatusPill status={p.hier === vorschlag ? "ok" : "warn"}>{`${formatZahl(p.hier)} gezählt${p.wartet ? ", wartet" : ""}`}</StatusPill>
+            {onZurueck && p.zaehlungId ? <button type="button" className="pl-link" aria-label={`${p.produkt}: Zählung zurücknehmen`} onClick={onZurueck}>Zurücknehmen</button> : null}
+          </div>
+        ) : null}
+      </div>
       <div className="pl-zaehler">
         <Button ariaLabel={`${p.produkt}: einer weniger`} disabled={!n} onClick={() => setzen((n ?? 0) - 1)}>−</Button>
         <TextField id={`z-${p.schluessel}`} label="Beutel" numeric value={text} invalid={n === null} autoComplete="off" onChange={(e) => setEntwurf((e as { target: HTMLInputElement }).target.value)} />
@@ -41,11 +46,9 @@ export default function Beutelzeile({ p, gesperrt, onZaehlen, onZurueck }: { p: 
             setEntwurf(null);
           }}
         >
-          {fertig ? "Gezählt" : n === vorschlag ? "Stimmt" : "Speichern"}
+          {fertig ? "✓ Gezählt" : n === vorschlag ? "Stimmt" : "Speichern"}
         </Button>
       </div>
-      {onZurueck && p.zaehlungId ? <div className="pl-actions"><Button ariaLabel={`${p.produkt}: Zählung zurücknehmen`} onClick={onZurueck}>Zählung zurücknehmen</Button></div> : null}
-      </div>
-    </Card>
+    </div>
   );
 }

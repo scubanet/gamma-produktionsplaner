@@ -154,6 +154,7 @@ Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küche
 - Ein Klick auf ein Produkt zeigt seine Beutel, die zuerst ablaufenden zuoberst.
 - **Produkt einlagern:** für den Anfangsbestand oder Produktion ausserhalb des Wellenplans. Das Produktionsdatum gilt als Annahme.
 - **Ausbuchen:** pro Beutel, mit Grund. «Nicht produziert» (zu viele Etiketten angelegt) darf jede angemeldete Person; Ware entsorgen dürfen nur Admins. Mehrere überzählige Etiketten auf einmal: am Handy unter «Scannen», Stufe «Etiketten löschen».
+- **Lagerliste drucken:** alle Beutel im Lager pro Lagerort auf einem eigenen Blatt, mit Kästchen und Platz für die gezählte Zahl und eine Bemerkung. Gebucht wird damit nichts. «Auf dem iPad zählen» öffnet dieselbe Liste zum Antippen (Inventur).
 - **Bedarf der Spiele:** pro Spiel, was gebraucht wird und was dafür im Lager liegt. «Fehlt noch» ist kein Fehler. Derselbe Beutel steht bei jedem Spiel, für das er reicht.
 
 ## Scannen: Packen nach Packliste
