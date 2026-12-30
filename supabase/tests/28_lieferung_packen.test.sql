@@ -139,6 +139,7 @@ select is(lieferung_kiste_scannen(pg_temp.id('l2'), (select code from e where r 
 create temp table tok on commit drop as select empfang_token as p from kiste where id = pg_temp.id('p');
 create temp table kode on commit drop as select code from e where r = 2;
 grant select on tok, kode to anon;
+grant execute on function pg_temp.sichtbar() to anon;
 select set_config('request.jwt.claims', '', true);
 set local role anon;
 select is(pg_temp.sichtbar(), 0, 'Ohne Anmeldung keine einzige Zeile aus den Tabellen und Views');
