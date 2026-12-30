@@ -5,6 +5,7 @@ import { istDessert, ohnePatisserie } from "@/lib/patisserie";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, Chip, DataTable, ItemList, Notice, RecipeGroups, SegmentedControl, Select, TextField, Skeleton, EmptyState } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { suchen } from "@/lib/suche";
 import { PlanungKarte } from "@/components/rezepte/PlanungKarte";
@@ -104,8 +105,9 @@ function Rezeptbibliothek() {
   const [details, setDetails] = useState<Geladen<Details> | null>(null);
   const [skaliert, setSkaliert] = useState<Geladen<Skaliert> | null>(null);
 
+  useGemerkt<Rezept[]>("rezepte", (g) => setRezepte((alt) => alt ?? g));
   useEffect(() => {
-    rezepteLaden().then(setRezepte, (e: Error) => setListenFehler(fehlerText(e)));
+    merken("rezepte", rezepteLaden()).then(setRezepte, (e: Error) => setListenFehler(fehlerText(e)));
     supabase.rpc("ist_admin").then((r) => setAdmin(r.data === true));
   }, []);
 

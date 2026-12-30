@@ -9,6 +9,7 @@ import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMengeLesbar } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
@@ -53,7 +54,11 @@ async function zielSuchen(b: VorausBedarf, produkt: string): Promise<Ziel | stri
   return { b, produkt, komponenteId: z.komponente_id, einheit: z.einheit_total, h: { art: "anlass", anlassId: b.anlass_id!, anlass: b.anlass ?? "" } };
 }
 
-async function laden(): Promise<Daten> {
+/** So kommt es aus der Datenbank; gemerkt wird diese Form, weil «geplant» Funktionen enthält. */
+type Roh = { produkte: VorausProdukt[]; bedarfe: VorausBedarf[]; gerichte: VorausGericht[]; geplant: VorausGeplant[] };
+const aufbereiten = (r: Roh): Daten => ({ ...r, gerichte: gerichteNach(r.gerichte), geplant: geplantNach(r.geplant) });
+
+async function laden(): Promise<Roh> {
   const [p, b, g, e] = await Promise.all([
     alleSeiten<VorausProdukt>((von, bis) => supabase.from("vorausplanung_uebersicht").select("*").order("produkt_id").order("gruppe").range(von, bis)),
     alleSeiten<VorausBedarf>((von, bis) =>
@@ -66,7 +71,7 @@ async function laden(): Promise<Daten> {
       supabase.from("vorausplanung_geplant_heute").select("*").order("produkt_id").order("gruppe").order("anlass_id").order("service_id").range(von, bis),
     ),
   ]);
-  return { produkte: p, bedarfe: b, gerichte: gerichteNach(g), geplant: geplantNach(e) };
+  return { produkte: p, bedarfe: b, gerichte: g, geplant: e };
 }
 
 const menge = (n: number | null, einheit: string | null) => formatMengeLesbar(n, einheit);
@@ -148,14 +153,15 @@ export default function Vorausplanung() {
     ) : null;
 
   const neuLaden = useCallback(() => {
-    laden().then(
+    merken("produktion.vorausplanung", laden()).then(
       (d) => {
         setFehler(null);
-        setDaten(d);
+        setDaten(aufbereiten(d));
       },
       (e: Error) => setFehler(fehlerText(e)),
     );
   }, []);
+  useGemerkt<Roh>("produktion.vorausplanung", (g) => setDaten((alt) => alt ?? aufbereiten(g)));
   useEffect(neuLaden, [neuLaden]);
 
   // Patisserie ausgeblendet (Knopf in der Kopfzeile): Produkte der Patisserie weglassen; Mengen rechnet weiter die Datenbank.

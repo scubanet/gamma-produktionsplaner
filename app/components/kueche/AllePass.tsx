@@ -4,6 +4,7 @@ import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
@@ -32,6 +33,8 @@ export type AlleDaten = {
   zeilen: AlleZeile[];
   teile: Map<string, TeilStand>;
 };
+
+const alleMerkname = (tag: string) => `kueche.alle|${tag}`;
 
 async function alleLaden(heute: string): Promise<AlleDaten> {
   const [s, anlass, lager, teile] = await Promise.all([
@@ -79,14 +82,15 @@ export function useAlleDaten(aktiv: boolean): AlleLaden {
     laedt.current = true;
     setLaedtNach(true);
     if (!stammDa.current)
-      stammLaden().then(
+      merken("kueche.stamm", stammLaden()).then(
         (s) => {
           stammDa.current = true;
           setStamm(s);
         },
         () => undefined,
       );
-    alleLaden(heuteZuerich())
+    const tag = heuteZuerich();
+    merken(alleMerkname(tag), alleLaden(tag))
       .then(
         (d) => {
           setDaten(d);
@@ -100,6 +104,9 @@ export function useAlleDaten(aktiv: boolean): AlleLaden {
         setLaedtNach(false);
       });
   }, []);
+
+  useGemerkt<AlleDaten>(alleMerkname(heuteZuerich()), (g) => setDaten((alt) => alt ?? g));
+  useGemerkt<Stamm>("kueche.stamm", (g) => setStamm((alt) => alt ?? g));
 
   const erstes = useRef(true);
   useEffect(() => {

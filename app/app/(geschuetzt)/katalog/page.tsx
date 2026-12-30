@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, DataTable, ItemList, Notice, Select, StatusPill, TextField, Skeleton, EmptyState } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatZahl } from "@/lib/format";
 import { haltbarkeitText, leerAnzeige, type Zuteilung } from "@/lib/systemzuteilung";
@@ -68,8 +69,9 @@ function Katalogansicht() {
   const [suche, setSuche] = useState("");
   const [kategorie, setKategorie] = useState("");
 
+  useGemerkt<Daten>(`katalog|${preise}`, (g) => setDaten((alt) => alt ?? g));
   useEffect(() => {
-    laden(preise).then(setDaten, (e: Error) => setFehler(fehlerText(e)));
+    merken(`katalog|${preise}`, laden(preise)).then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, [preise]);
 
   const { zeigen, komponente: patKomponente } = usePatisserie();

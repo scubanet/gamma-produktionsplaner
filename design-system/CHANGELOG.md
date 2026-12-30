@@ -2,6 +2,7 @@
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
+| 0.53 | 30.12.2026 | Hinweis `pl-auffrischen` unten links: Uhrzeit des gemerkten Stands, solange eine Seite im Hintergrund auffrischt; erscheint erst nach 0.4 s, steht auch auf dem Ausdruck. |
 | 0.52 | 30.12.2026 | Druckliste zum Ausfüllen `pl-druckliste`: Kästchen `pl-druckliste__haken` und Schreiblinie `pl-druckliste__linie` in DataTable-Zellen, auf A4 mit fester Spaltenbreite und Zeilenhöhe für den Stift (Lager › Lagerliste). Zeile `pl-zaehlzeile` um `pl-zaehler`: am Handy untereinander, ab 700 px eine Zeile pro Produkt (Inventur auf dem iPad). |
 | 0.51 | 30.12.2026 | Zählzeile `pl-zaehler`: −, Zahlenfeld, + und Knopf zum Bestätigen auf einer Linie (48 px hoch), am Handy der Knopf auf eigener Zeile (Scannen › Inventur). |
 | 0.50 | 29.12.2026 | Zeile `pl-geplant` für `pl-stand` und `pl-list-row`: schon Eingeplantes als ganze Zeile in Farbe, `pl-geplant--ganz` (`status-ok`) und `pl-geplant--teil` (`status-warn`), mit Strich links und StatusPill auf `surface` (Seite «Vorausplanung»). |

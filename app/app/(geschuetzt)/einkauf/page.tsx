@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DataTable, KpiTile, Notice, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
 import { formatChf } from "@/lib/offerte";
@@ -58,7 +59,7 @@ export default function Einkauf() {
 
   const neuLaden = useCallback(() => {
     const nr = ++anfrage.current;
-    return laden(anlass).then(
+    return merken(`einkauf|${anlass}`, laden(anlass)).then(
       (d) => {
         if (nr === anfrage.current) setDaten(d);
         return true;
@@ -70,6 +71,7 @@ export default function Einkauf() {
     );
   }, [anlass]);
 
+  useGemerkt<Daten | null>(`einkauf|${anlass}`, (g) => setDaten((alt) => alt ?? g ?? undefined));
   useEffect(() => {
     neuLaden();
   }, [neuLaden]);

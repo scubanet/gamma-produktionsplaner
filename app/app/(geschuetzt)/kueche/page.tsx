@@ -11,6 +11,7 @@ import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
 import { heuteZuerich } from "@/lib/kleinanlass";
 import { KuerzelFeld } from "@/components/KuerzelFeld";
 import { istErledigt, nachKategorie, passHaltbar, passKonservierung, passRezeptHref, passStand, passSuchen, passWelleText, passWellen, passZeilen, passZuteilungHref, standText, standUebernehmen, type PassFilter, type PassZeile } from "@/lib/kueche";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { fehlerText } from "@/lib/fehler";
 import { EtikettenDialog } from "@/components/kueche/EtikettenDialog";
 import { KleinanlaessePass } from "@/components/kueche/KleinanlaessePass";
@@ -102,7 +103,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
     setLaedtNach(true);
     // Zuteilung und Rezepte einmal holen; scheitert das, beim nächsten Nachladen nochmals. Der Pass selbst läuft auch ohne.
     if (!stammDa.current)
-      stammLaden().then(
+      merken("kueche.stamm", stammLaden()).then(
         (s) => {
           stammDa.current = true;
           setStamm(s);
@@ -110,7 +111,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
         () => undefined,
       );
     beruehrt.current = new Set(lauf.current.keys());
-    laden()
+    merken("kueche.saison", laden())
       .then(
         (d) => {
           // Die Menge dieses Ladevorgangs festhalten: ein gleich folgendes Nachladen setzt beruehrt neu, bevor React rendert.
@@ -133,6 +134,12 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
       });
   }, []);
   const nachladenRef = useRef(nachladen);
+  useGemerkt<Daten | null>("kueche.saison", (g) => {
+    if (!g) return;
+    setDaten((alt) => alt ?? g);
+    setAufgaben((alt) => (alt.size ? alt : aufgabenAus(g.checkliste)));
+  });
+  useGemerkt<Stamm>("kueche.stamm", (g) => setStamm((alt) => alt ?? g));
 
   /** Eine Bestätigung verschwindet nach einigen Sekunden von selbst; ein Fehler bleibt, bis er geschlossen oder wiederholt wird. */
   const melden = useCallback((m: Melde | null) => {

@@ -325,6 +325,7 @@ Gemessen mit den echten Daten, ein Gerät, vorher → nachher: `tagesplan` 3.2 �
 - Kleine SQL-Funktionen mit `set search_path` lassen sich nicht in die Abfrage einbauen und werden bei jedem Aufruf neu geplant (rund 0.3 ms). Werden sie pro Zeile aufgerufen, in plpgsql schreiben: dort bleibt der Plan gemerkt (`lieferant_bestelltermin`).
 - Ein Filter von aussen auf eine grosse View kann langsamer sein als alles rechnen und danach filtern (`einkauf_liste`: 2 bis 10 → 0.6 s).
 - Nach grossen Importen `analyze;` laufen lassen.
+- In der App zeigt `app/lib/zwischenspeicher.ts` beim Öffnen sofort den zuletzt geladenen Stand (IndexedDB, pro Benutzer und App-Version, höchstens 24 Stunden) und ersetzt ihn, sobald die Abfrage da ist. Neue langsame Seiten: `merken(name, laden())` und `useGemerkt(name, …)`, das nur Leeres füllt. Nicht auf Seiten, wo sofort gebucht oder bestellt wird (Packliste, Lager, Einkauf › Für morgen, Bestellen).
 
 ## Einstellungen (Tabelle `einstellung`)
 

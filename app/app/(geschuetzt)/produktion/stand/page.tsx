@@ -5,6 +5,7 @@
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { merken as standMerken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatMenge } from "@/lib/format";
@@ -100,8 +101,9 @@ export default function StandProAnlass() {
   const [zu, setZu] = useState<Set<string>>(new Set());
 
   const neuLaden = useCallback(() => {
-    laden().then(setDaten, (e: Error) => setFehler(fehlerText(e)));
+    standMerken("produktion.stand", laden()).then(setDaten, (e: Error) => setFehler(fehlerText(e)));
   }, []);
+  useGemerkt<Daten>("produktion.stand", (g) => setDaten((alt) => alt ?? g));
   useEffect(neuLaden, [neuLaden]);
 
   // Patisserie ausgeblendet (Knopf in der Kopfzeile): Zeilen weglassen und die Summe pro Anlass gleich wie die Datenbank neu zählen.

@@ -466,6 +466,10 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 .pl-melde__knopf--zu { text-decoration: none; font-size: 22px; line-height: 1; font-weight: 400; }
 .pl-melde__knopf:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 @media print { .pl-melde { display: none; } }
+/* Hinweis unten links, solange eine Seite noch den gemerkten Stand zeigt. Erst nach 0.4 s, damit er bei schnellen Antworten nicht aufblitzt. */
+.pl-auffrischen { position: fixed; left: var(--space-4); bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); z-index: 24; margin: 0; padding: var(--space-1) var(--space-3); background: var(--surface); color: var(--ink-muted); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); font-size: 13px; pointer-events: none; animation: pl-auffrischen 0.2s 0.4s both; }
+@keyframes pl-auffrischen { from { opacity: 0; } to { opacity: 1; } }
+@media print { .pl-auffrischen { position: static; border: 0; box-shadow: none; padding: 0; } }
 
 /* QR-Code am Bildschirm und im Druck: immer schwarz auf weiss. */
 .pl-qr { display: block; width: 160px; max-width: 100%; height: auto; background: var(--label-paper); fill: var(--label-ink); border-radius: var(--radius-label); }

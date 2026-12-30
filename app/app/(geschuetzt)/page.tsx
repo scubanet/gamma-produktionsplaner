@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Notice, StatusPill, Skeleton } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatZahl, formatZeitraum } from "@/lib/format";
 import { dieseWoche, kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
@@ -88,9 +89,12 @@ export default function Leitstand() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [zusatz, setZusatz] = useState<Zusatz | null>(null);
 
+  const merkname = `leitstand|${pat.zeigen}`;
+  useGemerkt<Daten>(merkname, (g) => setD((alt) => alt ?? g));
+  useGemerkt<Zusatz>("leitstand.zusatz", (g) => setZusatz((alt) => alt ?? g));
   useEffect(() => {
     let ab = false;
-    laden(pat.zeigen).then(
+    merken(merkname, laden(pat.zeigen)).then(
       (x) => {
         if (!ab) setD(x);
       },
@@ -101,9 +105,9 @@ export default function Leitstand() {
     return () => {
       ab = true;
     };
-  }, [pat.zeigen]);
+  }, [pat.zeigen, merkname]);
   useEffect(() => {
-    zusatzLaden().then(setZusatz, () => setZusatz({ services: null, linien: null, zutaten: null, teile: null }));
+    merken("leitstand.zusatz", zusatzLaden()).then(setZusatz, () => setZusatz({ services: null, linien: null, zutaten: null, teile: null }));
   }, []);
 
   // Offerten gehören zum Verkauf: Stufen ohne die Seite Offerten sehen sie auch hier nicht.
