@@ -4,6 +4,7 @@ import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Meldezeile, Notice, SegmentedControl, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
@@ -88,7 +89,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
     if (laedt.current) return;
     laedt.current = true;
     setLaedtNach(true);
-    laden()
+    merken("kueche.anlaesse", laden())
       .then(
         (d) => {
           setDaten(d);
@@ -105,6 +106,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
       });
   }, []);
 
+  useGemerkt<Daten>("kueche.anlaesse", (g) => setDaten((alt) => alt ?? g));
   useEffect(() => {
     nachladen(true);
     const sichtbar = () => document.visibilityState === "visible" && nachladen(false);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Notice } from "@/lib/planer";
 import { usePatisserie } from "@/components/Patisserie";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { bezugText, istAbschluss, sortieren, zaehlen, zaehlText, ziel, type KontrollHinweis } from "@/lib/kontrolle";
 
@@ -15,16 +16,25 @@ export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
   const { zeigen } = usePatisserie();
   const [liste, setListe] = useState<KontrollHinweis[] | null>(null);
 
+  const merkname = `heute.kontrolle|${zeigen}`;
+  useGemerkt<KontrollHinweis[]>(aktiv ? merkname : null, (g) => setListe((alt) => alt ?? g));
   useEffect(() => {
     if (!aktiv) return;
     let ab = false;
-    (zeigen ? supabase.from("kontrolle_heute").select("*") : supabase.from("kontrolle_heute_kueche").select("*")).then(({ data, error }) => {
-      if (!ab && !error) setListe(sortieren((data ?? []) as KontrollHinweis[]));
-    });
+    merken(
+      merkname,
+      Promise.resolve(zeigen ? supabase.from("kontrolle_heute").select("*") : supabase.from("kontrolle_heute_kueche").select("*")).then((r) => {
+        if (r.error) throw r.error;
+        return sortieren((r.data ?? []) as KontrollHinweis[]);
+      }),
+    ).then(
+      (l) => !ab && setListe(l),
+      () => undefined,
+    );
     return () => {
       ab = true;
     };
-  }, [aktiv, zeigen]);
+  }, [aktiv, zeigen, merkname]);
 
   if (!aktiv || !liste?.length) return null;
   const rote = liste.filter((h) => h.farbe === "rot");

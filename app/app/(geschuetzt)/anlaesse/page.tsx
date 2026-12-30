@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, DataTable, Notice, Select, StatusPill, Skeleton, EmptyState } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { FILTER, FILTER_OFFEN, imFilter, statusLabel, statusPill, zeitraum } from "@/lib/anlass";
@@ -27,8 +28,9 @@ export default function Anlaesse() {
   const [status, setStatus] = useState(FILTER_OFFEN);
   const [erfassen, setErfassen] = useState(false);
 
+  useGemerkt<Zeile[]>("anlaesse", (g) => setZeilen((alt) => alt ?? g));
   useEffect(() => {
-    laden().then(setZeilen, (e: Error) => setFehler(`Anlässe nicht geladen: ${fehlerText(e)}`));
+    merken("anlaesse", laden()).then(setZeilen, (e: Error) => setFehler(`Anlässe nicht geladen: ${fehlerText(e)}`));
   }, []);
 
   const sichtbar = useMemo(() => (zeilen ?? []).filter((z) => imFilter(z.status ?? "", status)), [zeilen, status]);

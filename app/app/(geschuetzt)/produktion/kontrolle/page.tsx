@@ -4,6 +4,7 @@
 // verpasst oder zu wenig produziert wird. Rechnet bei jedem Laden neu (View kontrolle_heute); die App zeigt nur an.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, DataTable, EmptyState, Notice, Skeleton, StatusPill } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { fehlerText } from "@/lib/fehler";
@@ -12,7 +13,9 @@ import { istProduktion, pill, sortieren, zaehlen, zaehlText, ziel, type Kontroll
 import { ohnePatisserie } from "@/lib/patisserie";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 
-async function laden(mitPatisserie: boolean): Promise<{ liste: KontrollHinweis[]; tage: KontrollTag[] }> {
+type Daten = { liste: KontrollHinweis[]; tage: KontrollTag[] };
+
+async function laden(mitPatisserie: boolean): Promise<Daten> {
   const [hinweise, tage] = await Promise.all([
     mitPatisserie ? supabase.from("kontrolle_heute").select("*") : supabase.from("kontrolle_heute_kueche").select("*"),
     supabase.from("kontrolle_tage_heute").select("*").order("tag").order("posten"),
@@ -97,10 +100,11 @@ export default function Kontrolle() {
   const [alleTage, setTage] = useState<KontrollTag[]>([]);
   const [fehler, setFehler] = useState<string | null>(null);
 
+  const merkname = `produktion.kontrolle|${zeigen}`;
   const anfrage = useRef(0);
   const neuLaden = useCallback(() => {
     const nr = ++anfrage.current;
-    laden(zeigen).then(
+    merken(merkname, laden(zeigen)).then(
       (l) => {
         if (nr !== anfrage.current) return;
         setFehler(null);
@@ -111,7 +115,12 @@ export default function Kontrolle() {
         if (nr === anfrage.current) setFehler(fehlerText(e));
       },
     );
-  }, [zeigen]);
+  }, [zeigen, merkname]);
+  useGemerkt<Daten>(merkname, (g) => {
+    if (liste) return;
+    setListe(g.liste);
+    setTage(g.tage);
+  });
   useEffect(neuLaden, [neuLaden]);
 
   const zahlen = useMemo(() => zaehlen(liste ?? []), [liste]);

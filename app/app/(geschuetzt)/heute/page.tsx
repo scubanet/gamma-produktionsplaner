@@ -4,6 +4,7 @@ import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Checkbox, DataTable, Dialog, Meldezeile, Notice, QrBild, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { merken, nachfuehren, useGemerkt } from "@/lib/zwischenspeicher";
 import { DruckZustand } from "@/components/DruckZustand";
 import * as Warteschlange from "@/lib/haken-warteschlange";
 import { KUERZEL_FEHLT, kuerzelLesen, kuerzelMerken } from "@/lib/kuerzel";
@@ -60,6 +61,8 @@ type Geladen = { data: TagesZeile[] | null; error: { message: string; code?: str
  * Tagesliste und Totale in einem Aufruf: tagesliste_mit_summen rechnet die Liste nur einmal (Migration 20261212155408,
  * halbe Last gegenüber zwei Aufrufen). Fehlt die Funktion (älterer Datenbankstand), die zwei bisherigen Aufrufe.
  */
+const merkname = (tag: string) => `heute|${tag}`;
+
 async function heuteLaden(tag: string): Promise<Geladen> {
   // Tagesplan = dieselbe Liste mit Summen, dazu Zuteilung und Stunden pro Person (Migration 20261219093700). Fehlt er, die bisherige Liste.
   let p = await supabase.rpc("tagesplan", { p_tag: tag });
@@ -232,10 +235,21 @@ export default function Heute() {
     (fuer: string, frisch = false) =>
       einzeln(fuer, frisch, async () => {
         const gestartet = jetzt();
-        const r = await heuteLaden(fuer);
+        let r: Geladen;
+        try {
+          r = await merken(
+            merkname(fuer),
+            heuteLaden(fuer).then((x) => {
+              if (x.error) throw x.error;
+              return x;
+            }),
+          );
+        } catch (e) {
+          if (fuer === aktuellerTag.current) setFehler(fehlerText(e as Error));
+          return;
+        }
         // Inzwischen ein anderer Tag gewählt: diese Antwort gehört nicht mehr auf den Bildschirm.
         if (fuer !== aktuellerTag.current) return;
-        if (r.error) return setFehler(fehlerText(r.error));
         setSummen(r.summen);
         setZuteilung(r.zuteilung);
         setPersonen(r.personen);
@@ -259,6 +273,20 @@ export default function Heute() {
     nachladeZeit.current = window.setTimeout(() => void laden(aktuellerTag.current, true), NACHLADEN_NACH);
   }, [laden]);
   useEffect(() => () => window.clearTimeout(nachladeZeit.current), []);
+
+  // Zuletzt geladene Liste sofort zeigen, bis die frische da ist; Häkchen auf dem Gerät auch dort nachführen,
+  // damit sie beim Zurückkommen nicht kurz fehlen.
+  useGemerkt<Geladen>(merkname(tag), (g) => {
+    if (zeilen) return;
+    setSummen(g.summen);
+    setZuteilung(g.zuteilung);
+    setPersonen(g.personen);
+    setDringend(g.dringend);
+    setZeilen(Warteschlange.ueberlagern(g.data ?? [], tag, Warteschlange.lesen()));
+  });
+  useEffect(() => {
+    if (zeilen) nachfuehren<Geladen>(merkname(tag), (g) => ({ ...g, data: zeilen, zuteilung, dringend }));
+  }, [zeilen, zuteilung, dringend, tag]);
 
   useEffect(() => {
     aktuellerTag.current = tag;

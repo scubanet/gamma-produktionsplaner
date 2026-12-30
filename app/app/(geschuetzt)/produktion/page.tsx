@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Checkbox, DataTable, KpiTile, Notice, SegmentedControl, Select, StatusPill, TextField, type DataTableColumn, Skeleton, EmptyState } from "@/lib/planer";
 import { suchen } from "@/lib/suche";
 import { useSchmal } from "@/lib/schmal";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
+import { standUebernehmen } from "@/lib/kueche";
 import { supabase } from "@/lib/supabase";
 import { saisonAktuell } from "@/lib/saison";
 import { formatDatum, formatMenge, formatZahl } from "@/lib/format";
@@ -180,7 +182,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
 
   /** Liste neu rechnen lassen: Status, Haltbarkeit, Wellen und Start hängen an der Zuteilung. */
   function neuLaden() {
-    laden().then((d) => {
+    merken("produktion.liste", laden()).then((d) => {
       setDaten(d);
       setAufgaben(aufgabenAus(d.checkliste));
       // Die aktuelle Wahl bleibt; nur wenn es den Anlass nicht mehr gibt, zurück auf alle (dann auch ohne Spiel).
@@ -213,12 +215,23 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     setBearbeiten({ zeile: zu.data, hinweise: hi.data ?? [], ...s });
   }
 
+  // Der gemerkte Stand lässt sich schon abhaken, bevor die frische Antwort da ist: solche Zeilen behalten ihr Häkchen.
+  const angefasst = useRef(new Set<string>());
+  const wahlDa = useRef(false);
+  useGemerkt<Daten>("produktion.liste", (g) => {
+    if (daten) return;
+    setDaten(g);
+    setAufgaben(aufgabenAus(g.checkliste));
+    if (!g.listeAnlass) return;
+    wahlDa.current = true;
+    setAnlassWahl(gueltigeWahl(wahlLesen(), g.anlaesse));
+  });
   useEffect(() => {
-    laden().then((d) => {
+    merken("produktion.liste", laden()).then((d) => {
       setDaten(d);
-      setAufgaben(aufgabenAus(d.checkliste));
+      setAufgaben((jetzt) => standUebernehmen(aufgabenAus(d.checkliste), jetzt, angefasst.current));
       // Gemerkte Wahl des Anlasses beim ersten Laden übernehmen.
-      if (d.listeAnlass) setAnlassWahl(gueltigeWahl(wahlLesen(), d.anlaesse));
+      if (d.listeAnlass) setAnlassWahl((w) => gueltigeWahl(wahlDa.current ? w : wahlLesen(), d.anlaesse));
     }, (e: Error) => setFehler(fehlerText(e)));
   }, []);
 
@@ -245,6 +258,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
     if (!daten?.anlass.saison_id) return "Keine Saison geladen.";
     if (!wellen.length) return "Für diese Komponente gibt es keinen Eintrag in der Checkliste.";
     const vorher = new Map(aufgaben);
+    for (const nr of wellen) angefasst.current.add(schluessel(komponenteId, nr));
     setAufgaben((m) => {
       const k = new Map(m);
       for (const nr of wellen) {

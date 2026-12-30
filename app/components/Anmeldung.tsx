@@ -7,6 +7,7 @@ import { Button, Notice, Skeleton } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { ANMELDEN } from "@/lib/navigation";
 import { beiSitzungsende, fehlerText } from "@/lib/fehler";
+import { zwischenspeicherFuer, zwischenspeicherLeeren } from "@/lib/zwischenspeicher";
 import { stufeAus, type Stufe } from "@/lib/stufe";
 
 const SitzungKontext = createContext<Session | null>(null);
@@ -44,8 +45,13 @@ export function Anmeldung({ children }: { children: ReactNode }) {
   const [sitzung, setSitzung] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSitzung(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSitzung(s));
+    // Vor dem Anzeigen der Seite: der Zwischenspeicher gehört zum angemeldeten Benutzer, beim Abmelden wird er gelöscht.
+    const setzen = (s: Session | null) => {
+      zwischenspeicherFuer(s?.user.id ?? null);
+      setSitzung(s);
+    };
+    supabase.auth.getSession().then(({ data }) => setzen(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setzen(s));
     // Meldet die Datenbank «Sitzung abgelaufen»: zuerst das Token erneuern (oft genügt das, z.B. wenn die Uhr des Geräts nachgeht);
     // die Seite und ungespeicherte Eingaben bleiben dann stehen. Erst wenn das scheitert, lokal abmelden: der nächste Effekt
     // leitet zur Anmeldung und merkt sich die Seite.
@@ -86,6 +92,8 @@ export function Anmeldung({ children }: { children: ReactNode }) {
       if (r.error) return setStufe(r.error.code === "PGRST202" ? { fuer: benutzerId, stufe: "benutzer" } : { fuer: benutzerId, fehler: fehlerText(r.error) });
       const neu = stufeAus(r.data);
       merken(benutzerId, neu);
+      // Andere Stufe, andere Rechte: nichts mehr zeigen, was die alte noch sehen durfte.
+      if (alt && alt !== neu) zwischenspeicherLeeren();
       setStufe({ fuer: benutzerId, stufe: neu });
     });
     return () => {

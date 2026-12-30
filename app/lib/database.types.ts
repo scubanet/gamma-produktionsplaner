@@ -15917,6 +15917,23 @@ export type Database = {
         }
         Returns: undefined
       }
+      artikel_aehnlich: {
+        Args: {
+          p_anzahl: number
+          p_namen: string[]
+          p_schwelle: number
+        }
+        Returns: {
+          aehnlichkeit: number
+          artikel: string
+          artikel_einheit: string
+          artikel_id: string
+          artikelnummer: string
+          preis_pro_einheit: number
+          rang: number
+          suchname: string
+        }[]
+      }
       aufgabe_personen: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -15998,6 +16015,39 @@ export type Database = {
       einheit_ausbuchen: {
         Args: { p_grund: string; p_seriennummer: string }
         Returns: Json
+      }
+      einkauf_artikel_von: {
+        Args: {
+          p_positionen: Database["public"]["Views"]["einkauf_position"]["Row"][]
+          p_zutaten: Database["public"]["Views"]["einkauf_zutat"]["Row"][]
+        }
+        Returns: {
+          annahme: boolean
+          artikel: string
+          artikel_einheit: string
+          artikel_id: string
+          artikelnummer: string
+          bedarf_am: string
+          bestellen_bis: string
+          bezug: string
+          bezug_id: string
+          bezug_typ: string
+          herleitung: string
+          komponenten: number
+          komponenten_namen: string
+          komponenten_nicht_freigegeben: number
+          kosten_chf: number
+          lieferant: string
+          lieferant_id: string
+          liefern_bis: string
+          liefertermin: string
+          menge_artikel: number
+          preis_pro_einheit: number
+          quelle: string
+          saison_id: string
+          sortierung: number
+          wege: string
+        }[]
       }
       einkauf_liste: { Args: { p_saison?: string }; Returns: Json }
       einkauf_liste_anlass: { Args: { p_anlass: string }; Returns: Json }

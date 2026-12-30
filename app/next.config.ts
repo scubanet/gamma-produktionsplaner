@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
+  // Trennt den Zwischenspeicher der Seiten nach Version (lib/zwischenspeicher.ts): neue App, kein alter Aufbau der Daten.
+  env: { NEXT_PUBLIC_VERSION: process.env.GITHUB_SHA ?? "lokal" },
   turbopack: { root: path.join(__dirname, "..") },
 };
 

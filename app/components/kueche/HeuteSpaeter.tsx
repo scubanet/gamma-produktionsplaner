@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePatisserie } from "@/components/Patisserie";
 import { DataTable } from "@/lib/planer";
+import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
 import { formatDatum } from "@/lib/format";
 import { nachPosten, tagKurz, type PostenWahl } from "@/lib/tagesliste";
@@ -18,16 +19,25 @@ export function HeuteSpaeter({ tag, posten, bereit }: { tag: string; posten: Pos
   const [geladen, setGeladen] = useState<{ tag: string; zeilen: Spaeter[] } | null>(null);
   const patisserie = usePatisserie().kennung.komponenten;
 
+  const merkname = `heute.spaeter|${tag}`;
+  useGemerkt<Spaeter[]>(bereit ? merkname : null, (g) => setGeladen((alt) => (alt?.tag === tag ? alt : { tag, zeilen: g })));
   useEffect(() => {
     if (!bereit) return;
     let ab = false;
-    supabase.rpc("heute_spaeter", { p_tag: tag }).then(({ data, error }) => {
-      if (!ab && !error) setGeladen({ tag, zeilen: data ?? [] });
-    });
+    merken(
+      merkname,
+      Promise.resolve(supabase.rpc("heute_spaeter", { p_tag: tag })).then((r) => {
+        if (r.error) throw r.error;
+        return r.data ?? [];
+      }),
+    ).then(
+      (zeilen) => !ab && setGeladen({ tag, zeilen }),
+      () => undefined,
+    );
     return () => {
       ab = true;
     };
-  }, [tag, bereit]);
+  }, [tag, bereit, merkname]);
 
   const zeilen = geladen?.tag === tag ? nachPosten(geladen.zeilen, posten, patisserie) : [];
   if (!zeilen.length) return null;

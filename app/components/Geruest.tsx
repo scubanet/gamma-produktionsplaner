@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
 import { SchnellsucheKnopf } from "./SchnellsucheKnopf";
+import { AuffrischHinweis } from "./AuffrischHinweis";
 import { PatisserieRahmen, PatisserieSchalter } from "./Patisserie";
 
 const PRODUKT = "Produktionsplaner";
@@ -108,6 +109,7 @@ export function Geruest({ children }: { children: ReactNode }) {
           </>
         )}
       </main>
+      <AuffrischHinweis />
     </div>
     </PatisserieRahmen>
   );
