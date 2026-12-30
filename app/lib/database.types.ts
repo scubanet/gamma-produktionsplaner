@@ -16126,6 +16126,7 @@ export type Database = {
       etiketten_erstellen_teil: {
         Args: {
           p_anzahl: number
+          p_einheit?: string
           p_koch?: string
           p_menge: number
           p_produziert_am?: string
