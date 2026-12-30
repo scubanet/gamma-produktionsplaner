@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nichtProduziertText, passHref, standDetail, standKopf, summeOhne, type StandSumme, type StandZeile } from "../lib/anlass-stand";
+import { anlaesseFuer, anteile, eingeplantText, einplanenHerkunft, fertig, gerichteNach, gerichteText, gruppieren, haltbarkeitText, nichtProduziertText, passHref, produktSuchen, sortieren, sortierungLesen, standDetail, standKopf, summeOhne, type StandSumme, type StandZeile } from "../lib/anlass-stand";
 
 const summe = (x: Partial<StandSumme>): StandSumme => ({
   anlass_id: "a", anlass: "Anlass", datum: "2026-12-20", datum_bis: null, status: "bestaetigt", produktion: "anlass",
@@ -43,7 +43,7 @@ describe("Stand pro Anlass", () => {
   });
 
   it("gruppiert: zuerst, was noch zu produzieren ist; leere Gruppen fallen weg", () => {
-    const g = gruppieren([zeile("Jus", "produziert"), zeile("Brot", "zukauf"), zeile("Gratin", "offen", "Beilage"), zeile("Aioli", "offen")]);
+    const g = gruppieren(sortieren([zeile("Jus", "produziert"), zeile("Brot", "zukauf"), zeile("Gratin", "offen", "Beilage"), zeile("Aioli", "offen")], "kategorie"));
     expect(g.map((x) => x.titel)).toEqual(["Noch zu produzieren", "Produziert", "Zukauf"]);
     expect(g[0].zeilen.map((z) => z.komponente)).toEqual(["Gratin", "Aioli"]);
   });
@@ -116,5 +116,42 @@ describe("Summe ohne Patisserie", () => {
     expect(gerichteText(zeile("Fenchel", "offen", "Basiskomponenten"), g)).toBe("Für: Rigatoni mit Salsiccia · Fenchelsalat");
     expect(gerichteText(zeile("Geschmorter Fenchel", "offen"), g)).toBeNull();
     expect(gerichteText(zeile("Jus", "offen"), g)).toBeNull();
+  });
+});
+
+describe("Produkte sortieren und suchen", () => {
+  const jus = { ...zeile("Jus", "offen"), haltbarkeit_tage: 90, lagerung: "TK", eingeplant_am: "2027-01-05" };
+  const gratin = { ...zeile("Gratin", "teilweise", "Beilage"), haltbarkeit_tage: 21, lagerung: "0–2 °C", eingeplant_am: "2027-01-04" };
+  const aepfel = { ...zeile("Äpfel", "produziert", "Dessert"), haltbarkeit_tage: 3, lagerung: "0–2 °C", eingeplant_am: "2027-01-01" };
+  const brot = zeile("Brot", "zukauf", "Zukauf");
+  const alle = [jus, gratin, aepfel, brot];
+  const g = gerichteNach([
+    { anlass_id: "a", komponente_id: "Jus", gerichte: ["Kalbsbraten"] },
+    { anlass_id: "a", komponente_id: "Gratin", gerichte: ["Kalbsbraten", "Lachs"] },
+    { anlass_id: "a", komponente_id: "Äpfel", gerichte: ["Apfelkuchen"] },
+  ]);
+  const namen = (z: StandZeile[]) => z.map((x) => x.komponente);
+
+  it("nach jedem Kriterium; ohne Angabe zuletzt, bei Gleichstand nach Name", () => {
+    expect(namen(sortieren(alle, "kategorie", g))).toEqual(["Gratin", "Äpfel", "Jus", "Brot"]);
+    expect(namen(sortieren(alle, "name", g))).toEqual(["Äpfel", "Brot", "Gratin", "Jus"]);
+    expect(namen(sortieren(alle, "gericht", g))).toEqual(["Äpfel", "Gratin", "Jus", "Brot"]);
+    expect(namen(sortieren(alle, "haltbarkeit", g))).toEqual(["Äpfel", "Gratin", "Jus", "Brot"]);
+    expect(namen(sortieren(alle, "lagerung", g))).toEqual(["Äpfel", "Gratin", "Jus", "Brot"]);
+    // Äpfel sind schon produziert: ihr alter Termin zählt nicht mehr.
+    expect(namen(sortieren(alle, "eingeplant", g))).toEqual(["Gratin", "Jus", "Äpfel", "Brot"]);
+  });
+
+  it("sucht in Name, Kategorie und Gericht", () => {
+    expect(namen(produktSuchen(alle, "apfel", g))).toEqual(["Äpfel"]);
+    expect(namen(produktSuchen(alle, "kalbsbraten", g))).toEqual(["Jus", "Gratin"]);
+    expect(namen(produktSuchen(alle, "beilage", g))).toEqual(["Gratin"]);
+    expect(produktSuchen(alle, "", g)).toHaveLength(4);
+  });
+
+  it("unbekannte gemerkte Wahl ergibt Kategorie", () => {
+    expect(sortierungLesen("name")).toBe("name");
+    expect(sortierungLesen("xyz")).toBe("kategorie");
+    expect(sortierungLesen(null)).toBe("kategorie");
   });
 });
