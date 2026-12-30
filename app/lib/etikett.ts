@@ -53,7 +53,7 @@ export function einheitHinweis(einheit: string, bedarf: string | null): string |
   if (!bedarf || einheit === bedarf) return null;
   const name = (e: string) => ETIKETT_EINHEITEN.find((x) => x.value === e)?.label ?? e;
   return einheit === "Stk" || bedarf === "Stk"
-    ? `Geplant ist dieses Produkt in ${name(bedarf)}. Beutel in ${name(einheit)} lassen sich nicht umrechnen und werden vom Bedarf nicht abgezogen: Es kann weiter als fehlend erscheinen.`
+    ? `Geplant ist dieses Produkt in ${name(bedarf)}. Beutel in ${name(einheit)} zählen nur zum Bedarf, wenn beim Produkt das Gewicht pro Stück eingetragen ist (beim Einplanen). Sonst und auf der Packliste werden sie nicht abgezogen.`
     : `Geplant ist dieses Produkt in ${name(bedarf)}. Die Produktionsplanung rechnet 1 l = 1 kg (Annahme); auf der Packliste zählen Beutel in ${name(einheit)} nicht zum Bedarf in ${name(bedarf)}.`;
 }
 

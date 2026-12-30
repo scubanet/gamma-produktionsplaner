@@ -133,7 +133,7 @@ describe("Etiketten: Einheit wählen", () => {
   it("sagt, wenn die Einheit nicht zum Bedarf passt", () => {
     expect(einheitHinweis("kg", "kg")).toBeNull();
     expect(einheitHinweis("Stk", null)).toBeNull();
-    expect(einheitHinweis("Stk", "kg")).toContain("nicht abgezogen");
+    expect(einheitHinweis("Stk", "kg")).toContain("Gewicht pro Stück");
     expect(einheitHinweis("l", "kg")).toContain("1 l = 1 kg");
     expect(kontrollHinweise({ ...f, einheit: "Stk" }, v({}), null)).toHaveLength(1);
     expect(kontrollHinweise({ ...f, einheit: "Stk" }, null, null, null, "kg")).toHaveLength(1);

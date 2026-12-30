@@ -20,6 +20,7 @@ export function lagerEingabe(f: LagerFormular): LagerNeu | { fehler: string } {
   const t = f.menge.trim().replace(",", ".");
   if (!/^\d+(\.\d{1,3})?$/.test(t) || Number(t) <= 0) return { fehler: "Menge: eine Zahl über 0 mit höchstens 3 Stellen nach dem Komma." };
   if (!(LAGER_EINHEITEN as readonly string[]).includes(f.einheit)) return { fehler: "Einheit: kg, l oder Stk." };
+  if (f.einheit === "Stk" && !Number.isInteger(Number(t))) return { fehler: "Menge: bei Stück eine ganze Zahl." };
   if (!ISO.test(f.tag)) return { fehler: "Produktionstag fehlt." };
   const bemerkung = f.bemerkung.trim();
   if (bemerkung.length > 200) return { fehler: "Bemerkung: höchstens 200 Zeichen." };
