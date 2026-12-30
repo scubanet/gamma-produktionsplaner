@@ -9,30 +9,52 @@ export type EtikettVorschlag = Pick<
   | "einheit" | "menge_pro_beutel" | "beutel" | "liter_annahme" | "status" | "beutel_vorhanden" | "beutel_rest" | "menge_vorhanden"
   | "herleitung" | "produkt_code" | "produkt" | "kategorie" | "tk" | "lagerung" | "regeneration" | "allergene"
 >;
-export type EtikettFormular = { anzahl: string; menge: string; produziert_am: string; verbrauchen_bis: string; koch_id: string };
+export type EtikettFormular = { anzahl: string; menge: string; produziert_am: string; verbrauchen_bis: string; koch_id: string; einheit: string };
 /** Aktiver Koch aus der Tabelle koch: Auswahl im Dialog, Name auf dem Etikett. */
 export type Koch = { id: string; name: string };
 /** Produktionstag und das Verbrauchsdatum, das die Datenbank dafür gerechnet hat. */
 export type EtikettGrundlage = { produziert_am: string | null; haltbar_bis: string | null; haltbarkeit_tage: number | null };
-export type EtikettArgumente = { p_anzahl: number; p_menge: number; p_koch?: string; p_produziert_am: string; p_verbrauchen_bis?: string };
+export type EtikettArgumente = { p_anzahl: number; p_menge: number; p_einheit: string; p_koch?: string; p_produziert_am: string; p_verbrauchen_bis?: string };
 
 /** Produktionstag für neue Beutel aus der Funktion etikett_produktionstag: Nachproduktion = heute, sonst der Tag der Zeile. */
 export type EtikettTag = Database["public"]["Functions"]["etikett_produktionstag"]["Returns"][number];
+
+/** Einheiten für die Menge pro Beutel (Wunsch Dominik 30.12.2026: Kilo, Liter oder Stück wählbar). */
+export const ETIKETT_EINHEITEN = [{ value: "kg", label: "kg" }, { value: "l", label: "Liter" }, { value: "Stk", label: "Stück" }];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Vorbelegung: was nach den schon etikettierten Beuteln noch fehlt, und die Füllmenge pro Beutel. Ohne Vorschlag leer.
- * Der Koch: der zuletzt gewählte, wenn es ihn noch gibt.
+ * Der Koch: der zuletzt gewählte, wenn es ihn noch gibt. Die Einheit: die des Bedarfs, sonst die der Zeile, sonst kg.
  */
-export function etikettFormular(v: EtikettVorschlag | null, g: EtikettGrundlage, koch = ""): EtikettFormular {
+export function etikettFormular(v: EtikettVorschlag | null, g: EtikettGrundlage, koch = "", einheit: string | null = null): EtikettFormular {
   return {
     anzahl: v?.beutel_rest ? String(v.beutel_rest) : "",
     menge: v?.menge_pro_beutel != null ? String(v.menge_pro_beutel) : "",
     produziert_am: g.produziert_am ?? "",
     verbrauchen_bis: "",
     koch_id: koch,
+    einheit: v?.einheit ?? einheit ?? "kg",
   };
+}
+
+/**
+ * Andere Einheit gewählt. Zwischen kg und l bleibt die Menge stehen; von oder zu Stück wird sie geleert, weil «2 kg» nicht «2 Stück» sind.
+ * Zurück zur Einheit des Vorschlags gilt wieder dessen Füllmenge.
+ */
+export function einheitWechsel(f: EtikettFormular, einheit: string, v: EtikettVorschlag | null): Pick<EtikettFormular, "einheit" | "menge"> {
+  if (einheit === f.einheit || (einheit !== "Stk" && f.einheit !== "Stk")) return { einheit, menge: f.menge };
+  return { einheit, menge: v?.einheit === einheit && v.menge_pro_beutel != null ? String(v.menge_pro_beutel) : "" };
+}
+
+/** Hinweis, wenn die gewählte Einheit nicht die des Bedarfs ist: was dann nicht mehr zusammengezählt wird. Sperrt nichts. */
+export function einheitHinweis(einheit: string, bedarf: string | null): string | null {
+  if (!bedarf || einheit === bedarf) return null;
+  const name = (e: string) => ETIKETT_EINHEITEN.find((x) => x.value === e)?.label ?? e;
+  return einheit === "Stk" || bedarf === "Stk"
+    ? `Geplant ist dieses Produkt in ${name(bedarf)}. Beutel in ${name(einheit)} lassen sich nicht umrechnen und werden vom Bedarf nicht abgezogen: Es kann weiter als fehlend erscheinen.`
+    : `Geplant ist dieses Produkt in ${name(bedarf)}. Die Produktionsplanung rechnet 1 l = 1 kg (Annahme); auf der Packliste zählen Beutel in ${name(einheit)} nicht zum Bedarf in ${name(bedarf)}.`;
 }
 
 /** Zahl aus der Eingabe, mit Punkt oder Komma. */
@@ -51,6 +73,8 @@ export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, heute: s
   if (anzahl === null || !Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return { fehler: "Anzahl Beutel: eine ganze Zahl von 1 bis 500." };
   const menge = zahl(f.menge);
   if (menge === null || menge <= 0 || !/^\d+([.,]\d{1,3})?$/.test(f.menge.trim())) return { fehler: "Menge pro Beutel: eine Zahl über 0 mit höchstens 3 Stellen." };
+  if (!ETIKETT_EINHEITEN.some((e) => e.value === f.einheit)) return { fehler: "Einheit: kg, Liter oder Stück." };
+  if (f.einheit === "Stk" && !Number.isInteger(menge)) return { fehler: "Menge pro Beutel: bei Stück eine ganze Zahl." };
   if (koeche.length && !koeche.some((k) => k.id === f.koch_id)) return { fehler: "Bitte den Koch wählen." };
   if (!ISO.test(f.produziert_am)) return { fehler: "Produktionsdatum fehlt." };
   if (f.produziert_am > heute) return { fehler: `Produktionsdatum: heute (${formatDatum(heute)}) oder früher.` };
@@ -61,6 +85,7 @@ export function etikettEingabe(f: EtikettFormular, g: EtikettGrundlage, heute: s
   return {
     p_anzahl: anzahl,
     p_menge: menge,
+    p_einheit: f.einheit,
     ...(koeche.length ? { p_koch: f.koch_id } : {}),
     p_produziert_am: f.produziert_am,
     ...(bis ? { p_verbrauchen_bis: bis } : {}),
@@ -79,10 +104,10 @@ export function vorschauDatum(f: EtikettFormular, g: EtikettGrundlage): string {
 }
 
 /** Felder der Vorschau, in der Reihenfolge des Etiketts (wie etikett_beutel). Kein Anlass, keine Menülinie. */
-export function vorschauFelder(v: EtikettVorschlag | null, f: EtikettFormular, einheit: string | null, koeche: Koch[] = []): { label: string; wert: string }[] {
+export function vorschauFelder(v: EtikettVorschlag | null, f: EtikettFormular, koeche: Koch[] = []): { label: string; wert: string }[] {
   const menge = zahl(f.menge);
   return [
-    { label: "Menge", wert: menge === null ? "[Menge]" : formatMenge(menge, einheit) },
+    { label: "Menge", wert: menge === null ? "[Menge]" : formatMenge(menge, f.einheit) },
     { label: "Produziert", wert: ISO.test(f.produziert_am) ? formatDatum(f.produziert_am) : "[Datum]" },
     { label: "Koch", wert: koeche.find((k) => k.id === f.koch_id)?.name ?? (koeche.length ? "[Koch]" : "–") },
     { label: "Lagerung", wert: v?.lagerung ?? "[Lagerung]" },
@@ -113,10 +138,13 @@ export type EtikettHaltbarkeit = Pick<Database["public"]["Views"]["etikett_haltb
  * - Die Haltbarkeit steht noch auf dem automatischen Standard der Herstellart (z. B. Frisch = 3 Tage, kein eigener Wert)
  *   und «Verbrauchen bis» ist nicht von Hand gesetzt: häufigster Grund für Nachdrucke.
  * - Es werden mehr Beutel angelegt, als laut Vorschlag noch fehlen (schon etikettierte Beutel).
+ * - Die Einheit ist nicht die des Bedarfs: die Beutel zählen dann nicht oder nur teilweise dagegen.
  * - Nachproduktion mit dem früheren Datum: es gibt schon Beutel von einem früheren Tag, und die neuen tragen nicht das heutige Datum.
  */
-export function kontrollHinweise(f: EtikettFormular, v: EtikettVorschlag | null, h: EtikettHaltbarkeit | null, t: EtikettTag | null = null): string[] {
+export function kontrollHinweise(f: EtikettFormular, v: EtikettVorschlag | null, h: EtikettHaltbarkeit | null, t: EtikettTag | null = null, bedarf: string | null = v?.einheit ?? null): string[] {
   const hinweise: string[] = [];
+  const einheit = einheitHinweis(f.einheit, bedarf);
+  if (einheit) hinweise.push(einheit);
   if (t?.nachproduktion && ISO.test(f.produziert_am) && f.produziert_am < t.tag_vorschlag) {
     hinweise.push(
       `Diese Beutel bekommen das Produktionsdatum ${formatDatum(f.produziert_am)}, nicht das heutige. Das stimmt nur, wenn die Ware an diesem Tag produziert wurde; bei einer Nachproduktion «Heute» wählen.`,

@@ -8,7 +8,7 @@ import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { heuteSchweiz } from "@/lib/lager";
 import {
-  etikettEingabe, etikettFormular, kontrollHinweise, verbrauchenHerleitung, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
+  ETIKETT_EINHEITEN, einheitHinweis, einheitWechsel, etikettEingabe, etikettFormular, kontrollHinweise, verbrauchenHerleitung, vorschauDatum, vorschauFelder, vorschauZaehler, vorschlagHinweis,
   type EtikettFormular, type EtikettGrundlage, type EtikettHaltbarkeit, type EtikettTag, type EtikettVorschlag, type Koch,
 } from "@/lib/etikett";
 
@@ -59,7 +59,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   const [offen, setOffen] = useState(true);
   // undefined = lädt, null = kein Vorschlag für diese Zeile.
   const [vorschlag, setVorschlag] = useState<EtikettVorschlag | null | undefined>(undefined);
-  const [f, setF] = useState<EtikettFormular>(() => etikettFormular(null, zeile));
+  const [f, setF] = useState<EtikettFormular>(() => etikettFormular(null, zeile, "", einheit));
   // Produktionstag aus der Datenbank: Nachproduktion = heute, sonst der Tag der Zeile. Das Verbrauchsdatum gilt für tag.tag.
   const [tag, setTag] = useState<EtikettTag | null>(null);
   const heute = heuteSchweiz();
@@ -107,7 +107,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
         setVorschlag(v);
         const neu = t.data?.[0] ?? null;
         setTag(neu);
-        setF(etikettFormular(v, neu ? { ...zeile, produziert_am: neu.tag_vorschlag } : zeile, koch));
+        setF(etikettFormular(v, neu ? { ...zeile, produziert_am: neu.tag_vorschlag } : zeile, koch, einheit));
       },
     );
     return () => {
@@ -145,7 +145,8 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
   }, [gewaehlt, tag]);
 
   const set = (teil: Partial<EtikettFormular>) => setF((alt) => ({ ...alt, ...teil }));
-  const mengenEinheit = vorschlag?.einheit ?? einheit ?? "kg";
+  // Einheit, in der das Produkt im Bedarf steht; gedruckt wird die im Formular gewählte.
+  const planEinheit = vorschlag?.einheit ?? einheit;
 
   /** Erst prüfen, dann die Kontrolle zeigen; gedruckt wird erst mit «Drucken» in der Kontrolle. */
   function pruefen() {
@@ -155,7 +156,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
     setKontrolle(true);
   }
 
-  const hinweise = kontrollHinweise(f, vorschlag ?? null, haltbarkeit, tag);
+  const hinweise = kontrollHinweise(f, vorschlag ?? null, haltbarkeit, tag, planEinheit);
 
   async function anlegen() {
     const a = etikettEingabe(f, grundlage, heute, koeche);
@@ -167,11 +168,11 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
     setFehler(null);
     const r =
       herkunft.art === "welle"
-        ? await supabase.rpc("etiketten_erstellen_koch", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, p_einheit: mengenEinheit, ...a })
+        ? await supabase.rpc("etiketten_erstellen_koch", { p_saison: herkunft.saisonId, p_komponente: komponenteId, p_welle: herkunft.welle, ...a })
         : herkunft.art === "anlass"
-          ? await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, p_einheit: mengenEinheit, ...a })
+          ? await supabase.rpc("etiketten_erstellen_anlass_koch", { p_anlass: herkunft.anlassId, p_komponente: komponenteId, ...a })
           : herkunft.art === "lager"
-            ? await supabase.rpc("etiketten_erstellen_lager", { p_lagerproduktion: herkunft.lagerproduktionId, p_einheit: mengenEinheit, ...a })
+            ? await supabase.rpc("etiketten_erstellen_lager", { p_lagerproduktion: herkunft.lagerproduktionId, ...a })
             : await supabase.rpc("etiketten_erstellen_teil", { p_teil: herkunft.teilId, ...a });
     setSpeichert(false);
     if (r.error) return setFehler(fehlerText(r.error));
@@ -236,7 +237,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
           {hinweise.length ? <Notice role="status" title="Bitte prüfen" items={hinweise} /> : null}
           <div className="pl-grid-2">
             {[
-              ["Anzahl Beutel", `${f.anzahl.trim()} Beutel à ${vorschauFelder(vorschlag, f, mengenEinheit, koeche)[0].wert}`],
+              ["Anzahl Beutel", `${f.anzahl.trim()} Beutel à ${vorschauFelder(vorschlag, f, koeche)[0].wert}`],
               ["Verbrauchen bis", `${vorschauDatum(f, grundlage)} (${verbrauchenHerleitung(f, haltbarkeit)})`],
               ["Lagerung", vorschlag?.lagerung ?? "[Lagerung]"],
               ["Produziert am", f.produziert_am ? `${formatDatum(f.produziert_am)}${f.produziert_am === heute ? " (heute)" : ""}` : "[Datum]"],
@@ -252,7 +253,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
             zaehler={vorschauZaehler(f)}
             titel={vorschlag?.produkt ?? komponente}
             marke={vorschlag?.tk ? "TK" : undefined}
-            felder={vorschauFelder(vorschlag, f, mengenEinheit, koeche)}
+            felder={vorschauFelder(vorschlag, f, koeche)}
             datumLabel="Verbrauchen bis"
             datum={vorschauDatum(f, grundlage)}
             code={`${vorschlag?.produkt_code ?? "[Produkt]"} · Seriennummer`}
@@ -287,15 +288,20 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               </p>
             </div>
           ) : null}
+          <div>
+            <div className="pl-label">Einheit</div>
+            <SegmentedControl label="Einheit der Menge pro Beutel" value={f.einheit} onChange={(e: string) => set(einheitWechsel(f, e, vorschlag))} options={ETIKETT_EINHEITEN} />
+            {einheitHinweis(f.einheit, planEinheit) ? <p className="pl-small">{einheitHinweis(f.einheit, planEinheit)}</p> : null}
+          </div>
           <div className="pl-grid-2">
             <TextField id="etikett-anzahl" label="Anzahl Beutel" numeric value={f.anzahl} onChange={(e) => set({ anzahl: wert(e) })} required />
             <TextField
               id="etikett-menge"
-              label={`Menge pro Beutel in ${mengenEinheit}`}
+              label={`Menge pro Beutel in ${ETIKETT_EINHEITEN.find((e) => e.value === f.einheit)?.label ?? f.einheit}`}
               numeric
               value={f.menge}
               onChange={(e) => set({ menge: wert(e) })}
-              hint={vorschlag?.liter_annahme ? "Annahme: 1 l = 1 kg" : undefined}
+              hint={vorschlag?.liter_annahme && f.einheit === "l" ? "Annahme: 1 l = 1 kg" : undefined}
               required
             />
             <TextField
@@ -323,7 +329,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
               zaehler={vorschauZaehler(f)}
               titel={vorschlag?.produkt ?? komponente}
               marke={vorschlag?.tk ? "TK" : undefined}
-              felder={vorschauFelder(vorschlag, f, mengenEinheit, koeche)}
+              felder={vorschauFelder(vorschlag, f, koeche)}
               datumLabel="Verbrauchen bis"
               datum={vorschauDatum(f, grundlage)}
               code={`${vorschlag?.produkt_code ?? "[Produkt]"} · Seriennummer`}
