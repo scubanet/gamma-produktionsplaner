@@ -1,10 +1,11 @@
 -- Dominik 31.12.2026: Fehlt beim Packen eine kleine Menge, nur warnen und zulassen; sonst auf ganze Beutel aufrunden.
--- Annahme: klein = bis 5 % des Bedarfs der Position. Der Wert steht nur hier.
+-- Klein = bis 10 % vom Gesamtgewicht (Dominik 31.12.2026), gerechnet auf den ganzen Bedarf des Produkts in der Lieferung.
+-- Der Wert steht nur hier.
 create function public.packen_toleranz(p_soll numeric) returns numeric
 language sql immutable
 set search_path = public
-as $$ select coalesce(p_soll, 0) * 0.05 $$;
-comment on function public.packen_toleranz(numeric) is 'So viel darf beim Packen einer Lieferung fehlen, ohne dass die Position offen bleibt (Annahme 5 %). Die App warnt trotzdem.';
+as $$ select coalesce(p_soll, 0) * 0.1 $$;
+comment on function public.packen_toleranz(numeric) is 'So viel darf beim Packen einer Lieferung fehlen, ohne dass die Position offen bleibt (10 % vom Bedarf, Entscheid Dominik 31.12.2026). Die App warnt trotzdem.';
 revoke all on function public.packen_toleranz(numeric) from public, anon;
 grant execute on function public.packen_toleranz(numeric) to authenticated;
 
@@ -19,7 +20,7 @@ begin
        '(z.art = ''abhaken'' and z.alle_erledigt) or (z.zaehlt and coalesce(z.ist > 0 and z.ist >= z.soll - packen_toleranz(z.soll) or z.soll = 0, false)) as fertig'),
       ('lieferung_positionen(uuid)', 'where y.vorher < z.soll - z.ist)', 'where y.vorher < z.soll - z.ist - packen_toleranz(z.soll))'),
       ('lieferung_positionen(uuid)', 'case when z.art = ''beutel'' then ''im Lager ''',
-       'case when f.fertig and z.ist < z.soll then trim_scale(z.soll - z.ist) || '' '' || z.einheit || '' weniger als nötig, gilt als gepackt (Annahme: bis 5 %)'' end,
+       'case when f.fertig and z.ist < z.soll then trim_scale(z.soll - z.ist) || '' '' || z.einheit || '' weniger als nötig, gilt als gepackt (bis 10 %)'' end,
                    case when z.art = ''beutel'' and l.noetig > 0 then ''Vorschlag '' || l.noetig || '' ganze Beutel'' end,
                    case when z.art = ''beutel'' then ''im Lager '''),
       -- Nach dem Buchen nachsehen, ob noch etwas fehlt.

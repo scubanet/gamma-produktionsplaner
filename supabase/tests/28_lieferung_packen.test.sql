@@ -1,12 +1,12 @@
 -- Neuer Ablauf beim Packen: Lieferung, Vorrats-Etikett, Kiste, Palette oder direkt auf Rollwagen, Empfang (31.12.2026).
 -- Mi 06.03.2030 in Teststadt, zwei Anlässe: Mittag 100 Gäste, Abend 50 Gäste → eine Lieferung für 150 Gäste.
---   Fleisch   100 g →  15 kg (10 + 5), Lager 9 × 2 kg          → 8 Beutel = 16 kg
+--   Fleisch   105 g →  15.75 kg (10.5 + 5.25), Lager 9 × 2 kg → 8 Beutel = 16 kg (mit 7 fehlten 1.75 kg, mehr als 10 %)
 --   Eis (TK)   20 g →   3 kg (2 + 1),  Lager 2 × 1 kg          → 2 Beutel, 1 kg fehlt
 --   Brötchen  1 Stk → 150 Stk (100 + 50), Zukauf, 50 g pro Stück → 7.5 kg
 -- Gewicht: IFCO 2 kg. Kiste Fleisch 16 + 2 = 18, Brötchen 7.5 + 2 = 9.5, Eis 2 + 2 = 4 → 31.5 kg, davon TK 4 kg.
--- Do 07.03.2030, ohne Kisten, 22 Gäste: Fleisch 2.2 kg, mit 1 Beutel fehlten 0.2 kg (mehr als 5 % = 0.11) → 2 Beutel.
---   21 Gäste: Fleisch 2.1 kg, mit 1 Beutel fehlen 0.1 kg (höchstens 5 % = 0.105) → 1 Beutel, Warnung.
---   1 Beutel (2 kg) und 21 Brötchen (1.05 kg) auf den Rollwagen (30 kg) → 33.05 kg.
+-- Do 07.03.2030, ohne Kisten, 22 Gäste: Fleisch 2.31 kg, mit 1 Beutel fehlten 0.31 kg (mehr als 10 % = 0.231) → 2 Beutel.
+--   20 Gäste: Fleisch 2.1 kg, mit 1 Beutel fehlen 0.1 kg (höchstens 10 % = 0.21) → 1 Beutel, Warnung.
+--   1 Beutel (2 kg) und 20 Brötchen (1 kg) auf den Rollwagen (30 kg) → 33 kg.
 begin;
 select plan(54);
 
@@ -41,7 +41,7 @@ insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, re
 insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge)
   select ('00000000-0000-4000-9800-00000000040' || n)::uuid, k.id, k.name, k.m, k.e, k.r
   from generate_series(1, 3) n
-  join (values ('00000000-0000-4000-9800-000000000021'::uuid, 'Test Fleisch', 100, 'g', 1), ('00000000-0000-4000-9800-000000000022', 'Test Eis', 20, 'g', 2),
+  join (values ('00000000-0000-4000-9800-000000000021'::uuid, 'Test Fleisch', 105, 'g', 1), ('00000000-0000-4000-9800-000000000022', 'Test Eis', 20, 'g', 2),
                ('00000000-0000-4000-9800-000000000023', 'Test Brötchen', 1, 'Stk', 3)) k(id, name, m, e, r) on n < 3 or k.r <> 2;
 insert into charge (id, produkt_id, komponente_id, produziert_am, haltbarkeit_tage, verbrauchen_bis) values
   ('00000000-0000-4000-9800-000000000501', '00000000-0000-4000-9800-000000000031', '00000000-0000-4000-9800-000000000021', '2030-03-01', 21, '2030-03-22'),
@@ -82,7 +82,7 @@ insert into t select 'l', lieferung_oeffnen((select service_ids from lieferung_a
 select is(lieferung_oeffnen(array['00000000-0000-4000-9800-000000000302'::uuid]), pg_temp.id('l'), 'Nochmals öffnen: gleiche Lieferung');
 select is((select count(*)::int from kiste where service_id = '00000000-0000-4000-9800-000000000302' and zustand <> 'aufgeloest'), 0, 'Leerer Rollwagen aus dem alten Ablauf fällt weg');
 select results_eq($$select name, soll, ist, beutel_noetig, lager_fehlt, tk from lieferung_positionen(pg_temp.id('l')) order by name$$,
-  $$values ('Test Brötchen', 150::numeric, 0::numeric, null::int, null::numeric, false), ('Test Eis', 3, 0, 2, 1, true), ('Test Fleisch', 15, 0, 8, 0, false)$$, 'Bedarf über beide Services, nötige Beutel');
+  $$values ('Test Brötchen', 150::numeric, 0::numeric, null::int, null::numeric, false), ('Test Eis', 3, 0, 2, 1, true), ('Test Fleisch', 15.75, 0, 8, 0, false)$$, 'Bedarf über beide Services, nötige Beutel');
 
 -- Etiketten auf Vorrat: ein Auftrag pro Stapel
 select is(kistenetiketten_drucken('gekuehlt', 2) ->> 'farbe', 'gruen', 'Zwei gekühlte Etiketten');
@@ -96,12 +96,12 @@ select is(lieferung_kiste_scannen(pg_temp.id('l'), 'K-AAAAAA') ->> 'ergebnis', '
 insert into t select 'k1', (lieferung_kiste_scannen(pg_temp.id('l'), 'https://gamma.atoll-os.com/e/?k=' || code) ->> 'kiste_id')::uuid from e where r = 1;
 select is((select k.code || k.laufnummer from kiste k where k.id = pg_temp.id('k1')), (select code || nummer from e where r = 1), 'Kiste trägt Code und Nummer des Etiketts');
 select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-000000000031:kg', 6) ->> 'beutel', '6', 'Sechs Beutel');
-select is(pg_temp.verteilt('00000000-0000-4000-9800-000000000031'), 'Mittag 10 kg, Abend 2 kg', '12 kg: zuerst der frühere Service');
+select is(pg_temp.verteilt('00000000-0000-4000-9800-000000000031'), 'Mittag 10.5 kg, Abend 1.5 kg', '12 kg: zuerst der frühere Service');
 select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-000000000031:kg', 1) ->> 'beutel', '1', 'Auf einen Beutel zurück');
 select is((select string_agg(seriennummer, ',') from lagereinheit where kiste_id = pg_temp.id('k1')), 'TESTKBA2', 'Der älteste bleibt in der Kiste');
 select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-000000000031:kg') ->> 'beutel', '8', 'Ohne Zahl: was noch fehlt');
 select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-000000000031:kg') ->> 'beutel', '8', 'Doppelter Tipp bucht nichts');
-select is(pg_temp.verteilt('00000000-0000-4000-9800-000000000031'), 'Mittag 10 kg, Abend 6 kg', '16 kg: der letzte Service nimmt den Rest');
+select is(pg_temp.verteilt('00000000-0000-4000-9800-000000000031'), 'Mittag 10.5 kg, Abend 5.5 kg', '16 kg: der letzte Service nimmt den Rest');
 select is((select count(*)::int from packliste where produkt_id = '00000000-0000-4000-9800-000000000031' and status = 'erreicht'), 2, 'Packliste beider Services erreicht');
 select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('k1')), 18.000, '16 kg + 2 kg Kiste');
 select is(lieferung_kiste_voll(pg_temp.id('k1')) ->> 'ergebnis', 'traeger_fehlt', 'Voll, aber noch keine Palette');
@@ -136,8 +136,8 @@ insert into t select 'r', (lieferung_traeger_neu(pg_temp.id('l2'), 'rollwagen') 
 -- Kleine Fehlmenge zulassen, sonst aufrunden (Lager wieder 3 Beutel Fleisch).
 insert into lagereinheit (charge_id, seriennummer, laufnummer, menge, einheit)
   select '00000000-0000-4000-9800-000000000501'::uuid, 'TESTKD' || chr(64 + n) || '2', 20 + n, 2, 'kg' from generate_series(1, 2) n;
-select is((select beutel_noetig from lieferung_positionen(pg_temp.id('l2')) where name = 'Test Fleisch'), 2, '0.2 kg von 2.2 kg fehlten: aufrunden auf 2 Beutel');
-update service set gaeste = 21 where id = '00000000-0000-4000-9800-000000000303';
+select is((select beutel_noetig from lieferung_positionen(pg_temp.id('l2')) where name = 'Test Fleisch'), 2, '0.31 kg von 2.31 kg fehlten: aufrunden auf 2 Beutel');
+update service set gaeste = 20 where id = '00000000-0000-4000-9800-000000000303';
 select is((select beutel_noetig from lieferung_positionen(pg_temp.id('l2')) where name = 'Test Fleisch'), 1, '0.1 kg von 2.1 kg fehlen: 1 Beutel reicht');
 -- Die Patisserie packt selbständig: hier gehören die Brötchen zu ihr.
 update komponente set posten = 'Patisserie' where id = '00000000-0000-4000-9800-000000000023';
@@ -145,7 +145,7 @@ select is(lieferung_alles_packen(pg_temp.id('r'), false) ->> 'meldung', '1 Posit
 select is((select status from lieferung_positionen(pg_temp.id('l2')) where name = 'Test Fleisch'), 'erreicht', 'Kleine Fehlmenge gilt als gepackt');
 select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r')), 32.000, 'Brötchen bleiben offen: 2 + 30 kg');
 select is(lieferung_alles_packen(pg_temp.id('r'), true) ->> 'meldung', '1 Position auf den Rollwagen gebucht.', 'Patisserie: nur ihre Brötchen');
-select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r')), 33.050, '2 + 1.05 + 30 kg');
+select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r')), 33.000, '2 + 1 + 30 kg');
 select is(lieferung_kiste_scannen(pg_temp.id('l2'), (select code from e where r = 1)) ->> 'ergebnis', 'andere_lieferung', 'Kiste 1 ist noch unterwegs');
 
 -- Empfang ohne Anmeldung
