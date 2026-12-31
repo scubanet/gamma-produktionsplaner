@@ -29,6 +29,10 @@ describe("Lieferung", () => {
     expect(positionText(pos({ art: "abhaken", soll: null as unknown as number, lager_fehlt: null as unknown as number }))).toBe("[Menge] im Bedarf · ohne Etikett");
   });
 
+  it("warnt bei einer kleinen Fehlmenge, die als gepackt gilt", () => {
+    expect(positionText(pos({ soll: 2.1, ist: 2, erledigt: true, lager_beutel: 0, lager_fehlt: 0.1 }))).toBe("2.10 kg nötig · 2.00 kg gepackt · 100 g weniger als nötig · 0 Beutel im Lager");
+  });
+
   it("liest Zahlen", () => {
     expect([zahlLesen("2,5"), zahlLesen("2.5", true), zahlLesen("8", true), zahlLesen(""), zahlLesen("-1")]).toEqual([2.5, null, 8, null, null]);
   });

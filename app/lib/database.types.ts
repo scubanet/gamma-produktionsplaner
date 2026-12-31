@@ -17468,6 +17468,7 @@ export type Database = {
         Args: { p_anlass: string; p_produktion: string; p_saison?: string }
         Returns: string
       }
+      packen_toleranz: { Args: { p_soll: number }; Returns: number }
       packen_zuruecknehmen: { Args: { p_vorgang: string }; Returns: Json }
       palette_einrollen: { Args: { p_palette: string }; Returns: Json }
       palette_oeffnen: {

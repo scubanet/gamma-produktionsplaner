@@ -22,13 +22,17 @@ export function gesamtgewicht(k: { gesamt_kg: number | null; tara_fehlt?: boolea
 export const inhaltText = (i: Pick<Inhalt, "beutel" | "menge" | "einheit">): string =>
   [formatMengeLesbar(i.menge, i.einheit), i.beutel ? `${formatZahl(i.beutel)} Beutel` : ""].filter(Boolean).join(" · ");
 
+/** Kleine Fehlmenge: gilt in der Datenbank als gepackt (packen_toleranz), die App warnt. */
+export const fehltWenig = (p: Pick<Lieferposition, "zaehlt" | "erledigt" | "soll" | "ist">): boolean => p.zaehlt && p.erledigt && p.soll !== null && p.ist > 0 && p.ist < p.soll;
+
 /** Zeile unter dem Produkt: Bedarf, was schon gepackt ist und was im Lager fehlt. */
-export function positionText(p: Pick<Lieferposition, "art" | "soll" | "ist" | "einheit" | "lager_beutel" | "lager_fehlt">): string {
+export function positionText(p: Pick<Lieferposition, "erledigt" | "zaehlt" | "art" | "soll" | "ist" | "einheit" | "lager_beutel" | "lager_fehlt">): string {
   return [
     p.soll === null ? "[Menge] im Bedarf" : `${formatMengeLesbar(p.soll, p.einheit)} nötig`,
     p.ist > 0 ? `${formatMengeLesbar(p.ist, p.einheit)} gepackt` : "",
+    fehltWenig(p) ? `${formatMengeLesbar(p.soll - p.ist, p.einheit)} weniger als nötig` : "",
     p.art === "beutel" ? `${formatZahl(p.lager_beutel)} Beutel im Lager` : "ohne Etikett",
-    p.lager_fehlt > 0 ? `${formatMengeLesbar(p.lager_fehlt, p.einheit)} fehlen im Lager` : "",
+    p.lager_fehlt > 0 && !p.erledigt ? `${formatMengeLesbar(p.lager_fehlt, p.einheit)} fehlen im Lager` : "",
   ].filter(Boolean).join(" · ");
 }
 

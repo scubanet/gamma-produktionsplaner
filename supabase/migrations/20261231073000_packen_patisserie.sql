@@ -12,6 +12,7 @@ declare
   v_n integer := 0;
   v_fehlt jsonb;
   v_pat text[];
+  v_knapp text;
 begin
   if not lager_recht('packen') then raise exception 'Keine Berechtigung zum Packen.' using errcode = '42501'; end if;
   select k.lieferung_id into v_l from kiste k where k.id = p_kiste and k.traeger;
@@ -31,8 +32,11 @@ begin
   end loop;
   select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'menge', x.soll - x.ist, 'einheit', x.einheit) order by x.name), '[]') into v_fehlt
   from lieferung_positionen(v_l) x where x.zaehlt and not x.erledigt and (p_patisserie is null or (x.position_id = any (v_pat)) = p_patisserie);
-  return jsonb_build_object('ergebnis', 'ok', 'farbe', case when v_fehlt = '[]' then 'gruen' else 'gelb' end, 'fehlt', v_fehlt,
-    'meldung', v_n || case when v_n = 1 then ' Position' else ' Positionen' end || ' auf den Rollwagen gebucht.' || case when v_fehlt <> '[]' then ' ' || jsonb_array_length(v_fehlt) || ' noch offen.' else '' end);
+  -- Kleine Fehlmengen gelten als gepackt, werden aber genannt.
+  select string_agg(x.name || ' ' || trim_scale(x.soll - x.ist) || ' ' || x.einheit, ', ' order by x.name) into v_knapp
+  from lieferung_positionen(v_l) x where x.zaehlt and x.erledigt and x.ist > 0 and x.ist < x.soll and (p_patisserie is null or (x.position_id = any (v_pat)) = p_patisserie);
+  return jsonb_build_object('ergebnis', 'ok', 'farbe', case when v_fehlt = '[]' and v_knapp is null then 'gruen' else 'gelb' end, 'fehlt', v_fehlt,
+    'meldung', v_n || case when v_n = 1 then ' Position' else ' Positionen' end || ' auf den Rollwagen gebucht.' || case when v_fehlt <> '[]' then ' ' || jsonb_array_length(v_fehlt) || ' noch offen.' else '' end || coalesce(' Kleine Mengen fehlen: ' || v_knapp || '.', ''));
 end $$;
 comment on function public.lieferung_alles_packen(uuid, boolean) is 'Alles, was noch fehlt und da ist, auf diesen Rollwagen (kleine Anlässe ohne Kisten). p_patisserie: true nur Patisserie, false nur Küche, leer beides.';
 revoke all on function public.lieferung_alles_packen(uuid, boolean) from public, anon;
