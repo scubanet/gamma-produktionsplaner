@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empfangKnopf, empfangSchluessel, empfangSuche, gesamtgewicht, offeneGruppen, positionText, zahlLesen, type EmpfangKiste, type EmpfangLos, type Lieferposition } from "../lib/lieferung";
+import { empfangKnopf, empfangSchluessel, empfangSuche, gesamtgewicht, offeneGruppen, patisserieTeilen, positionText, zahlLesen, type EmpfangKiste, type EmpfangLos, type Lieferposition } from "../lib/lieferung";
 
 const pos = (o: Partial<Lieferposition>) => ({ position_id: "b:1:kg", art: "beutel", name: "Fleisch", einheit: "kg", soll: 15, ist: 0, lager_beutel: 9, lager_fehlt: 0, beutel_noetig: 8, zaehlt: true, erledigt: false, tk: false, abteilung: "Kühlraum", ...o }) as Lieferposition;
 const kiste = (nummer: number, inhalt: string[]): EmpfangKiste => ({ nummer, code: `K-AAAAA${nummer}`, titel: `Kiste ${nummer}`, lagerung: "tk", gewicht_kg: 1, fehlt: false, inhalt: inhalt.map((name) => ({ name, menge: 1, einheit: "kg", beutel: 1 })) });
@@ -16,6 +16,12 @@ describe("Lieferung", () => {
     const p = [pos({}), pos({ position_id: "2", tk: true, abteilung: "TK" }), pos({ position_id: "3", erledigt: true, abteilung: "Weg" }), pos({ position_id: "4", zaehlt: false, abteilung: "Weg" })];
     expect(offeneGruppen(p).map((g) => g.name)).toEqual(["Kühlraum", "TK"]);
     expect(offeneGruppen(p, "tk").map((g) => g.name)).toEqual(["TK", "Kühlraum"]);
+  });
+
+  it("trennt Patisserie von der Küche", () => {
+    const p = [pos({}), pos({ position_id: "2", produkt_id: "mousse", tk: true }), pos({ position_id: "3" })];
+    const [kueche, patisserie] = patisserieTeilen(p, (x) => x.produkt_id === "mousse");
+    expect([kueche.map((x) => x.position_id), patisserie.map((x) => x.position_id)]).toEqual([["b:1:kg", "3"], ["2"]]);
   });
 
   it("sagt, was nötig ist und was im Lager fehlt", () => {

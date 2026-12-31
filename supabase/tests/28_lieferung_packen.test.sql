@@ -6,7 +6,7 @@
 -- Gewicht: IFCO 2 kg. Kiste Fleisch 16 + 2 = 18, Brötchen 7.5 + 2 = 9.5, Eis 2 + 2 = 4 → 31.5 kg, davon TK 4 kg.
 -- Do 07.03.2030, 20 Gäste, ohne Kisten: Fleisch 2 kg (1 Beutel) und 20 Brötchen (1 kg) auf den Rollwagen (30 kg) → 33 kg.
 begin;
-select plan(49);
+select plan(51);
 
 insert into auth.users (id) values ('00000000-0000-4000-9800-000000000001');
 update gebinde set aktiv = false;
@@ -131,7 +131,11 @@ select is(lieferung_packen(pg_temp.id('k1'), 'b:00000000-0000-4000-9800-00000000
 -- Direkt auf den Rollwagen, ohne Kisten
 insert into t select 'l2', lieferung_oeffnen(array['00000000-0000-4000-9800-000000000303'::uuid]);
 insert into t select 'r', (lieferung_traeger_neu(pg_temp.id('l2'), 'rollwagen') ->> 'kiste_id')::uuid;
-select is(lieferung_alles_packen(pg_temp.id('r')) ->> 'meldung', '2 Positionen auf den Rollwagen gebucht.', 'Alles auf den Rollwagen');
+-- Die Patisserie packt selbständig: hier gehören die Brötchen zu ihr.
+update komponente set posten = 'Patisserie' where id = '00000000-0000-4000-9800-000000000023';
+select is(lieferung_alles_packen(pg_temp.id('r'), false) ->> 'meldung', '1 Position auf den Rollwagen gebucht.', 'Küche: nur das Fleisch');
+select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r')), 32.000, 'Brötchen bleiben offen: 2 + 30 kg');
+select is(lieferung_alles_packen(pg_temp.id('r'), true) ->> 'meldung', '1 Position auf den Rollwagen gebucht.', 'Patisserie: nur ihre Brötchen');
 select is((select gesamt_kg from lieferung_kiste where kiste_id = pg_temp.id('r')), 33.000, '2 + 1 + 30 kg');
 select is(lieferung_kiste_scannen(pg_temp.id('l2'), (select code from e where r = 1)) ->> 'ergebnis', 'andere_lieferung', 'Kiste 1 ist noch unterwegs');
 

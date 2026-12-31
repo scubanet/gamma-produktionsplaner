@@ -44,6 +44,11 @@ export function offeneGruppen(positionen: Lieferposition[], lagerung?: string | 
   return [...liste.filter(passt), ...liste.filter((g) => !passt(g))];
 }
 
+/** Küche und Patisserie (samt Desserts) getrennt, Reihenfolge bleibt. */
+export function patisserieTeilen(positionen: Lieferposition[], ist: (p: Lieferposition) => boolean): [Lieferposition[], Lieferposition[]] {
+  return [positionen.filter((p) => !ist(p)), positionen.filter(ist)];
+}
+
 /** Eingabe einer Menge oder Anzahl; Komma und Punkt gelten. Leer oder ungültig: null. */
 export function zahlLesen(text: string, ganz = false): number | null {
   const t = text.trim().replace(",", ".");

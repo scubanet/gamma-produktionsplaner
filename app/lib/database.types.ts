@@ -17342,7 +17342,7 @@ export type Database = {
           liefertermin: string
         }[]
       }
-      lieferung_alles_packen: { Args: { p_kiste: string }; Returns: Json }
+      lieferung_alles_packen: { Args: { p_kiste: string; p_patisserie?: boolean }; Returns: Json }
       lieferung_kiste_gebinde: {
         Args: { p_gebinde: string; p_kiste: string }
         Returns: undefined

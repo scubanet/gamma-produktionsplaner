@@ -2,10 +2,11 @@
 
 // Packen (Freigabe Dominik 30.12.2026): Etikett der Kiste einmal scannen, Produkte antippen, «Kiste voll», «Rollwagen fertig».
 // Kleine Anlässe packen direkt auf den Rollwagen, ohne Kiste und ohne Scan. Gebucht und gerechnet wird in der Datenbank.
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Dialog, EmptyState, Notice, Select, Skeleton, StatusPill } from "@/lib/planer";
 import { useBestaetigen } from "@/components/Bestaetigen";
+import { usePatisserie } from "@/components/Patisserie";
 import Kistenscan from "@/components/packen/Kistenscan";
 import Packzeile from "@/components/packen/Packzeile";
 import VorratDialog from "@/components/packen/VorratDialog";
@@ -13,7 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
 import { signal } from "@/lib/scan-kamera";
-import { gesamtgewicht, inhaltText, lagerungText, offeneGruppen, type Antwort, type Auswahl, type Inhalt, type Lieferkiste, type Lieferposition, type Summe } from "@/lib/lieferung";
+import { gesamtgewicht, inhaltText, lagerungText, offeneGruppen, patisserieTeilen, type Antwort, type Auswahl, type Inhalt, type Lieferkiste, type Lieferposition, type Summe } from "@/lib/lieferung";
 
 type Stand = { lieferung: Auswahl | null; positionen: Lieferposition[]; kisten: Lieferkiste[]; inhalt: Inhalt[]; summe: Summe | null };
 type Gebinde = { id: string; name: string };
@@ -112,10 +113,14 @@ function Lieferung({ id }: { id: string }) {
   }, [laden]);
 
   const ziel = stand?.kisten.find((k) => k.kiste_id === zielId && k.zustand === "offen" && !k.fertig_am && (k.traeger || !k.voll_am)) ?? null;
-  const gruppen = useMemo(() => offeneGruppen(stand?.positionen ?? [], ziel?.traeger ? null : ziel?.lagerung), [stand, ziel]);
-  const zaehlt = (stand?.positionen ?? []).filter((p) => p.zaehlt);
+  const { komponente: istPatKomponente, produkt: istPatProdukt } = usePatisserie();
+  // Die Patisserie packt selbständig (Dominik 31.12.2026): eigener Abschnitt mit eigenem Stand, auf dieser Seite immer sichtbar.
+  const [kueche, patisserie] = patisserieTeilen(stand?.positionen ?? [], (p) => istPatKomponente(p.komponente_id) || istPatProdukt(p.produkt_id));
+  const lagerungZiel = ziel?.traeger ? null : ziel?.lagerung;
+  const gruppen = offeneGruppen(kueche, lagerungZiel);
+  const patOffen = offeneGruppen(patisserie, lagerungZiel).flatMap((g) => g.zeilen);
+  const zaehlt = kueche.filter((p) => p.zaehlt);
   const fertig = zaehlt.filter((p) => p.erledigt);
-  const zusaetzlich = (stand?.positionen ?? []).filter((p) => !p.zaehlt);
   const traeger = (stand?.kisten ?? []).filter((k) => k.traeger);
   const offeneKisten = (stand?.kisten ?? []).filter((k) => !k.traeger && !k.voll_am && k.zustand === "offen" && k.kiste_id !== ziel?.kiste_id);
   const ohneTraeger = (stand?.kisten ?? []).filter((k) => !k.traeger && k.voll_am && !k.auf_traeger_id);
@@ -156,6 +161,7 @@ function Lieferung({ id }: { id: string }) {
     void tun(supabase.rpc("lieferung_packen", { p_kiste: ziel.kiste_id, p_position: p.position_id, ...wert }));
   }
   const herausnehmen = (i: Inhalt) => void tun(supabase.rpc("lieferung_packen", { p_kiste: i.kiste_id!, p_position: i.position!, ...(i.art === "beutel" ? { p_anzahl: 0 } : { p_menge: 0 }) }));
+  const allesPacken = (nurPatisserie: boolean) => tun(supabase.rpc("lieferung_alles_packen", { p_kiste: ziel!.kiste_id!, p_patisserie: nurPatisserie }));
   async function voll() {
     const a = await tun(supabase.rpc("lieferung_kiste_voll", { p_kiste: ziel!.kiste_id! }));
     if (!a || a.farbe === "rot") return;
@@ -184,6 +190,11 @@ function Lieferung({ id }: { id: string }) {
 
   const inhaltZiel = stand.inhalt.filter((i) => i.kiste_id === ziel?.kiste_id);
   const zielText = ziel ? (ziel.traeger ? `Auf ${ziel.titel}` : `In ${ziel.titel}`) : null;
+  const zeile = (p: Lieferposition, ort = false) => <Packzeile key={`${p.position_id}-${p.ist}`} p={p} ort={ort} ziel={zielText} gesperrt={laeuft} onPacken={(n) => packen(p, n)} />;
+  const gepackt = (liste: Lieferposition[]) => {
+    const z = [...liste.filter((p) => p.zaehlt && p.erledigt), ...liste.filter((p) => !p.zaehlt)];
+    return z.length ? <details className="pl-stand"><summary>{`Gepackt (${formatZahl(z.length)})`}</summary>{z.map((p) => zeile(p))}</details> : null;
+  };
   return (
     <>
       <header className="pl-head">
@@ -217,7 +228,7 @@ function Lieferung({ id }: { id: string }) {
               </section>
               {ziel.traeger ? (
                 <>
-                  <Button variant={gruppen.length ? "primary" : "secondary"} disabled={laeuft || !gruppen.length} onClick={() => void tun(supabase.rpc("lieferung_alles_packen", { p_kiste: ziel.kiste_id! }))}>{`Alles auf den ${ziel.titel}`}</Button>
+                  <Button variant={gruppen.length ? "primary" : "secondary"} disabled={laeuft || !gruppen.length} onClick={() => void allesPacken(false)}>{`${patisserie.length ? "Küche: alles" : "Alles"} auf den ${ziel.titel}`}</Button>
                   <Button variant={gruppen.length ? "secondary" : "primary"} disabled={laeuft || (!inhaltZiel.length && !ziel.kisten)} onClick={() => void traegerFertig(ziel)}>{`${ziel.titel} fertig`}</Button>
                   <Button disabled={laeuft} onClick={() => setZielId(null)}>In Kisten packen</Button>
                 </>
@@ -266,19 +277,23 @@ function Lieferung({ id }: { id: string }) {
         </div>
 
         <div>
-          <p className="pl-lead" role="status">{`${formatZahl(fertig.length)} von ${formatZahl(zaehlt.length)} Produkten gepackt`}</p>
-          {!zaehlt.length ? <EmptyState title="Kein Bedarf" text="Für diese Lieferung sind keine Mengen gerechnet: Gästezahl und Menü beim Anlass prüfen." /> : null}
+          <p className="pl-lead" role="status">{`${patisserie.length ? "Küche: " : ""}${formatZahl(fertig.length)} von ${formatZahl(zaehlt.length)} Produkten gepackt`}</p>
+          {patisserie.length ? <Button href="#patisserie">Zu Patisserie und Desserts</Button> : null}
+          {!zaehlt.length && !patisserie.length ? <EmptyState title="Kein Bedarf" text="Für diese Lieferung sind keine Mengen gerechnet: Gästezahl und Menü beim Anlass prüfen." /> : null}
           {gruppen.map((g) => (
             <section key={g.name} aria-label={g.name}>
               <h2 className="pl-mep-rubrik">{g.name}</h2>
-              {g.zeilen.map((p) => <Packzeile key={`${p.position_id}-${p.ist}`} p={p} ziel={zielText} gesperrt={laeuft} onPacken={(n) => packen(p, n)} />)}
+              {g.zeilen.map((p) => zeile(p))}
             </section>
           ))}
-          {fertig.length || zusaetzlich.length ? (
-            <details className="pl-stand">
-              <summary>{`Gepackt (${formatZahl(fertig.length + zusaetzlich.length)})`}</summary>
-              {[...fertig, ...zusaetzlich].map((p) => <Packzeile key={`${p.position_id}-${p.ist}`} p={p} ziel={zielText} gesperrt={laeuft} onPacken={(n) => packen(p, n)} />)}
-            </details>
+          {gepackt(kueche)}
+          {patisserie.length ? (
+            <section id="patisserie" aria-label="Patisserie und Desserts">
+              <h2 className="pl-mep-rubrik">Patisserie und Desserts<span className="pl-section-title__zahl">{`${formatZahl(patisserie.filter((p) => p.zaehlt && p.erledigt).length)} von ${formatZahl(patisserie.filter((p) => p.zaehlt).length)} gepackt`}</span></h2>
+              {ziel?.traeger ? <Button disabled={laeuft || !patOffen.length} onClick={() => void allesPacken(true)}>{`Patisserie: alles auf den ${ziel.titel}`}</Button> : null}
+              {patOffen.map((p) => zeile(p, true))}
+              {gepackt(patisserie)}
+            </section>
           ) : null}
         </div>
       </div>
