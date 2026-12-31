@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empfangKnopf, empfangSchluessel, empfangSuche, gesamtgewicht, offeneGruppen, positionText, zahlLesen, type EmpfangKiste, type EmpfangLos, type Lieferposition } from "../lib/lieferung";
+import { empfangKnopf, empfangSchluessel, empfangSuche, gesamtgewicht, offeneGruppen, patisserieTeilen, positionText, zahlLesen, type EmpfangKiste, type EmpfangLos, type Lieferposition } from "../lib/lieferung";
 
 const pos = (o: Partial<Lieferposition>) => ({ position_id: "b:1:kg", art: "beutel", name: "Fleisch", einheit: "kg", soll: 15, ist: 0, lager_beutel: 9, lager_fehlt: 0, beutel_noetig: 8, zaehlt: true, erledigt: false, tk: false, abteilung: "Kühlraum", ...o }) as Lieferposition;
 const kiste = (nummer: number, inhalt: string[]): EmpfangKiste => ({ nummer, code: `K-AAAAA${nummer}`, titel: `Kiste ${nummer}`, lagerung: "tk", gewicht_kg: 1, fehlt: false, inhalt: inhalt.map((name) => ({ name, menge: 1, einheit: "kg", beutel: 1 })) });
@@ -18,9 +18,19 @@ describe("Lieferung", () => {
     expect(offeneGruppen(p, "tk").map((g) => g.name)).toEqual(["TK", "Kühlraum"]);
   });
 
+  it("trennt Patisserie von der Küche", () => {
+    const p = [pos({}), pos({ position_id: "2", produkt_id: "mousse", tk: true }), pos({ position_id: "3" })];
+    const [kueche, patisserie] = patisserieTeilen(p, (x) => x.produkt_id === "mousse");
+    expect([kueche.map((x) => x.position_id), patisserie.map((x) => x.position_id)]).toEqual([["b:1:kg", "3"], ["2"]]);
+  });
+
   it("sagt, was nötig ist und was im Lager fehlt", () => {
     expect(positionText(pos({ ist: 4, lager_beutel: 2, lager_fehlt: 7 }))).toBe("15.00 kg nötig · 4.00 kg gepackt · 2 Beutel im Lager · 7.00 kg fehlen im Lager");
     expect(positionText(pos({ art: "abhaken", soll: null as unknown as number, lager_fehlt: null as unknown as number }))).toBe("[Menge] im Bedarf · ohne Etikett");
+  });
+
+  it("warnt bei einer kleinen Fehlmenge, die als gepackt gilt", () => {
+    expect(positionText(pos({ soll: 2.1, ist: 2, erledigt: true, lager_beutel: 0, lager_fehlt: 0.1 }))).toBe("2.10 kg nötig · 2.00 kg gepackt · 100 g weniger als nötig · 0 Beutel im Lager");
   });
 
   it("liest Zahlen", () => {

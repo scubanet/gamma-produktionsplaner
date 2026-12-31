@@ -17342,7 +17342,7 @@ export type Database = {
           liefertermin: string
         }[]
       }
-      lieferung_alles_packen: { Args: { p_kiste: string }; Returns: Json }
+      lieferung_alles_packen: { Args: { p_kiste: string; p_patisserie?: boolean }; Returns: Json }
       lieferung_kiste_gebinde: {
         Args: { p_gebinde: string; p_kiste: string }
         Returns: undefined
@@ -17468,6 +17468,7 @@ export type Database = {
         Args: { p_anlass: string; p_produktion: string; p_saison?: string }
         Returns: string
       }
+      packen_toleranz: { Args: { p_soll: number }; Returns: number }
       packen_zuruecknehmen: { Args: { p_vorgang: string }; Returns: Json }
       palette_einrollen: { Args: { p_palette: string }; Returns: Json }
       palette_oeffnen: {
