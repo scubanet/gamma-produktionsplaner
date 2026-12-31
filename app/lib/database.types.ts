@@ -17197,6 +17197,10 @@ export type Database = {
           status: string
         }[]
       }
+      komponente_loeschen: {
+        Args: { p_komponente: string }
+        Returns: string
+      }
       komponente_packmass: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -17206,6 +17210,10 @@ export type Database = {
           komponente_id: string
           tara_g: number
         }[]
+      }
+      komponente_verwendung: {
+        Args: { p_komponente: string }
+        Returns: string[]
       }
       kontrolle:
         | {
