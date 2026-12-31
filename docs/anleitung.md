@@ -223,6 +223,7 @@ Ersetzt die Kategorienblätter der Excel.
 - Suchen und filtern nach Kategorie, Status und Prüfhinweisen.
 - **Bearbeiten** öffnet die Zuteilung rechts neben der Liste (auf schmalen Bildschirmen als Dialog): Produktionssystem, Lagerung (0–2 °C, TK, Economat = trocken bis 18 °C, Tage), Regeneration und CF-Stufe. Speichern rechnet Status und Prüfhinweise neu.
 - Hat inzwischen jemand anderes dieselbe Komponente geändert, wird nicht überschrieben; die App lädt den neuen Stand.
+- **Produkt löschen** steht ganz unten im Formular (nur Planer und Admins). Es geht nur, wenn das Produkt nirgends mehr verwendet wird: kein Menü, kein Gericht im Katalog, keine Etiketten, kein Lager, keine Produktion. Sonst zeigt die App, wo es noch vorkommt. Ein Rezept dazu bleibt bestehen.
 
 ## Katalog
 

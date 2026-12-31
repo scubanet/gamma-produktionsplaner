@@ -144,6 +144,15 @@ export default function Systemzuteilung() {
     setMeldung(`${neu.name} gespeichert: Status ${neu.status}, Haltbarkeit ${haltbarkeitText(neu)}, ${h}.`);
   }
 
+  // Der Fokus geht über die Rückfrage auf die Meldung der Seite.
+  function geloescht(id: string, name: string) {
+    setDaten((d) => d && { ...d, zeilen: d.zeilen.filter((z) => z.id !== id), hinweise: d.hinweise.filter((h) => h.komponente_id !== id) });
+    waehlen(id, false);
+    setBearbeiten(null);
+    setMeldung(`${name} gelöscht.`);
+    requestAnimationFrame(() => meldungRef.current?.focus());
+  }
+
   // Nach dem Schliessen: fällt die Zeile aus dem Filter, gibt es ihren Button nicht mehr; Fokus auf die Meldung.
   function geschlossen() {
     const id = bearbeiten?.id;
@@ -389,6 +398,7 @@ export default function Systemzuteilung() {
             stand={`noch ${formatZahl(alle.filter((z) => z.status === "offen").length)} offen`}
             onAktualisiert={aktualisiert}
             onNeuLaden={neuLaden}
+            onGeloescht={planen ? geloescht : undefined}
           />
         </aside>
       ) : null}
@@ -407,6 +417,7 @@ export default function Systemzuteilung() {
           mitSchutz={schutz.mitSchutz}
           onAktualisiert={aktualisiert}
           onNeuLaden={neuLaden}
+          onGeloescht={planen ? geloescht : undefined}
         />
       ) : null}
       {schutz.dialog}

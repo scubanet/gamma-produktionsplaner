@@ -9,6 +9,7 @@ import {
 } from "@/lib/systemzuteilung";
 import { fehlerText } from "@/lib/fehler";
 import { istGeaendert } from "@/lib/ungespeichert";
+import { useBestaetigen } from "./Bestaetigen";
 import { Ungespeichert } from "./Ungespeichert";
 import { useLagerorte } from "./useLagerorte";
 import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
@@ -25,6 +26,8 @@ type Props = {
   onAktualisiert: (zeile: Zuteilung, hinweise: Hinweis[], gespeichert: boolean) => void;
   /** Gespeichert, aber nicht nachgeladen: die Seite lädt alles neu. */
   onNeuLaden: () => void;
+  /** Gelöscht: die Seite schliesst das Formular und nimmt die Zeile aus der Liste. Ohne: kein Knopf «Löschen». */
+  onGeloescht?: (id: string, name: string) => void;
   /** Als Spalte neben der Liste statt als Dialog (breite Screens). Bleibt nach dem Speichern offen. */
   alsSpalte?: boolean;
   /** Nur in der Spalte: Angaben der Seite über dem Formular, z.B. Menge und Herleitung. */
@@ -52,7 +55,7 @@ async function nachladen(id: string) {
   return { zeile: z.data, hinweise: h.data ?? [] };
 }
 
-export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen, kategorien: kategorienProp, onClose, onAktualisiert, onNeuLaden, alsSpalte, zusatz, onGeaendert, mitSchutz, naechste, stand }: Props) {
+export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen, kategorien: kategorienProp, onClose, onAktualisiert, onNeuLaden, onGeloescht, alsSpalte, zusatz, onGeaendert, mitSchutz, naechste, stand }: Props) {
   const [offen, setOffen] = useState(true);
   const [basis, setBasis] = useState<{ zeile: Zuteilung; hinweise: Hinweis[] }>({ zeile, hinweise });
   const [f, setF] = useState<Formular>(() => formularAus(zeile));
@@ -213,6 +216,35 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
     } else setOffen(false);
   }
 
+  // Löschen: zuerst fragen, wo die Komponente noch steckt. Die Datenbank prüft beim Löschen nochmals.
+  const [fragen, rueckfrage] = useBestaetigen();
+  const [loeschFehler, setLoeschFehler] = useState<string | null>(null);
+  const [prueft, setPrueft] = useState(false);
+  async function loeschenFragen() {
+    setLoeschFehler(null);
+    setPrueft(true);
+    const r = await supabase.rpc("komponente_verwendung", { p_komponente: id });
+    setPrueft(false);
+    if (!lebt.current) return;
+    if (r.error) return setLoeschFehler(fehlerText(r.error));
+    if (r.data.length)
+      return fragen({
+        titel: `${titel} wird noch verwendet`,
+        text: `Löschen geht erst, wenn das Produkt nirgends mehr vorkommt. Verwendet in: ${r.data.join("; ")}.`,
+      });
+    fragen({
+      titel: `${titel} löschen?`,
+      text: "Das Produkt wird nirgends verwendet. Es verschwindet aus der Systemzuteilung und aus dem Lager. Ein Rezept dazu bleibt bestehen. Das lässt sich nicht rückgängig machen.",
+      aktion: loeschen,
+    });
+  }
+  async function loeschen() {
+    const r = await supabase.rpc("komponente_loeschen", { p_komponente: id });
+    if (r.error) return setLoeschFehler(fehlerText(r.error));
+    onGeaendert?.(false);
+    onGeloescht?.(id, titel);
+  }
+
   const titel = basis.zeile.name ?? "[Komponente]";
   const meta = basis.zeile.kategorie;
   const speichernButton = (
@@ -359,6 +391,13 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
         <TextField id="bemerkung" label="Bemerkung" value={f.bemerkung} onChange={(e) => set({ bemerkung: wert(e) })} />
       </div>
 
+      {onGeloescht ? (
+        <Fieldset legend="Löschen" hint="Geht nur, wenn das Produkt in keinem Menü, Gericht, Lager und keiner Produktion vorkommt.">
+          <Button onClick={() => void loeschenFragen()} disabled={speichert || prueft}>{prueft ? "Wird geprüft …" : "Produkt löschen …"}</Button>
+          {loeschFehler ? <Notice role="alert" title="Nicht gelöscht">{loeschFehler}</Notice> : null}
+        </Fieldset>
+      ) : null}
+
       {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
     </>
   );
@@ -375,6 +414,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
     return (
       <>
         <Ungespeichert geaendert={geaendert} />
+    {rueckfrage}
         <div
           ref={spalteRef}
           tabIndex={-1}
@@ -415,6 +455,7 @@ export function KomponenteBearbeiten({ zeile, hinweise, systeme, regenerationen,
   return (
     <>
     <Ungespeichert geaendert={geaendert} />
+    {rueckfrage}
     <Dialog
       open={offen}
       id="komponente-bearbeiten"

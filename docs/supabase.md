@@ -299,6 +299,11 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 - **Packen:** `lieferung_packen` setzt die Menge in der Kiste, doppelte Tipps buchen nichts doppelt. Zukauf steht mit Menge in `kiste_zukauf`. Gewicht: `lieferung_inhalt`, `lieferung_kiste`, `lieferung_summe`.
 - **Empfang:** `empfang_lesen` und `empfang_melden` sind die einzigen Funktionen für `anon`. Sie brauchen `kiste.empfang_token` (122 Bit Zufall) und zeigen nur diesen Ladungsträger. Meldungen: `empfang_meldung`, `empfang_offen`.
 
+### Produkt löschen (Migration 20261231133000)
+
+- `komponente_verwendung(p_komponente)` nennt, wo eine Komponente oder ihr Produkt noch vorkommt (leer = unbenutzt). Sie geht über alle Fremdschlüssel auf `komponente` und `produkt`; eine neue Tabelle zählt automatisch mit und heisst «weitere Daten (…)», bis sie in der Funktion einen Namen hat.
+- `komponente_loeschen(p_komponente)` prüft nochmals und löscht dann die Komponente und ihr Produkt. Teilen sich mehrere Komponenten ein Produkt, bleibt es bis zur letzten. Nur Planer und Admins. Test: `29_komponente_loeschen`.
+
 ### Kleinanlässe (Migration 20261201104129)
 
 - `anlass.produktion`: `wellen` (Standard) oder `anlass` (Kleinanlass). Check: ein Kleinanlass hat keine Saison (`saison_id` leer). Damit fällt er aus allen Saison-Views (Wellen, Einkauf, Packliste, Lagerbedarf), die über `anlass.saison_id` laufen. Abweichung von der Spezifikation, die jede Saison-View einzeln filtern wollte.
