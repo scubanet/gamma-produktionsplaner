@@ -6,6 +6,7 @@ begin;
 select plan(14);
 
 insert into auth.users (id) values ('00000000-0000-4000-9900-000000000001');
+insert into app_planer (user_id) values ('00000000-0000-4000-9900-000000000001');
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
 insert into kollektion (id, name) values ('00000000-0000-4000-9900-000000000002', 'Test Kollektion Löschen');
 insert into produkt (id, nr, name, kategorie)
