@@ -18,8 +18,13 @@ insert into menuelinie (id, anlass_id, name, reihenfolge) values ('00000000-0000
 insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, reihenfolge)
   values ('00000000-0000-4000-9900-000000000401', '00000000-0000-4000-9900-000000000201', 'Hauptgang', 'Test Teller', 1, 1);
 insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge)
-  values ('00000000-0000-4000-9900-000000000401', '00000000-0000-4000-9900-000000000022', 'Test', 1, 'g', 1);
+  values ('00000000-0000-4000-9900-000000000401', '00000000-0000-4000-9900-000000000022', 'Test', 100, 'g', 1),
+         ('00000000-0000-4000-9900-000000000401', '00000000-0000-4000-9900-000000000023', 'Test', 100, 'g', 2);
+insert into service (id, anlass_id, menuelinie_id, name, datum, gaeste, reihenfolge)
+  values ('00000000-0000-4000-9900-000000000301', '00000000-0000-4000-9900-000000000101', '00000000-0000-4000-9900-000000000201', 'Mittag', '2030-03-04', 10, 1);
 insert into produktion_termin (anlass_id, komponente_id, tag) values ('00000000-0000-4000-9900-000000000101', '00000000-0000-4000-9900-000000000023', '2030-03-01');
+-- Einplanen geht nur, solange die Komponente im Menü steht; danach aus dem Menü gestrichen, der Termin bleibt.
+delete from menuelinie_komponente where komponente_id = '00000000-0000-4000-9900-000000000023';
 insert into charge (produkt_id, komponente_id, produziert_am, haltbarkeit_tage, verbrauchen_bis) values ('00000000-0000-4000-9900-000000000034', '00000000-0000-4000-9900-000000000024', '2030-03-01', 21, '2030-03-22');
 
 select throws_ok($$select komponente_loeschen('00000000-0000-4000-9900-000000000021')$$, '42501', null, 'Ohne Anmeldung kein Löschen');
