@@ -187,9 +187,10 @@ function Fuellen() {
         {f ? (
           <>
             {f.vorlage && !f.zeilen.length ? (
-              <Notice tone="info" title="Gibt es schon" items={f.vorlage.zeilen.map((z, i) => <span key={i}>{z.name}: {z.menge ? formatProGast(Number(z.menge), z.einheit) : "[Menge]"}</span>)}>
-                Gleich erfasst in «{f.vorlage.name}». <Button onClick={() => setF({ ...f, zeilen: f.vorlage?.zeilen ?? [] })}>Übernehmen</Button>
-              </Notice>
+              <>
+              <Notice tone="info" title={`Gleich erfasst in «${f.vorlage.name}»`} items={f.vorlage.zeilen.map((z, i) => <span key={i}>{z.name}: {z.menge ? formatProGast(Number(z.menge), z.einheit) : "[Menge]"}</span>)} />
+              <div className="pl-actions"><Button onClick={() => setF({ ...f, zeilen: f.vorlage?.zeilen ?? [] })}>Übernehmen</Button></div>
+              </>
             ) : null}
             {f.zeilen.map((z, i) => (
               <div key={i}>

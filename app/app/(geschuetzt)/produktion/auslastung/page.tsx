@@ -3,7 +3,7 @@
 // Auslastung (Auftrag Dominik 01.01.2027): pro Produktionstag, ob alles rechtzeitig kalt wird, wie viele Leute es braucht und
 // was noch einzuplanen ist; dazu, was an Lager übrig bleibt und welche Rezepte vor dem Anlass zu prüfen sind.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Card, DataTable, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, type DataTableColumn } from "@/lib/planer";
+import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, type DataTableColumn } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { alleSeiten } from "@/lib/seiten";
 import { formatDatum, formatZahl } from "@/lib/format";
@@ -58,7 +58,7 @@ function TagZeile({ t, liste, team, planen, laeuft, onEinplanen, onKuehlweg }: {
   planen: boolean;
   laeuft: boolean;
   onEinplanen: (v: Vorschlag[]) => void;
-  onKuehlweg: (v: Vorschlag, weg: string) => void;
+  onKuehlweg: (v: Vorschlag) => void;
 }) {
   const pill = standPill(t);
   const zeilen = einplanZeilen(liste);
@@ -75,8 +75,10 @@ function TagZeile({ t, liste, team, planen, laeuft, onEinplanen, onKuehlweg }: {
             <span className="pl-muted pl-stand__nicht">Eiswasser {formatZahl(t.eis_kg ?? 0)} von {t.eis_grenze === null ? "[Menge]" : formatZahl(t.eis_grenze)} kg</span>
           </span>
           <span className="pl-stand__zahlen">
-            <span className="pl-small"><span className="pl-assumed">{leuteText(t, team)}</span></span>
-            <StatusPill status={pill.status}>{pill.text}</StatusPill>
+            <span className="pl-actions">
+              <span className="pl-small pl-assumed">{leuteText(t, team)}</span>
+              <StatusPill status={pill.status}>{pill.text}</StatusPill>
+            </span>
           </span>
         </span>
       </summary>
@@ -94,15 +96,8 @@ function TagZeile({ t, liste, team, planen, laeuft, onEinplanen, onKuehlweg }: {
                   label: "Kühlen",
                   render: (r) => {
                     const v = r.v as Vorschlag;
-                    return planen ? (
-                      <Select
-                        id={`weg-${r.id as string}`}
-                        label={<span className="pl-sr">Kühlweg {v.produkt}</span>}
-                        value={v.kuehlweg ?? "keiner"}
-                        onChange={(w) => onKuehlweg(v, w)}
-                        options={KUEHLWEGE.map((k) => ({ value: k.value, label: v.kuehlweg_annahme && k.value === v.kuehlweg ? `${k.label} (Annahme)` : k.label }))}
-                      />
-                    ) : v.kuehlweg_annahme ? <span className="pl-assumed">{kuehlwegLabel(v.kuehlweg)}</span> : kuehlwegLabel(v.kuehlweg);
+                    const text = v.kuehlweg_annahme ? <span className="pl-assumed">{kuehlwegLabel(v.kuehlweg)}</span> : kuehlwegLabel(v.kuehlweg);
+                    return planen ? <>{text} <Button ariaLabel={`Kühlweg ${v.produkt} ändern`} onClick={() => onKuehlweg(v)}>Ändern</Button></> : text;
                   },
                 },
                 { key: "herleitung", label: "Herleitung", detail: true },
@@ -212,6 +207,7 @@ export default function Auslastung() {
   const [fehler, setFehler] = useState<{ titel: string; text: string } | null>(null);
   const [meldung, setMeldung] = useState("");
   const [laeuft, setLaeuft] = useState(false);
+  const [wegForm, setWeg] = useState<{ v: Vorschlag; weg: string } | null>(null);
   const [fragen, rueckfrage] = useBestaetigen();
   const anfrage = useRef(0);
 
@@ -253,9 +249,11 @@ export default function Auslastung() {
     setLaeuft(false);
   }
 
-  async function kuehlweg(v: Vorschlag, weg: string) {
-    if (!v.produkt_id) return;
-    const r = await supabase.from("produkt").update({ kuehlweg: weg }).eq("id", v.produkt_id);
+  async function kuehlwegSpeichern() {
+    if (!wegForm?.v.produkt_id) return;
+    const { v, weg } = wegForm;
+    setWeg(null);
+    const r = await supabase.from("produkt").update({ kuehlweg: weg }).eq("id", wegForm.v.produkt_id);
     if (r.error) return setFehler({ titel: "Kühlweg nicht gespeichert", text: fehlerText(r.error) });
     setMeldung(`${v.produkt}: ${kuehlwegLabel(weg)}. Die Tage rechnen neu.`);
     await neuLaden();
@@ -300,11 +298,9 @@ export default function Auslastung() {
           {daten.leer.length ? (
             <Notice
               tone="warn"
-              title="In dieser Rechnung fehlen Gerichte ohne Komponenten"
+              title="Der Bedarf ist grösser als hier gezeigt: diese Gerichte haben noch keine Komponenten"
               items={daten.leer.map((l) => <span key={l.anlassId}>{l.anlass}: {l.anzahl} {l.anzahl === 1 ? "Gericht" : "Gerichte"} · <a href={`/anlaesse/fuellen/?id=${l.anlassId}`}>Gerichte ergänzen</a></span>)}
-            >
-              Der Bedarf ist grösser als hier gezeigt.
-            </Notice>
+            />
           ) : null}
 
           <SegmentedControl label="Ansicht" value={ansicht} onChange={ansichtWaehlen} options={[{ value: "tage", label: "Tage" }, { value: "lager", label: "Zu viel an Lager" }, { value: "rezepte", label: "Rezepte prüfen" }]} />
@@ -322,7 +318,7 @@ export default function Auslastung() {
                       team={daten.team}
                       planen={planen}
                       laeuft={laeuft}
-                      onKuehlweg={kuehlweg}
+                      onKuehlweg={(v) => setWeg({ v, weg: v.kuehlweg ?? "keiner" })}
                       onEinplanen={(l) =>
                         l.length === 1
                           ? void einplanen(l)
@@ -343,6 +339,9 @@ export default function Auslastung() {
           )}
         </>
       ) : null}
+      <Dialog open={wegForm !== null} id="kuehlweg" title={wegForm?.v.produkt ?? ""} onClose={() => setWeg(null)} actions={<><Button onClick={() => setWeg(null)}>Abbrechen</Button><Button variant="primary" onClick={kuehlwegSpeichern}>Speichern</Button></>}>
+        {wegForm ? <Select id="kuehlweg-wahl" label="Wie wird es kalt?" value={wegForm.weg} onChange={(weg) => setWeg({ ...wegForm, weg })} options={KUEHLWEGE} hint="Gilt für dieses Produkt bei allen Anlässen." /> : null}
+      </Dialog>
       {rueckfrage}
     </>
   );
