@@ -184,6 +184,7 @@ function PersonDialog({ m, onClose, onGespeichert }: { m: Mitarbeiter | null; on
   const [pause, setPause] = useState(String(m?.pause_min ?? 60));
   const [reihe, setReihe] = useState(String(m?.reihenfolge ?? 0));
   const [bemerkung, setBemerkung] = useState(m?.bemerkung ?? "");
+  const [zaehlt, setZaehlt] = useState(String(Math.round((m?.zaehlt ?? 1) * 100)));
   const [aktiv, setAktiv] = useState(m?.aktiv ?? true);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
@@ -192,7 +193,9 @@ function PersonDialog({ m, onClose, onGespeichert }: { m: Mitarbeiter | null; on
     const z = zeitEingabe({ beginn, ende, pause });
     if ("fehler" in z) return setFehler(z.fehler);
     if (!name.trim()) return setFehler("Name fehlt.");
-    const d = { name: name.trim(), posten, art, beginn: z.beginn, ende: z.ende, pause_min: z.pause_min, reihenfolge: Number.parseInt(reihe, 10) || 0, bemerkung: bemerkung.trim() || null, aktiv };
+    const prozent = Number(zaehlt.replace("%", "").trim() || NaN);
+    if (!(prozent >= 0 && prozent <= 100)) return setFehler("Zählt zu: bitte eine Zahl von 0 bis 100.");
+    const d = { name: name.trim(), posten, art, beginn: z.beginn, ende: z.ende, pause_min: z.pause_min, reihenfolge: Number.parseInt(reihe, 10) || 0, bemerkung: bemerkung.trim() || null, aktiv, zaehlt: prozent / 100 };
     setSpeichert(true);
     setFehler(null);
     const r = m ? await supabase.from("mitarbeiter").update(d).eq("id", m.id).select("id") : await supabase.from("mitarbeiter").insert(d).select("id");
@@ -232,6 +235,7 @@ function PersonDialog({ m, onClose, onGespeichert }: { m: Mitarbeiter | null; on
         <TextField id="ps-pause" label="Pausen total (Minuten)" numeric value={pause} onChange={(e) => setPause(wert(e))} hint="Üblich: 15 + 30 + 15 = 60" />
         <TextField id="ps-reihe" label="Reihenfolge" numeric value={reihe} onChange={(e) => setReihe(wert(e))} hint="Kleinere Zahl steht weiter oben" />
       </div>
+      <TextField id="ps-zaehlt" label="Zählt als Arbeitskraft (Prozent)" numeric value={zaehlt} onChange={(e) => setZaehlt(wert(e))} hint="100 = ganz, 0 = zählt nicht, z. B. Leitung" />
       <TextField id="ps-bemerkung" label="Bemerkung (freiwillig)" value={bemerkung} onChange={(e) => setBemerkung(wert(e))} />
       {m ? <Checkbox label="Aktiv (erscheint im Wochenraster und beim Zuteilen)" checked={aktiv} onChange={(e) => setAktiv(haken(e))} /> : null}
     </Dialog>
