@@ -10,7 +10,7 @@
 -- 14.03.: 225 + 80 + 100 = 405 kg, 3 Produkte, Blastfreezer 80 %, Eiswasser 225 von 360 = 62.5 %
 -- 13.03.: 225 + 40 = 265 kg, Blastfreezer 40 %, Eiswasser 62.5 %
 begin;
-select plan(31);
+select plan(32);
 
 insert into auth.users (id) values ('00000000-0000-4000-e310-0000000000ff');
 -- Der Test sieht nur seine eigenen Daten: andere gibt es in der Prüfdatenbank nicht, die Kühlgeräte ersetzt er.
@@ -98,6 +98,11 @@ select is((select stand from rezept_pruefung('2030-03-04') where produkt = 'Test
 select is((select to_char(produzieren_bis, 'DD.MM.') from rezept_pruefung('2030-03-04') where produkt = 'Test Suppe'), '14.03.', 'Bis wann probiert sein muss');
 update produkt set kuehlweg = 'blast_kuehlen' where id = '00000000-0000-4000-e310-000000000021';
 select is((select kuehlweg || annahme from produkt_kuehlung where produkt_id = '00000000-0000-4000-e310-000000000021'), 'blast_kuehlenfalse', 'Von Hand gesetzt geht vor');
+
+-- Anlass am So 17.03.: am Fr 15.03. abends fehlt noch alles. Erster planbarer Tag ist Sa 16.03., nicht erst Mo 18.03.
+update service set datum = '2030-03-17' where anlass_id = '00000000-0000-4000-e310-000000000101';
+select is((select min(tag) || ' ' || max(tag) || ' ' || bool_and(zu_spaet) from produktion_vorschlag('2030-03-15', '2030-03-16') where produkt = 'Test Suppe'),
+  '2030-03-16 2030-03-16 true', 'Was für den Sonntag fehlt, kommt auf den Samstag davor');
 
 select * from finish();
 rollback;
