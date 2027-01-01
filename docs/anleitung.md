@@ -108,6 +108,18 @@ Ersetzt das Blatt «Spengler Cup» der Excel.
 - **Erledigt** und **Zuständig** pro Komponente in jeder Welle. Im Dialog «Zuständig» lässt sich die Person gleich für alle Wellen der Komponente setzen.
 - Hinweise oben zeigen, was fehlt: Services ohne Datum, Komponenten ohne Zuteilung.
 
+### Auslastung
+
+Planung › Auslastung zeigt pro Produktionstag, ob alles rechtzeitig kalt wird (Blastfreezer, Eiswasser), wie viele Leute es braucht und was noch einzuplanen ist. Lager und Eingeplantes sind abgezogen. «Einplanen» legt eine Lagerproduktion auf «Heute» dieses Tages. Unten stehen die Kühlgeräte und das Team; gestrichelte Werte sind Annahmen und lassen sich durch gemessene ersetzen. «Zu viel an Lager» zeigt, was kein Anlass mehr braucht, bevor es abläuft. «Rezepte prüfen» zeigt, was vor dem Anlass zu probieren ist.
+
+### Gerichte ergänzen
+
+Im Anlass führt der Hinweis «Gericht ohne Komponenten» auf «Gerichte ergänzen». Gleiche Gerichte aller Menülinien stehen dort nur einmal. «Erfassen» trägt die Komponenten in alle ein, «Nichts zu planen» nimmt sie aus der Liste (z.B. wenn der Service sie macht).
+
+### Ort pro Service
+
+Findet ein Service an einem anderen Ort statt als der Anlass, den Ort beim Service eintragen. Beim Packen gibt es dann pro Ort eine eigene Lieferung.
+
 ## Küchenpass
 
 Für das Handy oder Tablet am Posten: eine Welle zum Abhaken.

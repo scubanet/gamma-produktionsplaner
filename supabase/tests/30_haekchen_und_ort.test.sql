@@ -26,7 +26,8 @@ create temp view v as select * from vorausplanung('2030-03-04') where anlass = '
 select is((select trim_scale(menge_fehlt) || ' ' || zustand from v), '5 jetzt', 'Ohne Häkchen fehlen 5 kg');
 insert into produktion_aufgabe (saison_id, komponente_id, welle_nr, erledigt_am)
   select '00000000-0000-4000-e300-000000000009', '00000000-0000-4000-e300-000000000011', welle_nr, '2030-02-25 10:00+01' from bedarf_service_welle where service_id = '00000000-0000-4000-e300-000000000301';
--- Beim Abhaken setzt die Datenbank die Zeit selbst, darum erst danach auf den Testtag stellen
+-- Die Zeit des Häkchens setzt sonst immer die Datenbank; für den Testtag die Trigger aus (die Transaktion rollt alles zurück)
+alter table produktion_aufgabe disable trigger user;
 update produktion_aufgabe set erledigt_am = '2030-02-25 10:00+01' where saison_id = '00000000-0000-4000-e300-000000000009';
 select is((select trim_scale(menge_fehlt) || ' ' || zustand from v), '0 abgehakt', 'Vor 7 Tagen abgehakt: gilt als erledigt');
 update produktion_aufgabe set erledigt_am = '2030-02-24 10:00+01' where saison_id = '00000000-0000-4000-e300-000000000009';

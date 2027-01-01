@@ -3742,6 +3742,48 @@ export type Database = {
           },
         ]
       }
+      kuehlgeraet: {
+        Row: {
+          annahme: boolean
+          code: string
+          herleitung: string | null
+          kg_frosten: number | null
+          kg_kuehlen: number | null
+          min_frosten: number
+          min_kuehlen: number
+          name: string
+          reihenfolge: number
+          stunden_pro_tag: number
+          weg: string
+        }
+        Insert: {
+          annahme?: boolean
+          code: string
+          herleitung?: string | null
+          kg_frosten?: number | null
+          kg_kuehlen?: number | null
+          min_frosten?: number
+          min_kuehlen?: number
+          name: string
+          reihenfolge?: number
+          stunden_pro_tag?: number
+          weg: string
+        }
+        Update: {
+          annahme?: boolean
+          code?: string
+          herleitung?: string | null
+          kg_frosten?: number | null
+          kg_kuehlen?: number | null
+          min_frosten?: number
+          min_kuehlen?: number
+          name?: string
+          reihenfolge?: number
+          stunden_pro_tag?: number
+          weg?: string
+        }
+        Relationships: []
+      }
       kuehlstelle: {
         Row: {
           aktiv: boolean
@@ -4488,6 +4530,7 @@ export type Database = {
           gericht_id: string | null
           id: string
           menuelinie_id: string
+          ohne_kueche: boolean
           reihenfolge: number
         }
         ComputedFields: never
@@ -4498,6 +4541,7 @@ export type Database = {
           gericht_id?: string | null
           id?: string
           menuelinie_id: string
+          ohne_kueche?: boolean
           reihenfolge: number
         }
         Update: {
@@ -4507,6 +4551,7 @@ export type Database = {
           gericht_id?: string | null
           id?: string
           menuelinie_id?: string
+          ohne_kueche?: boolean
           reihenfolge?: number
         }
         Relationships: [
@@ -5891,6 +5936,7 @@ export type Database = {
           erstellt_am: string
           id: string
           kategorie: string | null
+          kuehlweg: string | null
           lagerort_id: string | null
           name: string
           nr: number
@@ -5900,6 +5946,7 @@ export type Database = {
           erstellt_am?: string
           id?: string
           kategorie?: string | null
+          kuehlweg?: string | null
           lagerort_id?: string | null
           name: string
           nr?: number
@@ -5908,6 +5955,7 @@ export type Database = {
           erstellt_am?: string
           id?: string
           kategorie?: string | null
+          kuehlweg?: string | null
           lagerort_id?: string | null
           name?: string
           nr?: number
@@ -7386,6 +7434,7 @@ export type Database = {
           id: string
           menuelinie_id: string | null
           name: string
+          ort: string | null
           reihenfolge: number
         }
         ComputedFields: never
@@ -7398,6 +7447,7 @@ export type Database = {
           id?: string
           menuelinie_id?: string | null
           name: string
+          ort?: string | null
           reihenfolge: number
         }
         Update: {
@@ -7409,6 +7459,7 @@ export type Database = {
           id?: string
           menuelinie_id?: string | null
           name?: string
+          ort?: string | null
           reihenfolge?: number
         }
         Relationships: [
@@ -7626,6 +7677,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      team_rahmen: {
+        Row: {
+          fest: number
+          herleitung: string | null
+          hoechstens: number
+          id: boolean
+        }
+        Insert: {
+          fest: number
+          herleitung?: string | null
+          hoechstens: number
+          id?: boolean
+        }
+        Update: {
+          fest?: number
+          herleitung?: string | null
+          hoechstens?: number
+          id?: boolean
+        }
+        Relationships: []
       }
       teilproduktion: {
         Row: {
@@ -11185,6 +11257,25 @@ export type Database = {
         }
         Relationships: []
       }
+      gericht_sammelliste: {
+        Row: {
+          anlass_id: string | null
+          anzahl: number | null
+          art: string | null
+          bis: string | null
+          gang: string | null
+          gericht: string | null
+          gericht_ids: string[] | null
+          linien: number | null
+          linien_namen: string[] | null
+          menge_total: number | null
+          ohne_gaeste: number | null
+          ohne_kueche: boolean | null
+          schluessel: string | null
+          von: string | null
+        }
+        Relationships: []
+      }
       gericht_warenkosten: {
         Row: {
           gericht_id: string | null
@@ -12341,6 +12432,24 @@ export type Database = {
             referencedColumns: ["kuehlstelle_id"]
           },
         ]
+      }
+      lager_frei_heute: {
+        Row: {
+          art: string | null
+          einheit: string | null
+          herleitung: string | null
+          kategorie: string | null
+          menge: number | null
+          menge_frei: number | null
+          ohne_menge: boolean | null
+          patisserie: boolean | null
+          produkt: string | null
+          produkt_id: string | null
+          tag: string | null
+          verbrauchen_bis: string | null
+          zuteilung_offen: boolean | null
+        }
+        Relationships: []
       }
       lagerproduktion_liste: {
         Row: {
@@ -14234,6 +14343,40 @@ export type Database = {
           },
         ]
       }
+      produkt_kuehlung: {
+        Row: {
+          annahme: boolean | null
+          herleitung: string | null
+          kuehlweg: string | null
+          produkt_id: string | null
+        }
+        Relationships: []
+      }
+      produktion_auslastung_heute: {
+        Row: {
+          auslastung_pct: number | null
+          blast_grenze: number | null
+          blast_kg: number | null
+          blast_stunden: number | null
+          eis_grenze: number | null
+          eis_kg: number | null
+          engpass: string | null
+          herleitung: string | null
+          kg: number | null
+          kg_eingeplant: number | null
+          kg_grenze: number | null
+          leute: number | null
+          leute_eingeteilt: number | null
+          leute_noetig: number | null
+          patisserie_produkte: number | null
+          produkte: number | null
+          produkte_eingeplant: number | null
+          produkte_grenze: number | null
+          stand: string | null
+          tag: string | null
+        }
+        Relationships: []
+      }
       produktion_checkliste: {
         Row: {
           erledigt_am: string | null
@@ -14321,6 +14464,47 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
+      }
+      produktion_deckung_heute: {
+        Row: {
+          aus_lager_kg: number | null
+          bedarf_kg: number | null
+          eingeplant_kg: number | null
+          gepackt_kg: number | null
+          herleitung: string | null
+          offen_kg: number | null
+          offen_produkte: number | null
+        }
+        Relationships: []
+      }
+      produktion_vorschlag_heute: {
+        Row: {
+          anlaesse: string | null
+          bedarfe: number | null
+          einheit: string | null
+          erster_bedarf: string | null
+          frisch: boolean | null
+          fruehestens: string | null
+          gruppe: string | null
+          haelt_nicht: boolean | null
+          herleitung: string | null
+          kategorie: string | null
+          kg: number | null
+          komponente_id: string | null
+          kuehl_stunden: number | null
+          kuehlweg: string | null
+          kuehlweg_annahme: boolean | null
+          letzter_bedarf: string | null
+          menge: number | null
+          patisserie: boolean | null
+          produkt: string | null
+          produkt_id: string | null
+          spaetestens: string | null
+          tag: string | null
+          vorgezogen: boolean | null
+          zu_spaet: boolean | null
+        }
+        Relationships: []
       }
       produktionsliste: {
         Row: {
@@ -14610,6 +14794,28 @@ export type Database = {
             referencedColumns: ["rezept_id"]
           },
         ]
+      }
+      rezept_pruefung_heute: {
+        Row: {
+          anlaesse: string | null
+          bedarfe: number | null
+          einheit: string | null
+          erster_bedarf: string | null
+          herleitung: string | null
+          kategorie: string | null
+          menge_bedarf: number | null
+          patisserie: boolean | null
+          produkt: string | null
+          produkt_id: string | null
+          produzieren_bis: string | null
+          rezept: string | null
+          rezept_id: string | null
+          slug: string | null
+          stand: string | null
+          status: string | null
+          zuletzt_produziert: string | null
+        }
+        Relationships: []
       }
       rezept_warenkosten: {
         Row: {
@@ -17044,6 +17250,32 @@ export type Database = {
           frueher_belegt: number
         }[]
       }
+      gericht_kern: {
+        Args: { p_name: string }
+        Returns: string
+      }
+      gericht_kern_art: {
+        Args: { p_name: string }
+        Returns: string
+      }
+      gericht_kern_menge: {
+        Args: { p_name: string }
+        Returns: number
+      }
+      gericht_vorlage: {
+        Args: { p_anlass: string; p_gericht: string }
+        Returns: {
+          einheit: string
+          komponente: string
+          komponente_id: string
+          menge: number
+          vorlage: string
+        }[]
+      }
+      gerichte_fuellen: {
+        Args: { p_gerichte: string[]; p_komponenten: Json }
+        Returns: number
+      }
       heute_spaeter: {
         Args: { p_tag?: string }
         Returns: {
@@ -17274,6 +17506,10 @@ export type Database = {
           tag: string
         }[]
       }
+      kuehl_stunden: {
+        Args: { p_weg: string; p_kg: number }
+        Returns: number
+      }
       lager_deckung: {
         Args: { p_heute: string }
         Returns: {
@@ -17314,6 +17550,24 @@ export type Database = {
           zu_gross: string
         }[]
       }
+      lager_frei: {
+        Args: { p_heute: string }
+        Returns: {
+          art: string
+          einheit: string
+          herleitung: string
+          kategorie: string
+          menge: number
+          menge_frei: number
+          ohne_menge: boolean
+          patisserie: boolean
+          produkt: string
+          produkt_id: string
+          tag: string
+          verbrauchen_bis: string
+          zuteilung_offen: boolean
+        }[]
+      }
       lager_recht: { Args: { p_recht: string }; Returns: boolean }
       lagerproduktion_neues_produkt: {
         Args: {
@@ -17333,6 +17587,15 @@ export type Database = {
           menge: number
           produkt_id: string
           verbrauchen_bis: string
+        }[]
+      }
+      leute_leistung: {
+        Args: { p_heute: string }
+        Returns: {
+          herleitung: string
+          kg_pro_person: number
+          produkte_pro_person: number
+          tage: number
         }[]
       }
       lieferant_bestelltermin: {
@@ -17503,6 +17766,92 @@ export type Database = {
         }
         Returns: Json
       }
+      produktion_auslastung: {
+        Args: { p_ab?: string; p_heute: string }
+        Returns: {
+          auslastung_pct: number
+          blast_grenze: number
+          blast_kg: number
+          blast_stunden: number
+          eis_grenze: number
+          eis_kg: number
+          engpass: string
+          herleitung: string
+          kg: number
+          kg_eingeplant: number
+          kg_grenze: number
+          leute: number
+          leute_eingeteilt: number
+          leute_noetig: number
+          patisserie_produkte: number
+          produkte: number
+          produkte_eingeplant: number
+          produkte_grenze: number
+          stand: string
+          tag: string
+        }[]
+      }
+      produktion_deckung: {
+        Args: { p_heute: string }
+        Returns: {
+          aus_lager_kg: number
+          bedarf_kg: number
+          eingeplant_kg: number
+          gepackt_kg: number
+          herleitung: string
+          offen_kg: number
+          offen_produkte: number
+        }[]
+      }
+      produktion_eingeplant: {
+        Args: { p_ab: string }
+        Returns: {
+          kg: number
+          kuehlweg: string
+          patisserie: boolean
+          produkt_id: string
+          tag: string
+        }[]
+      }
+      produktion_richtwert: {
+        Args: { p_heute: string }
+        Returns: {
+          kg: number
+          kg_max: number
+          produkte: number
+          produkte_max: number
+          tage: number
+        }[]
+      }
+      produktion_vorschlag: {
+        Args: { p_ab?: string; p_heute: string }
+        Returns: {
+          anlaesse: string
+          bedarfe: number
+          einheit: string
+          erster_bedarf: string
+          frisch: boolean
+          fruehestens: string
+          gruppe: string
+          haelt_nicht: boolean
+          herleitung: string
+          kategorie: string
+          kg: number
+          komponente_id: string
+          kuehl_stunden: number
+          kuehlweg: string
+          kuehlweg_annahme: boolean
+          letzter_bedarf: string
+          menge: number
+          patisserie: boolean
+          produkt: string
+          produkt_id: string
+          spaetestens: string
+          tag: string
+          vorgezogen: boolean
+          zu_spaet: boolean
+        }[]
+      }
       rest_erfassen: {
         Args: {
           p_einheit: string
@@ -17537,6 +17886,28 @@ export type Database = {
         }[]
       }
       rezept_loeschen: { Args: { p_rezept: string }; Returns: undefined }
+      rezept_pruefung: {
+        Args: { p_heute: string }
+        Returns: {
+          anlaesse: string
+          bedarfe: number
+          einheit: string
+          erster_bedarf: string
+          herleitung: string
+          kategorie: string
+          menge_bedarf: number
+          patisserie: boolean
+          produkt: string
+          produkt_id: string
+          produzieren_bis: string
+          rezept: string
+          rezept_id: string
+          slug: string
+          stand: string
+          status: string
+          zuletzt_produziert: string
+        }[]
+      }
       rezept_slug: { Args: { p_name: string }; Returns: string }
       rezept_speichern: {
         Args: { p_daten: Json; p_geaendert_am: string; p_rezept: string }

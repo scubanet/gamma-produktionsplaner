@@ -59,6 +59,7 @@ export function ziel(h: Pick<KontrollHinweis, "code" | "anlass_id">): { href: st
   if (istProduktion(h)) return { href: `/produktion/vorausplanung/?anlass=${h.anlass_id}`, label: "In der Vorausplanung ansehen" };
   if (istAbschluss(h)) return { href: `/packliste/?anlass=${h.anlass_id}`, label: "Auf der Packliste abschliessen" };
   if (h.code === "zuteilung_offen" || h.code === "kontrolle_ohne_produkt") return { href: `/systemzuteilung/?anlass=${h.anlass_id}`, label: "Systemzuteilung öffnen" };
+  if (h.code === "gericht_ohne_komponenten") return { href: `/anlaesse/fuellen/?id=${h.anlass_id}`, label: "Gerichte ergänzen" };
   return { href: `/anlaesse/bearbeiten/?id=${h.anlass_id}`, label: "Anlass öffnen" };
 }
 

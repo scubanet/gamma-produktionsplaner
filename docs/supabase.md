@@ -154,6 +154,10 @@ Entscheide Dominik, 20. und 21.11.2026. Migration 44 (Stufe «Scannen») ist am 
 | 20261230150000 planen_in_stueck | Produkte in Stück planen (Dominik 30.12.2026). `komponente.stueck_g` (Gewicht pro Stück, gilt für das ganze Produkt, wird beim Einplanen eingetragen) rechnet Stück und kg ineinander um: `menge_in_gruppe` und `menge_umrechnen`; eingebaut in `lager_deckung`, `vorausplanung`, `vorausplanung_produkt`, `anlass_lager_anrechnung` und `einkauf_tag`. Hat ein Produkt Bedarf in beiden Einheiten, zählt der Bestand nur in seiner eigenen. Ohne Stückgewicht wie bisher (im Einkauf «Gewicht pro Stück fehlt»). Packliste, Lagerbedarf pro Service und schon Gepacktes rechnen weiter nur in derselben Einheit. Test `25_planen_in_stueck` |
 | 20261230233000 einkauf_schneller | Tempo Einkaufsliste, gleiche Zahlen: `lieferant_bestelltermin` in plpgsql, neue Funktion `einkauf_artikel_von(positionen, zutaten)` (Grundlage der View `einkauf_artikel`), `einkauf_liste` und `einkauf_liste_anlass` rechnen die Positionen einmal und filtern danach |
 | 20261230230000 schneller_laden | Tempo (Dominik 30.12.2026), gleiche Zahlen, neuer Rechenweg: `wellen_vorschlag` und `bedarf_service_welle` rechnen den Bedarf einmal, `vorausplanung` summiert das Lager pro Tag statt pro Zeile, `packliste_fortschritt` zählt direkt, `einkauf_position` rechnet die Zutaten einmal, `produktionsliste_anlass` ohne die Liste der ganzen Saison, Artikel-Vorschläge über `artikel_aehnlich`. Regeln dazu unter «Tempo». Test `26_schneller_laden` |
+| 20270101190000 gerichte_sammeln | Gleiche Gerichte ohne Komponenten nur einmal erfassen (Dominik 01.01.2027, WEF). `gericht_kern`, `gericht_kern_menge`, `gericht_kern_art` zerlegen den Namen («07:30 Brioche – 45 Stk»), View `gericht_sammelliste`, `gericht_vorlage` (gleich benanntes, schon erfasstes Gericht), `gerichte_fuellen` (gleiche Komponenten in mehrere leere Gerichte, kg auf die Gäste umgerechnet). Spalte `menuelinie_gericht.ohne_kueche` = nichts zu planen. Test 29 |
+| 20270101191000 altes_haekchen_ohne_beutel | Häkchen auf einer Welle ohne Beutel gilt noch 7 Tage (Annahme), danach fehlt die Menge in `vorausplanung` wieder. Test 30 |
+| 20270101192000 service_ort | `service.ort` (leer = Ort des Anlasses); `lieferung_auswahl` und `lieferung_oeffnen` trennen danach. Test 30 |
+| 20270101193000 auslastung | Siehe «Auslastung, Foodwaste und Rezeptprüfung». Test 31 |
 | 23 rezept_planung | Tabelle `gebinde` (IFCO-Box), `rezept` mit Gebinde, Verpackung, Füllmenge und Service-Aufwand, `schritt` mit Rüstzeit und Menge pro Durchgang, `rezept_speichern` nimmt die neuen Felder |
 
 Die Versionen in der Datenbank entsprechen den Dateinamen. Migration 20 wurde nicht mit `supabase db push` eingespielt und trägt darum einen Zeitstempel (`20261110185525`); die Datei heisst seit dem 14.11.2026 gleich. Neue Migrationen immer mit `supabase db push` einspielen, sonst passen Datei und Datenbank nicht zusammen.
@@ -298,6 +302,17 @@ Noch leer (in der App zu erfassen): Lohnsätze, Strompreis, Fixkosten, Lieferant
 - **Etiketten auf Vorrat:** `kistenetikett`. Beim Scannen bekommt die Kiste Code und Nummer des Etiketts; beim nächsten Gebrauch erhält die alte Kiste einen neuen Code. Ein Stapel ist ein Druckauftrag (`vorrat_anzahl`) mit mehreren ZPL-Blöcken.
 - **Packen:** `lieferung_packen` setzt die Menge in der Kiste, doppelte Tipps buchen nichts doppelt. Zukauf steht mit Menge in `kiste_zukauf`. Gewicht: `lieferung_inhalt`, `lieferung_kiste`, `lieferung_summe`.
 - **Empfang:** `empfang_lesen` und `empfang_melden` sind die einzigen Funktionen für `anon`. Sie brauchen `kiste.empfang_token` (122 Bit Zufall) und zeigen nur diesen Ladungsträger. Meldungen: `empfang_meldung`, `empfang_offen`.
+
+### Auslastung, Foodwaste und Rezeptprüfung (Migration 20270101193000)
+
+Engpass der Küche ist das Kühlen (Dominik 01.01.2027). Die Views mit `_heute` rufen die Funktionen mit dem heutigen Tag auf.
+
+- **Kühlen:** `kuehlgeraet` (kg und Minuten pro Ladung, Stunden pro Tag, `annahme`), `produkt.kuehlweg` oder Regel in `produkt_kuehlung` (HF, Past. und SV → Eiswasser; SF → heiss bis gefroren, kalt Verarbeitetes nur frosten; FNG, NTG, ÜNG → kühlen). `kuehl_stunden(weg, kg)` = kg ÷ Leistung aller Geräte.
+- **Vorschlag:** `produktion_vorschlag` nimmt die offenen Mengen aus `lager_deckung` (nach Lager und Eingeplantem), fasst pro Produkt zusammen, was die Haltbarkeit erlaubt, und legt es auf den letzten möglichen Werktag. Früher nur, wenn dort Kühlen, kg oder Anzahl Produkte über der Grenze liegen. Was an einem Tag nicht kalt wird, wird geteilt. Patisserie bleibt am letzten Tag, zählt aber beim Kühlen.
+- **Grenzen:** `produktion_richtwert` = Median der 10 stärksten Tage der letzten 90 Tage aus den Beuteln, ohne Patisserie und ohne «nicht produziert».
+- **Leute:** `leute_leistung` = Beutel ÷ eingetragene Besetzung; `team_rahmen` = festes Team und Höchstzahl. `produktion_auslastung` rundet auf und hält die Zahl dazwischen; `leute_noetig` bleibt ungerundet sichtbar.
+- **Foodwaste:** `lager_frei` verteilt Lager und Eingeplantes auf den Bedarf (erstes Event zuerst, zuerst ablaufende Ware zuerst); übrig bleibt, was bis zum Ablauf niemand braucht.
+- **Qualität:** `rezept_pruefung` nennt zu jedem noch zu produzierenden Produkt den Stand des Rezepts und wann es zuletzt gemacht wurde.
 
 ### Kleinanlässe (Migration 20261201104129)
 

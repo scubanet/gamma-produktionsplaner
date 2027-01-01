@@ -248,7 +248,7 @@ begin
     v_eis[v_i] := v_eis[v_i] + s_eis;
 
     tag := v_ab + v_i - 1; fruehestens := least(r.von, r.bis); spaetestens := r.bis; produkt_id := r.produkt_id; komponente_id := r.komp;
-    produkt := r.name; kategorie := r.kat; patisserie := r.pat; menge := round(r.menge, 3); einheit := r.einheit; gruppe := r.gruppe;
+    produkt := r.name; kategorie := r.kat; patisserie := r.pat; menge := case when r.gruppe = 'Stk' then ceil(round(r.menge, 3)) else round(r.menge, 3) end; einheit := r.einheit; gruppe := r.gruppe;
     kg := round(r.m_kg, 1); kuehlweg := r.weg; kuehlweg_annahme := r.weg_annahme;
     kuehl_stunden := round(kuehl_stunden(r.weg, r.m_kg), 2);
     bedarfe := r.n; erster_bedarf := r.erster; letzter_bedarf := r.letzter;
@@ -516,7 +516,7 @@ create view public.rezept_pruefung_heute with (security_invoker = true) as
 
 revoke all on public.produkt_kuehlung, public.produktion_vorschlag_heute, public.produktion_auslastung_heute, public.produktion_deckung_heute, public.lager_frei_heute, public.rezept_pruefung_heute from anon;
 grant select on public.produkt_kuehlung, public.produktion_vorschlag_heute, public.produktion_auslastung_heute, public.produktion_deckung_heute, public.lager_frei_heute, public.rezept_pruefung_heute to authenticated;
-revoke execute on function public.produktion_richtwert(date), public.kuehl_stunden(text, numeric), public.produktion_eingeplant(date), public.produktion_vorschlag(date, date),
+revoke execute on function public.produktion_richtwert(date), public.leute_leistung(date), public.kuehl_stunden(text, numeric), public.produktion_eingeplant(date), public.produktion_vorschlag(date, date),
   public.produktion_auslastung(date, date), public.produktion_deckung(date), public.lager_frei(date), public.rezept_pruefung(date) from public, anon;
-grant execute on function public.produktion_richtwert(date), public.kuehl_stunden(text, numeric), public.produktion_eingeplant(date), public.produktion_vorschlag(date, date),
+grant execute on function public.produktion_richtwert(date), public.leute_leistung(date), public.kuehl_stunden(text, numeric), public.produktion_eingeplant(date), public.produktion_vorschlag(date, date),
   public.produktion_auslastung(date, date), public.produktion_deckung(date), public.lager_frei(date), public.rezept_pruefung(date) to authenticated;

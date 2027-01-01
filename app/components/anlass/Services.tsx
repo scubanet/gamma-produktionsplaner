@@ -9,11 +9,11 @@ import { useStufe } from "@/components/Anmeldung";
 import { darf } from "@/lib/stufe";
 import { fehlerText, ganzzahl, geaenderteDaten, serviceVorschlag, ungueltigesDatum, type Anlass, type Menuelinie, type Service } from "@/lib/anlass";
 
-type Form = { id: string | null; name: string; datum: string; abfahrt_am: string; gaeste: string; menuelinie_id: string; fehler: string | null };
+type Form = { id: string | null; name: string; datum: string; abfahrt_am: string; ort: string; gaeste: string; menuelinie_id: string; fehler: string | null };
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
 export function Services({ anlass, services, linien, onGeaendert, onMeldung, onFehler }: {
-  anlass: Pick<Anlass, "id" | "datum" | "gaeste">;
+  anlass: Pick<Anlass, "id" | "datum" | "gaeste" | "ort">;
   services: Service[];
   linien: Menuelinie[];
   onGeaendert: () => Promise<void>;
@@ -37,8 +37,8 @@ export function Services({ anlass, services, linien, onGeaendert, onMeldung, onF
   function oeffnen(s: Service | null) {
     setForm(
       s
-        ? { id: s.id, name: s.name, datum: s.datum ?? "", abfahrt_am: s.abfahrt_am ?? "", gaeste: String(s.gaeste), menuelinie_id: s.menuelinie_id ?? "", fehler: null }
-        : { id: null, name: "", ...serviceVorschlag(anlass, services), abfahrt_am: "", menuelinie_id: linien[0]?.id ?? "", fehler: null },
+        ? { id: s.id, name: s.name, datum: s.datum ?? "", abfahrt_am: s.abfahrt_am ?? "", ort: s.ort ?? "", gaeste: String(s.gaeste), menuelinie_id: s.menuelinie_id ?? "", fehler: null }
+        : { id: null, name: "", ...serviceVorschlag(anlass, services), abfahrt_am: "", ort: "", menuelinie_id: linien[0]?.id ?? "", fehler: null },
     );
     setOffen(true);
   }
@@ -48,7 +48,7 @@ export function Services({ anlass, services, linien, onGeaendert, onMeldung, onF
     if (form.name.trim() === "") return setForm({ ...form, fehler: "Bezeichnung eingeben, z.B. «Abendessen», «Tag 1» oder «Spiel 1»." });
     if (gaeste === undefined || gaeste === null) return setForm({ ...form, fehler: "Gäste: ganze Zahl ab 0." });
     if (form.abfahrt_am && form.datum && form.abfahrt_am > form.datum) return setForm({ ...form, fehler: "Abfahrt: am Tag des Services oder davor." });
-    const daten = { name: form.name.trim(), datum: form.datum || null, abfahrt_am: form.abfahrt_am || null, gaeste, menuelinie_id: form.menuelinie_id || null };
+    const daten = { name: form.name.trim(), datum: form.datum || null, abfahrt_am: form.abfahrt_am || null, ort: form.ort.trim() || null, gaeste, menuelinie_id: form.menuelinie_id || null };
     setSpeichert(true);
     const r = form.id
       ? await supabase.from("service").update(daten).eq("id", form.id)
@@ -107,6 +107,7 @@ export function Services({ anlass, services, linien, onGeaendert, onMeldung, onF
             { key: "datumText", label: "Datum", numeric: true },
             { key: "gaesteText", label: "Gäste", numeric: true },
             { key: "linie", label: "Menülinie" },
+            ...(services.some((s) => s.ort) ? [{ key: "ort", label: "Ort" }] : []),
             {
               key: "aktion",
               label: <span className="pl-sr">Aktionen</span>,
@@ -122,6 +123,7 @@ export function Services({ anlass, services, linien, onGeaendert, onMeldung, onF
             id: s.id,
             service: s,
             name: s.name,
+            ort: s.ort ?? anlass.ort ?? "[Ort]",
             datumText: s.datum ? formatDatum(s.datum) : "[Datum]",
             gaesteText: formatZahl(s.gaeste),
             linie: s.menuelinie_id ? linienName.get(s.menuelinie_id) ?? "[Menülinie]" : "[Menülinie]",
@@ -153,6 +155,7 @@ export function Services({ anlass, services, linien, onGeaendert, onMeldung, onF
               <TextField id="service-name" label="Service" value={form.name} onChange={(e) => setForm({ ...form, name: wert(e), fehler: null })} placeholder="Abendessen" />
               <TextField id="service-datum" type="date" label="Datum" value={form.datum} onChange={(e) => setForm({ ...form, datum: wert(e), fehler: null })} />
               <TextField id="service-abfahrt" type="date" label="Abfahrt ab Hünenberg (freiwillig)" value={form.abfahrt_am} onChange={(e) => setForm({ ...form, abfahrt_am: wert(e), fehler: null })} hint="Nur wenn die Ware früher fährt: spätester Produktionstag ist der Werktag davor." />
+              <TextField id="service-ort" label="Ort (freiwillig)" value={form.ort} onChange={(e) => setForm({ ...form, ort: wert(e), fehler: null })} placeholder={anlass.ort ?? undefined} hint="Nur wenn er vom Ort des Anlasses abweicht: pro Ort gibt es beim Packen eine eigene Lieferung." />
               <TextField
                 id="service-gaeste"
                 label="Gäste"
