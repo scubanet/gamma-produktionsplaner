@@ -116,7 +116,7 @@
   // «fehlt noch» in normaler Schrift, der Platzhalter klein daneben. Fachlich bleibt es der Platzhalter, nie eine Schätzung.
   function KpiTile(p) {
     var platzhalter = typeof p.value === 'string' && /^\[[^\]]+\]$/.test(p.value.trim());
-    return h('div', { className: cx('pl-kpi', p.tone === 'panel' && 'pl-kpi--panel') },
+    return h('div', { className: cx('pl-kpi', p.tone === 'panel' && 'pl-kpi--panel', p.status && 'pl-kpi--' + p.status) },
       h('div', { className: 'pl-kpi__label' }, p.label),
       platzhalter
         ? h('div', { className: 'pl-kpi__value pl-kpi__value--offen' }, 'fehlt noch ', h('span', { className: 'pl-kpi__platzhalter' }, p.value))
@@ -408,7 +408,7 @@
       h('button', { type: 'button', className: 'pl-top__toggle', 'aria-expanded': offen, 'aria-controls': 'pl-top-menu', onClick: function () { setOffen(!offen); } }, 'Menü'),
       h('nav', { id: 'pl-top-menu', className: cx('pl-top__nav', offen && 'pl-top__nav--offen'), 'aria-label': 'Hauptnavigation' },
         p.items.map(function (it) {
-          return h('a', { key: it.label, className: 'pl-top__item', href: it.href, 'aria-current': it.current ? 'page' : undefined }, it.label);
+          return h('a', { key: it.label, className: cx('pl-top__item', it.farbe && 'pl-bereich--' + it.farbe), href: it.href, 'aria-current': it.current ? 'page' : undefined }, it.label);
         })),
       p.actions ? h('div', { className: 'pl-top__actions' }, p.actions) : null);
   }
@@ -449,8 +449,10 @@
       }));
   }
 
+  // tone: Farbe nach Bedeutung. Ohne Angabe ist eine Meldung mit role="alert" (nicht gespeichert, nicht geladen) rot, sonst gelb.
   function Notice(p) {
-    return h('section', { className: 'pl-notice', role: p.role },
+    var tone = p.tone || (p.role === 'alert' ? 'critical' : 'warn');
+    return h('section', { className: 'pl-notice pl-notice--' + tone, role: p.role },
       p.title ? h('h3', { className: 'pl-notice__title' }, p.title) : null,
       p.items ? h('ul', null, p.items.map(function (x, i) { return h('li', { key: i }, x); })) : p.children,
       p.detail ? h('details', { className: 'pl-notice__detail' }, h('summary', null, 'Technische Angaben'), h('code', null, p.detail)) : null);

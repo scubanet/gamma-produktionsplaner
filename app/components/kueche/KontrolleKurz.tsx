@@ -42,6 +42,7 @@ export function KontrolleKurz({ aktiv }: { aktiv: boolean }) {
     <div className="pl-print-hide">
       <Notice
         role="status"
+        tone={rote.length ? "critical" : "warn"}
         title={`Kontrolle: ${zaehlText(zaehlen(liste))}`}
         items={[
           ...rote.slice(0, 4).map((h) => (

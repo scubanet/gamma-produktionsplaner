@@ -90,7 +90,7 @@ export default function InventurSeite() {
   const hinweise = (
     <>
       {d.fehler ? <Notice role="alert" title="Es gab ein Problem">{d.fehler}</Notice> : null}
-      {meldung ? <Notice role="status" title="Erledigt">{meldung}</Notice> : null}
+      {meldung ? <Notice role="status" tone="ok" title="Erledigt">{meldung}</Notice> : null}
       {d.abgelehnt.length ? (
         <>
           <Notice role="alert" title="Nicht übernommen" items={d.abgelehnt} />

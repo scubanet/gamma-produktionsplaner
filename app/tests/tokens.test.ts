@@ -13,7 +13,8 @@ describe("Design-System-Tokens", () => {
     const bundle = readFileSync(new URL("../../design-system/components/bundle.css", import.meta.url), "utf8");
     const css = readFileSync(new URL("../app/tokens.css", import.meta.url), "utf8");
     const benutzt = new Set([...bundle.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]));
-    const fehlt = [...benutzt].filter((v) => !css.includes(`${v}:`));
+    // --bereich setzt bundle.css selbst aus den Tokens bereich-*.
+    const fehlt = [...benutzt].filter((v) => !css.includes(`${v}:`) && !new RegExp(`:root \\{[^}]*${v}:`).test(bundle));
     expect(fehlt).toEqual([]);
   });
 });

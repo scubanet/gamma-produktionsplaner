@@ -21,19 +21,24 @@ Ein Anlass (Gäste, Menü, Serviceart, Location) wird einmal erfasst. Daraus rec
 
 ## Farbe
 
-Die Farben folgen seit Version 0.9 der Website gammacatering.com: weisser Grund, Fast-Schwarz, Bordeaux als einzige Aktionsfarbe, Status in Salbei, Gelb und Hellblau. Dazu drei Ortsfarben.
+Weisser Grund, Fast-Schwarz und Bordeaux kommen von der Website gammacatering.com; Bordeaux bleibt die einzige Aktionsfarbe. Seit 0.55 trägt Farbe Bedeutung, in drei Familien, die sich nicht überschneiden: **Bereich** (wo bin ich), **Status** (was braucht mich), **Lagerart** (wo liegt es). Dazu drei Ortsfarben im Zeitplan.
 
 | Rolle | Token | Einsatz |
 | --- | --- | --- |
 | Grund | `ground`, `surface` | Seite und Karten |
 | Akzent | `accent` (Bordeaux) | Primär-Button, aktiver Nav-Eintrag, Gang-Bezeichnungen, Marker im Zeitplan |
 | Ort | `loc-zentral` (Blau), `loc-vorort` (Orange), `loc-logistik` (Grau) | Zeitplan-Balken, Schrittnummern, Legende |
-| Status | `status-ok`, `status-info`, `status-warn`, `status-critical` | StatusPill |
+| Bereich | `bereich-heute` (Bordeaux), `bereich-anlaesse` (Petrol), `bereich-planung` (Violett), `bereich-rezepte` (Beere), `bereich-verwaltung` (Schiefer), je `-tint` | Navigation, Reiter, Linie unter Abschnittstiteln, Strich der Kennzahlen; gesetzt mit `pl-bereich--*` auf `pl-app`, in CSS als `--bereich` |
+| Status | `status-ok` (Grün), `status-info` (Blau), `status-warn` (Gelb), `status-critical` (Rot), je `-bg`, `-ink`, `-mark` | StatusPill, Notice, KpiTile, Zeilen. `-mark` für Punkt, Strich, Balken und Zahlen ab 18 px |
+| Lagerart | `lager-tk` (Dunkelblau), `lager-kuehl` (Türkis), `lager-trocken` (Sand) | nur Chip |
 | Panel | `panel`, `panel-ink` | Die eine dunkle Zusammenfassung pro Screen |
 
 Regeln:
 
 - Pro Ansicht genau eine Farbcodierung. Im Leitstand bedeuten Blau/Orange/Bordeaux die Anlässe A/B/C – dort keine Ortsfarben gleichzeitig.
+- Farbe steht nie allein: daneben steht immer das Wort oder die Zahl.
+- Bereichsfarben sind nie Status: keine davon ist Grün, Gelb, Rot oder Hellblau.
+- Erledigt ist grün (Häkchen, Fortschritt), offen oder überfällig gelb, echter Fehler rot, zur Kenntnis blau. Was niemand tun muss, bleibt ohne Farbe.
 - Zusatzbedarf ist `status-info`, nicht `status-critical`. Rot ist für echte Fehler reserviert (Allergen-Konflikt, stornierte Lieferung).
 - Blau und Orange unterscheiden sich auch in der Helligkeit, damit sie bei Farbsehschwäche lesbar bleiben.
 
@@ -47,15 +52,15 @@ Inter Tight für alles Lesbare, IBM Plex Mono für Zahlen (tabellarische Ziffern
 
 ## Layout
 
-- Hauptnavigation oben (TopNav) mit sechs Bereichen, darunter die Seiten des Bereichs als Tabs; Inhalt mit `space-8` oben und `space-10` seitlich. Die SideNav (links, `sidenav-width` 232 px) bleibt für die Mockups.
+- Hauptnavigation oben (TopNav) mit fünf Bereichen, darunter die Seiten des Bereichs als Tabs; Inhalt mit `space-8` oben und `space-10` seitlich. Die SideNav (links, `sidenav-width` 232 px) bleibt für die Mockups.
 - Kopfzeile: Breadcrumb (`caption`), Seitentitel, rechts die Aktionen (Sekundär vor Primär).
 - Die Anmeldeseite steht ohne Navigation in `pl-auth`: Marke, eine Karte mit `shadow-card`, Fusszeile, alles mittig.
 - Schatten nur für Flächen über dem Inhalt (`shadow-overlay`: Dialog, Benutzer-Menü) und die Karte der Anmeldeseite (`shadow-card`).
 - Links im Text und in Tabellen stehen in `accent` (`pl-link`), nie im Blau des Browsers. Führt eine Tabellenzeile zu einer Seite, ist die ganze Zeile klickbar.
 - Inhalt in Karten (`radius-lg`, Rahmen `border`, keine Schatten), Abstände `space-6`, KPI-Reihen `space-4`.
 - Filter über einer Liste stehen in `pl-filter`: zuoberst die Tagesauswahl, darunter `pl-filter__zeile` mit Feldern (200 px, Suche 320 px) und weiteren Auswahlen nebeneinander. Felder nie über die ganze Breite ziehen. Am Handy je zwei Felder pro Zeile, die Tage zum Wischen.
-- Abschnitte ohne Karte beginnen mit `pl-section-title` (`group-title` 18/600, Linie in `ink`, Zähler in `pl-section-title__zahl`), mehrere untereinander in `pl-abschnitte`; darunter Zeilen `pl-todo` oder `pl-list-row`. So ist der Leitstand gebaut.
-- Zum Abhaken am Posten (Küchenpass) dienen Zeilen `pl-pass`, Häkchen 32 px; die Nebenzeile `pl-pass__lager` in Grundschrift, die Menge vorne in `b`, ein Status als StatusPill. Abgehakt wird nur über das Kästchen (Entscheid Dominik 06.12.2026, gegen versehentliches Abhaken am iPad): `pl-pass__haken` ist ein `div`, das Häkchen steht allein in `label.pl-pass__kaestchen` (Trefferfläche 56 px) und braucht ein `aria-label`; dasselbe im Kopf `pl-pass-gruppe__kopf`. `pl-pass--aktiv` hebt die zuletzt gescannte oder abgehakte Zeile hervor (Packliste der Scan-App); ein deaktiviertes Häkchen zeigt einen Stand, den der Scan setzt. Dasselbe Produkt für mehrere Anlässe steht in einer Gruppe `pl-pass-gruppe`: Kopf `pl-pass-gruppe__kopf` mit Name, Anzahl und Total (`pl-pass-gruppe__total`, Wert aus der Datenbank), optional mit Sammel-Häkchen; darunter eingerückt je Anlass eine `pl-pass`-Zeile mit dem Anlass als Name und der Menge rechts (`pl-pass__menge`). Hat eine Zeile mehrere Aktionen, stehen sie in `pl-pass__aktionen`: ab 1200 px nebeneinander, schmaler hinter dem Knopf «Mehr» (`pl-pass__mehr`) auf einer eigenen Zeile. Eine als dringend markierte Zeile trägt `pl-pass--dringend` (Strich links in `accent`) und die StatusPill `dringend`.
+- Abschnitte ohne Karte beginnen mit `pl-section-title` (`group-title` 18/600, Linie in der Bereichsfarbe, mit `--warn` oder `--critical` in der Statusfarbe, Zähler in `pl-section-title__zahl`), mehrere untereinander in `pl-abschnitte`; darunter Zeilen `pl-todo` oder `pl-list-row`. So ist der Leitstand gebaut.
+- Zum Abhaken am Posten (Küchenpass) dienen Zeilen `pl-pass`, Häkchen 32 px; die Nebenzeile `pl-pass__lager` in Grundschrift, die Menge vorne in `b`, ein Status als StatusPill. Abgehakt wird nur über das Kästchen (Entscheid Dominik 06.12.2026, gegen versehentliches Abhaken am iPad): `pl-pass__haken` ist ein `div`, das Häkchen steht allein in `label.pl-pass__kaestchen` (Trefferfläche 56 px) und braucht ein `aria-label`; dasselbe im Kopf `pl-pass-gruppe__kopf`. `pl-pass--aktiv` hebt die zuletzt gescannte oder abgehakte Zeile hervor (Packliste der Scan-App); ein deaktiviertes Häkchen zeigt einen Stand, den der Scan setzt. Dasselbe Produkt für mehrere Anlässe steht in einer Gruppe `pl-pass-gruppe`: Kopf `pl-pass-gruppe__kopf` mit Name, Anzahl und Total (`pl-pass-gruppe__total`, Wert aus der Datenbank), optional mit Sammel-Häkchen; darunter eingerückt je Anlass eine `pl-pass`-Zeile mit dem Anlass als Name und der Menge rechts (`pl-pass__menge`). Hat eine Zeile mehrere Aktionen, stehen sie in `pl-pass__aktionen`: ab 1200 px nebeneinander, schmaler hinter dem Knopf «Mehr» (`pl-pass__mehr`) auf einer eigenen Zeile. Eine als dringend markierte Zeile trägt `pl-pass--dringend` (Grund `accent-tint`, Strich links in `accent`), eine überfällige `pl-pass--warn` (Strich links in `status-warn-mark`) und die StatusPill `dringend`.
 - Stand pro Anlass (Produktionsplan): je Anlass ein aufklappbares `details.pl-details.pl-stand`; im `summary` steht `pl-stand__kopf` mit Name und Datum (`pl-stand__titel`), dem Balken `pl-anteil pl-stand__balken` (produziert `pl-pill--ok`, teilweise `pl-pill--info`, offen `pl-pill--neutral`) und den Zahlen (`pl-stand__zahlen`, darunter `pl-stand__nicht` für Zukauf, Lager, vor Ort). Aufgeklappt Gruppen mit `pl-section-title` und `pl-list-row`. Unter 720 px untereinander.
 - Schon eingeplant (Vorausplanung): `pl-geplant pl-geplant--ganz` (grün, `status-ok`) oder `pl-geplant--teil` (gelb, `status-warn`) auf `details.pl-stand` und `pl-list-row` färbt die ganze Zeile. Immer zusammen mit einer StatusPill («Eingeplant», «Teilweise eingeplant: 4 kg, offen 6 kg»), nie nur Farbe.
 - Mep-Liste (Anlass): das MEP-Sheet aus Bp Event. Kopf als `dl.pl-mep-kopf` (je `div` mit `dt`/`dd`), Hinweise `pl-mep-hinweis` (Wichtig) und `pl-mep-hinweis--notiz` (Notiz zum Anlass) mit `pl-mep-wer` (Kürzel, Zeit). Je Rubrik `h2.pl-mep-rubrik`, je Gericht `pl-mep-gericht`: links `pl-mep-gericht__seite` (Geschirr, Foto `pl-mep-gericht__foto`), rechts `pl-mep-gericht__name`, Tabelle `pl-mep-tabelle` (Häkchen vorne in `td.pl-mep-haken-spalte` mit `label.pl-mep-haken`, 44 px; Zahlen `pl-mep-zahl` mit Herleitung als `pl-sub`; mit `pl-mep-tabelle--ort` steht unter dem Stand der Lagerort als `pl-mep-ort`, im Druck auf derselben Zeile), Schreiblinien `pl-mep-linien` (Sauce, Garnitur) und `pl-mep-notiz`. Unter 720 px untereinander (nur `screen`, sonst gilt es auch für A4); im Druck kompakt: 9 pt, Kopf dreispaltig, ohne Fotos, Spaltentitel und Herleitung, eine Zeile pro Komponente, Geschirr-Spalte 28 mm.

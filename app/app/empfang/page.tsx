@@ -3,7 +3,7 @@
 // Empfang ohne Anmeldung (Entscheid Dominik 30.12.2026): QR-Code am Rollwagen oder an der Palette scannen, was fehlt antippen,
 // bestätigen. Liest und schreibt nur über empfang_lesen und empfang_melden: ein Ladungsträger, keine Preise.
 import { useEffect, useState } from "react";
-import { BILDMARKE, BILDMARKE_MONO, Brand, Button, EmptyState, Notice, Skeleton, StatusPill, TextField } from "@/lib/planer";
+import { BILDMARKE, BILDMARKE_MONO, Brand, Button, Chip, EmptyState, Notice, Skeleton, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum, formatZahl } from "@/lib/format";
@@ -92,7 +92,7 @@ export default function EmpfangSeite() {
               <h1 className="pl-h1">{e.titel}</h1>
               <p>{[e.kisten.length ? `${formatZahl(e.kisten.length)} ${e.kisten.length === 1 ? "Kiste" : "Kisten"}` : "", e.lose.length ? `${formatZahl(e.lose.length)} lose` : "", gesamtgewicht({ ...e, art: e.titel.startsWith("Palette") ? "palette" : "rollwagen" })].filter(Boolean).join(" · ")}</p>
             </header>
-            {e.empfangen_am && !geaendert ? <Notice role="status" title={`Bestätigt am ${uhrzeit(e.empfangen_am)}${e.empfangen_von ? `, ${e.empfangen_von}` : ""}`}>{fehlt.size ? "Was fehlt, ist der Küche gemeldet. Doch noch gefunden: antippen und nochmals bestätigen." : "Alles da, danke."}</Notice> : null}
+            {e.empfangen_am && !geaendert ? <Notice role="status" tone={fehlt.size ? "warn" : "ok"} title={`Bestätigt am ${uhrzeit(e.empfangen_am)}${e.empfangen_von ? `, ${e.empfangen_von}` : ""}`}>{fehlt.size ? "Was fehlt, ist der Küche gemeldet. Doch noch gefunden: antippen und nochmals bestätigen." : "Alles da, danke."}</Notice> : null}
             {fehler ? <Notice role="alert" title="Fehler">{fehler}</Notice> : null}
             {e.empfangen_am && !geaendert ? null : (
               <>
@@ -110,13 +110,13 @@ export default function EmpfangSeite() {
                     {k.inhalt.map((i) => <span key={`${i.name}-${i.einheit}`}><br />{i.name} <span className="pl-small">{inhaltText(i)}</span></span>)}
                     {fehlt.has(k.code) ? <><br /><b>fehlt</b></> : null}
                   </span>
-                  {k.lagerung ? <StatusPill status={k.lagerung === "tk" ? "info" : "ok"}>{lagerungText(k.lagerung)}</StatusPill> : null}
+                  {k.lagerung ? <Chip kind={k.lagerung === "tk" ? "tk" : "kuehl"}>{lagerungText(k.lagerung)}</Chip> : null}
                 </button>
               ))}
               {sicht.lose.map((l) => (
                 <button key={l.position} type="button" className="pl-empfang__zeile" aria-pressed={fehlt.has(l.position)} onClick={() => wechseln(l.position)}>
                   <span><b>{l.name}</b><br /><span className="pl-small">{inhaltText(l)}</span>{fehlt.has(l.position) ? <><br /><b>fehlt</b></> : null}</span>
-                  {l.tk ? <StatusPill status="info">TK</StatusPill> : null}
+                  {l.tk ? <Chip kind="tk">TK</Chip> : null}
                 </button>
               ))}
               {!sicht.kisten.length && !sicht.lose.length ? <p>{`«${suche}» ist nicht auf ${e.titel}.`}</p> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -385,7 +386,7 @@ function ProduktionslisteSaison({ umschalter }: { umschalter: ReactNode }) {
         if (!text) return leerwert(z.status, "Konservierung");
         // Codes ausgeschrieben im Tooltip und für Screenreader.
         const lang = [...z.produktion.map((c) => daten?.systemName.get(c) ?? c), z.lagerung ? `Lagerung ${z.lagerung}` : null].filter(Boolean).join(", ");
-        return <span title={lang} aria-label={lang}>{text}</span>;
+        return <span title={lang} aria-label={lang}><LagerText text={text} /></span>;
       },
     },
     { key: "haltbarkeitTage", label: <span className="pl-assumed" title={HALTBARKEIT_HINWEIS}>Haltbarkeit</span>, numeric: true, sortable: true, render: (r) => (r.haltbarkeitTage === null ? leerwert(r.status as string, "Haltbarkeit") : `${r.haltbarkeitTage} Tage`) },

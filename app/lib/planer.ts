@@ -11,7 +11,7 @@ export const { Button, Card, KpiTile, StatusPill, LocationTag, SegmentedControl,
 export const Notice = (p: PlanerTypen.NoticeProps) =>
   createElement(Planer.Notice, { ...p, detail: p.detail ?? fehlerDetail(Array.isArray(p.children) ? p.children.join("") : p.children) });
 
-export type { SideNavItem, DataTableColumn, ItemListItem, NavLink, SchnellsucheGruppe, SchnellsucheTreffer } from "../../design-system/components/index";
+export type { BereichFarbe, SideNavItem, DataTableColumn, ItemListItem, NavLink, SchnellsucheGruppe, SchnellsucheTreffer } from "../../design-system/components/index";
 
 /**
  * Bildmarke in der App: Kopie aus design-system/assets/, erzeugt durch scripts/icons.mjs. Bis GAMMA die Vektordatei liefert,

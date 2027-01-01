@@ -55,7 +55,7 @@ describe("Navigation in Bereichen", () => {
   });
 
   it("markiert den Bereich der aktuellen Seite und verlinkt auf dessen erste Seite", () => {
-    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Rezepte", href: "/rezepte/", current: true });
+    expect(hauptnav("/katalog/").find((x) => x.current)).toEqual({ label: "Rezepte", href: "/rezepte/", current: true, farbe: "rezepte" });
     expect(hauptnav("/").filter((x) => x.current).map((x) => x.label)).toEqual(["Planung"]);
     expect(hauptnav("/produktion/stand/").find((x) => x.current)?.label).toBe("Anlässe");
     expect(hauptnav("/einkauf/zutaten/").find((x) => x.current)?.label).toBe("Verwaltung");

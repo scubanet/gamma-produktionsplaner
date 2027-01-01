@@ -200,7 +200,7 @@ export function EinplanenDialog({ herkunft, komponenteId, komponente, einheit, z
       {ladefehler ? <Notice role="alert" title="Stand nicht geladen">{ladefehler} Bitte Dialog schliessen und nochmals öffnen.</Notice> : null}
       {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
       {doppelt ? <Notice role="alert" title="Schon eingeplant">{doppelt}</Notice> : null}
-      {meldung ? <Notice role="status" title="Gespeichert">{meldung}</Notice> : null}
+      {meldung ? <Notice role="status" tone="ok" title="Gespeichert">{meldung}</Notice> : null}
 
       {termine === undefined || rechnung === undefined ? (
         ladefehler ? null : <Skeleton variant="zeile" label="Menge wird gerechnet" />

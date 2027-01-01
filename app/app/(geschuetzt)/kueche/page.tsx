@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -304,7 +305,7 @@ function KuechenpassSaison({ umschalter }: { umschalter: ReactNode }) {
                           <span className="pl-pass__lager">
                             {stamm ? (
                               <>
-                                <span>{lager.konservierung}</span>
+                                <span><LagerText text={lager.konservierung} /></span>
                                 <span>{lager.haltbar}</span>
                               </>
                             ) : (

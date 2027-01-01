@@ -72,6 +72,8 @@
 .pl-app .pl-crumb a:not([class]) { color: var(--ink-muted); }
 .pl-app .pl-crumb a:not([class]):hover { color: var(--ink); }
 .pl-link { font-weight: 500; }
+/* Ein Knopf, der wie ein Link aussieht: ohne den grauen Kasten des Browsers. */
+button.pl-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; text-align: left; text-decoration: underline; cursor: pointer; }
 .pl-table .pl-link { white-space: nowrap; }
 /* Leere Meldezeile (role=status) zwischen Seitenkopf und Inhalt nimmt keinen Platz ein, bleibt aber für Screenreader im Dokument. */
 .pl-main > [role=status]:empty { height: 0; margin: calc(-1 * var(--space-6)) 0 0; }
@@ -182,6 +184,10 @@
 .pl-chip--aktiv { background: var(--accent-tint); color: var(--accent-strong); }
 .pl-chip--unbeaufsichtigt { background: var(--grid-line); color: var(--ink-muted); font-style: italic; }
 .pl-chip--haccp { background: var(--status-warn-bg); color: var(--status-warn-ink); }
+/* Lagerart (0.55): TK dunkelblau, gekühlt türkis, Economat sand. Der Text steht immer dabei. */
+.pl-chip--tk { background: var(--lager-tk-bg); color: var(--lager-tk-ink); font-weight: 600; }
+.pl-chip--kuehl { background: var(--lager-kuehl-bg); color: var(--lager-kuehl-ink); }
+.pl-chip--trocken { background: var(--lager-trocken-bg); color: var(--lager-trocken-ink); }
 
 /* RecipeGroups: Zutaten und Zubereitung */
 .pl-recipe { min-width: 0; }
@@ -390,7 +396,7 @@ label.pl-pass__haken { cursor: pointer; }
 .pl-pass__kaestchen:hover { background: var(--surface-hover); }
 .pl-pass__kaestchen:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass__kaestchen:has(input:disabled) { cursor: default; background: none; }
-.pl-pass input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
+.pl-pass input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--status-ok-mark); }
 label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .pl-pass__lager { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
@@ -421,7 +427,7 @@ label.pl-pass__haken:has(input:focus-visible) { outline: 2px solid var(--accent)
 /* Gruppe: dasselbe Produkt für mehrere Anlässe. Kopf mit Name und Total, darunter eingerückt je Anlass eine pl-pass-Zeile mit der Menge rechts. */
 .pl-pass-gruppe { margin: var(--space-4) 0; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .pl-pass-gruppe__kopf { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3); background: var(--surface-sunken); border-bottom: 1px solid var(--border); }
-.pl-pass-gruppe__kopf input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--accent); }
+.pl-pass-gruppe__kopf input[type=checkbox] { flex: none; width: 32px; height: 32px; margin: 0; accent-color: var(--status-ok-mark); }
 label.pl-pass-gruppe__kopf { cursor: pointer; }
 label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pl-pass-gruppe__total { flex: none; margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
@@ -522,9 +528,14 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 .pl-list-row[aria-current=true] { padding-left: var(--space-3); background: var(--surface-sunken); box-shadow: inset 3px 0 0 var(--accent); }
 .pl-list-row[aria-current=true] .pl-list-row__titel { font-weight: 600; }
 .pl-progress { flex: 2; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-hover); }
-.pl-progress__bar { display: block; height: 100%; background: var(--accent); }
+.pl-progress__bar { display: block; height: 100%; background: var(--status-ok-mark); }
 .pl-anteil { display: flex; gap: 2px; border-radius: var(--radius-pill); overflow: hidden; height: 12px; margin: var(--space-4) 0 var(--space-3); }
 .pl-anteil__teil { flex: 0 0 0; }
+/* Im Balken die kräftigen Töne: die hellen Flächen der Tags sind nebeneinander zu ähnlich. */
+.pl-anteil__teil.pl-pill--ok { background: var(--status-ok-mark); }
+.pl-anteil__teil.pl-pill--info { background: var(--status-info-mark); }
+.pl-anteil__teil.pl-pill--warn { background: var(--status-warn-mark); }
+.pl-anteil__teil.pl-pill--neutral { background: var(--border); }
 @media (max-width: 560px) { .pl-todo { flex-wrap: wrap; } .pl-todo__zahl { min-width: 84px; } .pl-todo__ziel { margin-left: 0; flex-basis: 100%; padding-left: 0; } }
 
 .pl-table__sort { display: inline-flex; align-items: flex-end; gap: var(--space-1); min-height: var(--control-height); padding: 0 0 10px; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
@@ -647,15 +658,15 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
 @media (prefers-reduced-motion: reduce) { :root { --motion-fast: 0ms; --motion-base: 0ms; } .pl-skel { animation: none; } }
 
 @media print {
-  .pl-nav, .pl-top, .pl-tabs, .pl-print-hide { display: none !important; }
+  .pl-nav, .pl-top, .pl-tabs, .pl-print-hide { display: none; }
   .pl-app { display: block; background: var(--surface); }
   .pl-main { padding: 0; gap: var(--space-4); }
   .pl-card { border: 0; padding: 0; }
   .pl-scroll, .pl-table-wrap { overflow: visible; }
-  .pl-table { min-width: 0 !important; }
+  .pl-table { min-width: 0; }
   .pl-table thead { display: table-header-group; }
   .pl-table tr { break-inside: avoid; }
-  .pl-print-only { display: revert !important; }
+  .pl-print-only { display: revert; }
   /* Mehrere Blätter in einem Druck (z.B. Tageslisten mehrerer Tage): jedes beginnt auf einer neuen Seite. */
   .pl-print-umbruch { break-before: page; }
   /* Rezept auf Papier: Zutaten links, Schritte rechts wie am Bildschirm (A4 ist schmaler als 760 px); eine Gruppe nicht über zwei Seiten. */
@@ -780,3 +791,80 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
   .pl-suche__meta { max-width: none; text-align: left; }
 }
 @media print { .pl-suche { display: none; } }
+
+/* Farbe (0.55). Drei Aufgaben, je eine Farbfamilie:
+   1. Bereich (bereich-*): wo bin ich. --bereich ist die Farbe des aktuellen Bereichs; pl-bereich--x auf pl-app oder einem Eintrag setzt sie.
+   2. Status (status-*): was braucht mich. Heller Grund für Text, kräftiges -mark für Punkt, Strich, Balken und grosse Zahl.
+   3. Lagerart (lager-*): wo liegt es. Nur im Chip.
+   Nur am Bildschirm: Ausdrucke bleiben, wie sie sind. */
+:root { --bereich: var(--bereich-heute); --bereich-tint: var(--bereich-heute-tint); }
+.pl-bereich--heute { --bereich: var(--bereich-heute); --bereich-tint: var(--bereich-heute-tint); }
+.pl-bereich--anlaesse { --bereich: var(--bereich-anlaesse); --bereich-tint: var(--bereich-anlaesse-tint); }
+.pl-bereich--planung { --bereich: var(--bereich-planung); --bereich-tint: var(--bereich-planung-tint); }
+.pl-bereich--rezepte { --bereich: var(--bereich-rezepte); --bereich-tint: var(--bereich-rezepte-tint); }
+.pl-bereich--verwaltung { --bereich: var(--bereich-verwaltung); --bereich-tint: var(--bereich-verwaltung-tint); }
+@media screen {
+  /* Navigation: jeder Bereich mit einem Strich in seiner Farbe, der aktuelle als ganze Fläche. Breite wie vorher, damit am iPad alles auf einer Zeile bleibt. */
+  .pl-top__nav { gap: 0 var(--space-1); }
+  .pl-top__item { padding: 0 var(--space-2); box-shadow: inset 0 -3px 0 var(--bereich); }
+  .pl-top__item:hover { color: var(--bereich); background: var(--bereich-tint); }
+  .pl-top__item[aria-current=page] { color: var(--on-bereich); background: var(--bereich); border-radius: var(--radius-md); box-shadow: none; }
+  @media (max-width: 760px) { .pl-top__item:not([aria-current=page]) { padding-left: var(--space-3); box-shadow: inset 4px 0 0 var(--bereich); } .pl-top__item[aria-current=page] { padding-left: var(--space-3); } .pl-top__nav { gap: var(--space-1); } }
+  .pl-tabs--sunken { background: var(--bereich-tint); border-bottom-color: var(--bereich); }
+  .pl-tabs--sunken .pl-tabs__item { color: var(--ink-secondary); }
+  .pl-tabs__item:hover, .pl-tabs--sunken .pl-tabs__item:hover { color: var(--bereich); }
+  .pl-tabs__item[aria-current=page], .pl-tabs--sunken .pl-tabs__item[aria-current=page] { color: var(--bereich); box-shadow: inset 0 -3px 0 var(--bereich); }
+  /* Seitenkopf und Abschnitte tragen die Farbe des Bereichs. */
+  .pl-head .pl-crumb:first-child { color: var(--bereich); font-weight: 600; }
+  .pl-section-title { border-bottom: 2px solid var(--bereich); }
+  .pl-section-title__zahl { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--bereich-tint); color: var(--bereich); font-weight: 600; }
+  .pl-table th { border-bottom-color: var(--bereich); }
+  .pl-seg__opt[aria-checked=true] { color: var(--bereich); box-shadow: var(--shadow-raised), inset 0 0 0 2px var(--bereich); }
+
+  /* Abschnitt, der Handlung verlangt: Linie und Zahl in der Statusfarbe. */
+  .pl-section-title--warn { border-bottom-color: var(--status-warn-mark); }
+  .pl-section-title--warn .pl-section-title__zahl { background: var(--status-warn-bg); color: var(--status-warn-ink); }
+  .pl-section-title--critical { border-bottom-color: var(--status-critical-mark); }
+  .pl-section-title--critical .pl-section-title__zahl { background: var(--status-critical-bg); color: var(--status-critical-ink); }
+
+  /* Status-Tag mit Punkt: auch aus Distanz und bei Farbsehschwäche als Signal erkennbar, das Wort steht daneben. */
+  .pl-pill { font-weight: 600; }
+  .pl-pill:is(.pl-pill--ok, .pl-pill--info, .pl-pill--warn, .pl-pill--critical)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: var(--radius-pill); }
+  .pl-pill--ok::before { background: var(--status-ok-mark); }
+  .pl-pill--info::before { background: var(--status-info-mark); }
+  .pl-pill--warn::before { background: var(--status-warn-mark); }
+  .pl-pill--critical::before { background: var(--status-critical-mark); }
+
+  /* Hinweis-Box: Grund, Rahmen und Strich nach Bedeutung. */
+  .pl-notice { border-left-width: 6px; }
+  .pl-notice--warn { border-left-color: var(--status-warn-mark); }
+  .pl-notice--ok { background: color-mix(in srgb, var(--status-ok-bg) 45%, var(--surface)); border-color: var(--status-ok-mark); color: var(--status-ok-ink); }
+  .pl-notice--info { background: color-mix(in srgb, var(--status-info-bg) 45%, var(--surface)); border-color: var(--status-info-mark); color: var(--status-info-ink); }
+  .pl-notice--critical { background: color-mix(in srgb, var(--status-critical-bg) 55%, var(--surface)); border-color: var(--status-critical-mark); color: var(--status-critical-ink); }
+
+  /* Kennzahl: Strich oben in der Bereichsfarbe; mit status in der Statusfarbe, dazu die Zahl. */
+  .pl-kpi:not(.pl-kpi--panel) { border-top: 3px solid var(--bereich); }
+  .pl-kpi.pl-kpi--ok { border-top-color: var(--status-ok-mark); }
+  .pl-kpi.pl-kpi--info { border-top-color: var(--status-info-mark); }
+  .pl-kpi.pl-kpi--warn { border-top-color: var(--status-warn-mark); background: color-mix(in srgb, var(--status-warn-bg) 35%, var(--surface)); }
+  .pl-kpi.pl-kpi--critical { border-top-color: var(--status-critical-mark); background: color-mix(in srgb, var(--status-critical-bg) 45%, var(--surface)); }
+  .pl-kpi--warn .pl-kpi__value { color: var(--status-warn-ink); }
+  .pl-kpi--critical .pl-kpi__value { color: var(--status-critical-ink); }
+
+  /* Leitstand: die Zahl sagt mit ihrer Farbe, ob etwas zu tun ist. */
+  .pl-todo--ok .pl-todo__zahl { color: var(--status-ok-mark); }
+  .pl-todo--info .pl-todo__zahl { color: var(--status-info-mark); }
+  .pl-todo--warn .pl-todo__zahl { color: var(--status-warn-mark); }
+  .pl-todo__ziel { color: var(--bereich); font-weight: 600; }
+  .pl-list-row[aria-current=true] { background: var(--bereich-tint); box-shadow: inset 4px 0 0 var(--bereich); }
+
+  /* Küchenpass: dringend als ganze Zeile in Farbe, überfällig mit Strich, erledigt mit grünem Strich und ruhig. */
+  .pl-pass { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .pl-pass--dringend { padding-left: var(--space-4); background: var(--accent-tint); }
+  .pl-pass--warn { padding-left: var(--space-4); box-shadow: inset 4px 0 0 var(--status-warn-mark); }
+  .pl-pass--dringend .pl-pass__rezept { background: var(--surface); }
+  .pl-pass-gruppe .pl-pass--erledigt, .pl-pass--erledigt { background: color-mix(in srgb, var(--status-ok-bg) 25%, transparent); }
+  .pl-pass-gruppe--erledigt .pl-pass-gruppe__kopf { background: color-mix(in srgb, var(--status-ok-bg) 45%, var(--surface)); }
+}
+/* Im Druck fehlen Hintergründe: helle Schrift auf Farbe würde unsichtbar. */
+@media print { .pl-pill--dringend, .pl-chip:is(.pl-chip--tk, .pl-chip--kuehl, .pl-chip--trocken) { background: none; color: var(--ink); } .pl-chip:is(.pl-chip--tk, .pl-chip--kuehl, .pl-chip--trocken) { padding: 0; font-weight: inherit; font-size: inherit; } }

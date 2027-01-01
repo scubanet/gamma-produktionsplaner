@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BILDMARKE, BILDMARKE_MONO, Button, Druckkopf, Notice, Tabs, TopNav, UserMenu } from "@/lib/planer";
-import { hauptnav, istKuechenSeite, SCANNEN, unternav } from "@/lib/navigation";
+import { bereichFarbe, hauptnav, istKuechenSeite, SCANNEN, unternav } from "@/lib/navigation";
 import { supabase } from "@/lib/supabase";
 import { sichtbar, stufeLabel } from "@/lib/stufe";
 import { useSitzung, useStufe } from "./Anmeldung";
@@ -71,7 +71,7 @@ export function Geruest({ children }: { children: ReactNode }) {
   if (sichtbar(stufe, pfad) && (pfad === "/scannen" || pfad.startsWith("/scannen/"))) return <div className="pl-root">{children}</div>;
   return (
     <PatisserieRahmen>
-    <div className="pl-app pl-app--top">
+    <div className={`pl-app pl-app--top pl-bereich--${bereichFarbe(pfad)}`}>
       {/* Auf jeder Seite: Bereiche, wer angemeldet ist, und abmelden. Nach dem Abmelden leitet <Anmeldung> zur Anmeldeseite. */}
       <TopNav
         brandSrc={BILDMARKE}

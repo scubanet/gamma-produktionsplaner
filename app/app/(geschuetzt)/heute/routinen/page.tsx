@@ -50,7 +50,7 @@ export default function Routinen() {
       </header>
 
       {fehler ? <Notice role="alert" title="Routinen nicht geladen">{fehler}</Notice> : null}
-      {meldung ? <Notice role="status" title="Gespeichert">{meldung}</Notice> : null}
+      {meldung ? <Notice role="status" tone="ok" title="Gespeichert">{meldung}</Notice> : null}
       {liste === undefined && !fehler ? <Skeleton variant="zeile" label="Routinen werden geladen" /> : null}
       {liste && !liste.length ? <EmptyState title="Noch keine Routinen" text="Erfasse z. B. die Küchenreinigung nach der Schicht." /> : null}
       {liste?.length ? (

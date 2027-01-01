@@ -141,7 +141,7 @@ export function TeilproduktionDialog({ herkunft, komponenteId, komponente, einhe
       }
     >
       {fehler ? <Notice role="alert" title="Nicht gespeichert">{fehler}</Notice> : null}
-      {meldung ? <Notice role="status" title="Gespeichert">{meldung}</Notice> : null}
+      {meldung ? <Notice role="status" tone="ok" title="Gespeichert">{meldung}</Notice> : null}
 
       {teile === undefined ? (
         <Skeleton variant="zeile" label="Teilmengen werden geladen" />

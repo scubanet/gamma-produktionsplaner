@@ -479,7 +479,7 @@ export default function Heute() {
       </span>
     );
     return (
-      <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : istDringend(z) ? "pl-pass pl-pass--dringend" : "pl-pass"} title={z.herleitung ?? undefined}>
+      <div key={z.schluessel} className={fertig ? "pl-pass pl-pass--erledigt" : istDringend(z) ? "pl-pass pl-pass--dringend" : hinweis ? "pl-pass pl-pass--warn" : "pl-pass"} title={z.herleitung ?? undefined}>
         {abhakbar(z) ? (
           <div className="pl-pass__haken">
             <label className="pl-pass__kaestchen">

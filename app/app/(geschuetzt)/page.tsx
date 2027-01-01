@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Notice, StatusPill, Skeleton } from "@/lib/planer";
 import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { supabase } from "@/lib/supabase";
+import { offenTon } from "@/lib/farbe";
 import { formatZahl, formatZeitraum } from "@/lib/format";
 import { dieseWoche, kleinanlaesseKommend, naechsterAnlass, rezepteStand, summe, wannText, wellenName, type LeitAnlass } from "@/lib/leitstand";
 import { fehlerText } from "@/lib/fehler";
@@ -141,11 +142,12 @@ export default function Leitstand() {
   };
 
   const aufgaben = [
-    { zahl: zahl(d?.offen), titel: "Komponenten ohne Systemzuteilung", text: "Ohne Zuteilung keine Haltbarkeit, keine Welle, kein Startdatum", href: "/systemzuteilung/?status=offen", ziel: darf(stufe, "planen") ? "Zuteilen" : "Ansehen", herleitung: "Komponenten mit Status offen" },
-    { zahl: zahl(hinweise), titel: "Prüfhinweise", text: "Plausibilitätsregeln rot oder gelb, sperren nichts", href: "/systemzuteilung/?hinweis=mit", ziel: "Prüfen", herleitung: "Alle Prüfhinweise der Systemzuteilung" },
-    { zahl: d ? `${formatZahl(stand.erledigt)} / ${formatZahl(stand.aufgaben)}` : zahl(undefined), titel: "Aufgaben in der Checkliste erledigt", text: "Eine Aufgabe pro Komponente und Welle", href: "/produktion/", ziel: "Produktion", herleitung: "Checkliste der Saison des nächsten Anlasses" },
-    { zahl: d ? `${formatZahl(rez.freigegeben)} / ${formatZahl(rez.rezepte)}` : zahl(undefined), titel: "Rezepte der Saison freigegeben", text: "Werte aus nicht freigegebenen Rezepten sind gestrichelt wie Annahmen", href: "/rezepte/?status=offen", ziel: "Rezepte", herleitung: "Rezepte der Komponenten im Bedarf der Saison des nächsten Anlasses" },
+    { ton: offenTon(d?.offen), zahl: zahl(d?.offen), titel: "Komponenten ohne Systemzuteilung", text: "Ohne Zuteilung keine Haltbarkeit, keine Welle, kein Startdatum", href: "/systemzuteilung/?status=offen", ziel: darf(stufe, "planen") ? "Zuteilen" : "Ansehen", herleitung: "Komponenten mit Status offen" },
+    { ton: offenTon(hinweise), zahl: zahl(hinweise), titel: "Prüfhinweise", text: "Plausibilitätsregeln rot oder gelb, sperren nichts", href: "/systemzuteilung/?hinweis=mit", ziel: "Prüfen", herleitung: "Alle Prüfhinweise der Systemzuteilung" },
+    { ton: d && stand.aufgaben ? offenTon(stand.aufgaben - stand.erledigt) : undefined, zahl: d ? `${formatZahl(stand.erledigt)} / ${formatZahl(stand.aufgaben)}` : zahl(undefined), titel: "Aufgaben in der Checkliste erledigt", text: "Eine Aufgabe pro Komponente und Welle", href: "/produktion/", ziel: "Produktion", herleitung: "Checkliste der Saison des nächsten Anlasses" },
+    { ton: d && rez.rezepte ? offenTon(rez.rezepte - rez.freigegeben) : undefined, zahl: d ? `${formatZahl(rez.freigegeben)} / ${formatZahl(rez.rezepte)}` : zahl(undefined), titel: "Rezepte der Saison freigegeben", text: "Werte aus nicht freigegebenen Rezepten sind gestrichelt wie Annahmen", href: "/rezepte/?status=offen", ziel: "Rezepte", herleitung: "Rezepte der Komponenten im Bedarf der Saison des nächsten Anlasses" },
     {
+      ton: offenTon(zutatenOffen),
       zahl: zusatz && (d || fehler) ? (zutatenOffen === null ? "–" : formatZahl(zutatenOffen)) : <Skeleton variant="zahl" />,
       titel: "Zutaten ohne Artikel",
       text: `Ohne Artikel keine Menge im Einkauf und keine Warenkosten aus dem Rezept${pat.zeigen ? "" : " (mit Patisserie gezählt)"}`,
@@ -153,7 +155,7 @@ export default function Leitstand() {
       ziel: "Zuordnen",
       herleitung: "Zutaten in den Rezepten der Saison minus verknüpfte (ohne Unterrezepte)",
     },
-    { zahl: zahl(d?.zukauf), titel: "Komponenten im Zukauf", text: "CF-Stufe 4 oder 5, gehen in den Einkauf", href: "/einkauf/", ziel: "Einkauf", herleitung: "Komponenten mit Status Zukauf" },
+    { ton: d ? ("info" as const) : undefined, zahl: zahl(d?.zukauf), titel: "Komponenten im Zukauf", text: "CF-Stufe 4 oder 5, gehen in den Einkauf", href: "/einkauf/", ziel: "Einkauf", herleitung: "Komponenten mit Status Zukauf" },
   ].filter((a) => sichtbar(stufe, a.href.split("?")[0]));
 
   return (
@@ -201,7 +203,7 @@ export default function Leitstand() {
           <section>
             <h2 className="pl-section-title">Zu erledigen</h2>
             {aufgaben.map((a) => (
-              <a key={a.titel} className="pl-todo" href={a.href}>
+              <a key={a.titel} className={a.ton ? `pl-todo pl-todo--${a.ton}` : "pl-todo"} href={a.href}>
                 <span className="pl-todo__zahl" title={`Herleitung: ${a.herleitung}`}>{a.zahl}</span>
                 <span className="pl-todo__text">
                   <span className="pl-todo__titel">{a.titel}</span>
