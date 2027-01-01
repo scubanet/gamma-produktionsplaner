@@ -20,6 +20,7 @@ export function Vollstaendigkeit({ hinweise, anlassId, kleinanlass }: { hinweise
           <strong>{g.text}</strong>
           {g.anzahl > 1 ? ` (${g.anzahl})` : ""}
           {g.beispiele.length ? `: ${g.beispiele.join("; ")}${g.weitere ? ` und ${g.weitere} weitere` : ""}` : ""}
+          {g.code === "gericht_ohne_komponenten" ? <> · <a href={`/anlaesse/fuellen/?id=${anlassId}`}>Gerichte ergänzen</a></> : null}
           {g.code === "zuteilung_offen" ? <> · <a href={zuteilung}>Systemzuteilung öffnen</a></> : null}
         </span>
       ))}
