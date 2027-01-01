@@ -1,4 +1,4 @@
-import type { SideNavItem } from "./planer";
+import type { BereichFarbe, SideNavItem } from "./planer";
 import { darf, sichtbar, type Recht, type Stufe } from "./stufe";
 
 /**
@@ -6,8 +6,9 @@ import { darf, sichtbar, type Recht, type Stufe } from "./stufe";
  * recht: Eintrag nur im Menü, wenn die Stufe dieses Recht hat; die Seite selbst bleibt erreichbar (z.B. Routinen über den Knopf auf «Heute»).
  */
 export type Bereich = { label: string; href: string; auch?: string[]; recht?: Recht };
-export type Gruppe = { label: string; bereiche: Bereich[] };
-export type NavEintrag = { label: string; href: string; current: boolean };
+/** farbe: Farbe des Bereichs im Design System (Tokens bereich-*). */
+export type Gruppe = { label: string; farbe: BereichFarbe; bereiche: Bereich[] };
+export type NavEintrag = { label: string; href: string; current: boolean; farbe?: BereichFarbe };
 
 // Fünf Bereiche nach Arbeitsweise, darunter genau eine Reihe Reiter; keine dritte Ebene mehr
 // (Vorschlag Menüstruktur, Entscheide Dominik 16.12.2026). Die Adressen der Seiten sind unverändert.
@@ -18,6 +19,7 @@ export type NavEintrag = { label: string; href: string; current: boolean };
 export const GRUPPEN: Gruppe[] = [
   {
     label: "Heute",
+    farbe: "heute",
     bereiche: [
       { label: "Heute", href: "/heute/" },
       { label: "Küchenpass", href: "/kueche/" },
@@ -30,6 +32,7 @@ export const GRUPPEN: Gruppe[] = [
   },
   {
     label: "Anlässe",
+    farbe: "anlaesse",
     bereiche: [
       { label: "Anlässe", href: "/anlaesse/" },
       { label: "Offerten", href: "/offerten/" },
@@ -39,6 +42,7 @@ export const GRUPPEN: Gruppe[] = [
   },
   {
     label: "Planung",
+    farbe: "planung",
     bereiche: [
       { label: "Leitstand", href: "/" },
       { label: "Produktion", href: "/produktion/" },
@@ -50,9 +54,10 @@ export const GRUPPEN: Gruppe[] = [
       { label: "Rentabilität", href: "/rentabilitaet/" },
     ],
   },
-  { label: "Rezepte", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Gerichte", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
+  { label: "Rezepte", farbe: "rezepte", bereiche: [{ label: "Rezepte", href: "/rezepte/" }, { label: "Gerichte", href: "/katalog/" }, { label: "Systemzuteilung", href: "/systemzuteilung/" }] },
   {
     label: "Verwaltung",
+    farbe: "verwaltung",
     bereiche: [
       { label: "Stammdaten", href: "/stammdaten/" },
       { label: "Lieferanten", href: "/einkauf/lieferanten/" },
@@ -121,8 +126,11 @@ export function navEintraege(pfad: string): SideNavItem[] {
 export function hauptnav(pfad: string, stufe?: Stufe): NavEintrag[] {
   // Gesucht wird in allen Bereichen: eine Seite, die im Menü der Stufe fehlt (Routinen für die Küche), markiert trotzdem ihren Bereich nicht falsch.
   const g = bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.gruppe;
-  return gruppenFuer(stufe).map((x) => ({ label: x.label, href: x.bereiche[0].href, current: x.label === g?.label }));
+  return gruppenFuer(stufe).map((x) => ({ label: x.label, href: x.bereiche[0].href, current: x.label === g?.label, farbe: x.farbe }));
 }
+
+/** Farbe des Bereichs, zu dem eine Seite gehört; ohne Bereich (z.B. Etikett nachschlagen) die Vorgabe Bordeaux. */
+export const bereichFarbe = (pfad: string): BereichFarbe => bereichVon(ohneSchraegstrich(pfad), GRUPPEN)?.gruppe.farbe ?? "heute";
 
 /** Reiter des aktuellen Bereichs; leer, wenn die Stufe im Bereich nur eine Seite sieht. */
 export function unternav(pfad: string, stufe?: Stufe): NavEintrag[] {

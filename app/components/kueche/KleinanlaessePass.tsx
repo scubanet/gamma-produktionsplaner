@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -257,7 +258,7 @@ export function KleinanlaessePass({ umschalter, fest }: { umschalter: ReactNode;
                         <span className="pl-pass__text">
                           <span className="pl-pass__name">{z.komponente}</span>
                           <span className="pl-pass__lager">
-                            <span>{passKonservierung(zuteilung)}</span>
+                            <span><LagerText text={passKonservierung(zuteilung)} /></span>
                             <span>{passt ? anlassHaltbar(z) : "haltbar bis …"}</span>
                           </span>
                           {art ? (

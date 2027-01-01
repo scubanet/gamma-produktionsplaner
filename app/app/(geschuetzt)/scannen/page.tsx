@@ -1,5 +1,6 @@
 "use client";
 
+import { tonVon } from "@/lib/farbe";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -765,7 +766,7 @@ export default function Scannen() {
           </div>
           <div className="pl-actions"><Button onClick={() => setAnsicht("scan")}>Zurück zum Scannen</Button></div>
         </header>
-        {ergebnis ? <Notice role="status" title={ergebnis.meldung} /> : null}
+        {ergebnis ? <Notice role="status" tone={tonVon(ergebnis.farbe)} title={ergebnis.meldung} /> : null}
         {loeschListe.length ? (
           <>
             <Card title="Pro Produkt" meta={`${etikettenText(loeschListe.length)} vorgemerkt`}>
@@ -829,7 +830,7 @@ export default function Scannen() {
           <div className="pl-actions"><Button variant="primary" onClick={() => setAnsicht("scan")}>Scannen</Button></div>
         </header>
         {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
-        {ergebnis ? <Notice role="status" title={ergebnis.meldung} /> : null}
+        {ergebnis ? <Notice role="status" tone={tonVon(ergebnis.farbe)} title={ergebnis.meldung} /> : null}
         <div className="pl-list-row">
           <span className="pl-lead pl-mono">{fortschrittText(st)}</span>
           <span className="pl-progress" role="progressbar" aria-label="Rückschub erledigt" aria-valuemin={0} aria-valuemax={st.positionen} aria-valuenow={st.erledigt}>
@@ -907,8 +908,8 @@ export default function Scannen() {
           <div className="pl-actions"><Button onClick={zumScannen}>Scannen</Button></div>
         </header>
         {fehler ? <Notice role="alert" title="Nicht geladen">{fehler}</Notice> : null}
-        {wartet ? <Notice role="alert" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
-        {ergebnis ? <Notice role="status" title={ergebnis.meldung}>{ergebnis.hinweise?.map((h) => h.text).join(" ") || null}</Notice> : null}
+        {wartet ? <Notice role="alert" tone="warn" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
+        {ergebnis ? <Notice role="status" tone={tonVon(ergebnis.farbe)} title={ergebnis.meldung}>{ergebnis.hinweise?.map((h) => h.text).join(" ") || null}</Notice> : null}
 
         <div className="pl-list-row" title={fortschritt?.herleitung ?? undefined}>
           <span className="pl-lead pl-mono">{fortschrittText(fortschritt)}</span>
@@ -1035,7 +1036,7 @@ export default function Scannen() {
           </div>
           <div className="pl-actions"><Button onClick={() => setAnsicht("scan")}>Zurück zum Scannen</Button></div>
         </header>
-        {wartet ? <Notice role="alert" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
+        {wartet ? <Notice role="alert" tone="warn" title={wartet}>Die Stufe lässt sich erst abschliessen, wenn alles gesendet ist. <span className="pl-actions"><Button onClick={() => void senden()}>Jetzt senden</Button></span></Notice> : null}
         {offen.some((s) => s.fehler) ? (
           <Card title="Scans mit Fehler" meta="Die Datenbank hat sie nicht gebucht. Beutel aus der Kiste nehmen oder mit Netz nochmals scannen, dann den Scan hier verwerfen.">
             <DataTable

@@ -1,5 +1,6 @@
 "use client";
 
+import { tonVon } from "@/lib/farbe";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from "@/lib/planer";
@@ -376,6 +377,7 @@ function Seite() {
               {ergebnis ? (
                 <Notice
                   role={ergebnis.farbe === "rot" ? "alert" : "status"}
+                  tone={tonVon(ergebnis.farbe)}
                   title={<><StatusPill status={farbePill(ergebnis.farbe)}>{ergebnis.farbe === "gruen" ? "ok" : ergebnis.farbe === "gelb" ? "Achtung" : "nicht gebucht"}</StatusPill> {ergebnis.meldung}</>}
                   items={ergebnis.hinweise?.map((h) => h.text)}
                 >

@@ -57,7 +57,7 @@ export function ZuDrucken({ aktiv, onMeldung }: { aktiv: boolean; onMeldung: (te
   const sicht = alle ? liste : liste.slice(0, KURZ);
   return (
     <section className="pl-print-hide" aria-label="Zu drucken">
-      <h2 className="pl-section-title">Zu drucken · {formatZahl(liste.length)} {liste.length === 1 ? "Etikett" : "Etiketten"}</h2>
+      <h2 className="pl-section-title pl-section-title--warn">Zu drucken<span className="pl-section-title__zahl">{formatZahl(liste.length)} {liste.length === 1 ? "Etikett" : "Etiketten"}</span></h2>
       {sicht.map((z) => (
         <div key={z.druckauftrag_id} className="pl-list-row">
           <span className="pl-list-row__titel">

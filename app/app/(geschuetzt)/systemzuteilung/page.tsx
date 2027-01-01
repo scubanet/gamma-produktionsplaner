@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -229,7 +230,7 @@ export default function Systemzuteilung() {
       ),
     },
     { key: "produktion", label: "Produktion", render: (r) => (r.produktion as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Produktion") },
-    { key: "lagerung", label: "Lagerung" },
+    { key: "lagerung", label: "Lagerung", render: (r) => <LagerText text={r.lagerung as string} /> },
     { key: "regeneration", label: "Regeneration", render: (r) => (r.regeneration as string[]).join(", ") || leerAnzeige(r.zeile as Zuteilung, "Regeneration") },
     { key: "cf_stufe", label: "CF", numeric: true, render: (r) => (r.cf_stufe === null ? leerAnzeige(r.zeile as Zuteilung, "CF") : String(r.cf_stufe)) },
     {

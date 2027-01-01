@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +101,7 @@ export default function Lager() {
         </button>
       ),
     },
-    { key: "lagerung", label: "Lagerung", render: (r) => (r.lagerung as string | null) ?? "[Lagerung]" },
+    { key: "lagerung", label: "Lagerung", render: (r) => <LagerText text={(r.lagerung as string | null) ?? "[Lagerung]"} /> },
     { key: "lagerort", label: "Lagerort", render: (r) => (r.lagerort as string | null) ?? <span className="pl-muted">kein Lagerort</span> },
     { key: "beutel", label: "Beutel", numeric: true, render: (r) => formatZahl(r.beutel as number) },
     { key: "menge", label: "Menge", numeric: true, render: (r) => formatMengeLesbar(r.menge as number, r.einheit as string) },
@@ -179,8 +180,8 @@ export default function Lager() {
       <div className="pl-grid-4">
         <KpiTile label="Beutel im Lager" value={daten ? formatZahl(kpi.beutel) : warten} detail="verfügbar, ohne abgelaufene" />
         <KpiTile label="Produkte mit Bestand" value={daten ? formatZahl(kpi.produkte) : warten} />
-        <KpiTile label="Läuft bald ab" value={daten ? formatZahl(kpi.bald) : warten} detail={`Produkte mit einem Beutel, der in höchstens ${BALD_TAGE} Tagen abläuft`} />
-        <KpiTile label="Abgelaufen" value={daten ? formatZahl(kpi.abgelaufen) : warten} detail="Beutel im Lager nach dem Verbrauchsdatum; zählen nicht zum Bestand" />
+        <KpiTile label="Läuft bald ab" status={daten && kpi.bald > 0 ? "warn" : undefined} value={daten ? formatZahl(kpi.bald) : warten} detail={`Produkte mit einem Beutel, der in höchstens ${BALD_TAGE} Tagen abläuft`} />
+        <KpiTile label="Abgelaufen" status={daten && kpi.abgelaufen > 0 ? "critical" : undefined} value={daten ? formatZahl(kpi.abgelaufen) : warten} detail="Beutel im Lager nach dem Verbrauchsdatum; zählen nicht zum Bestand" />
       </div>
 
       <div className="pl-grid-4 pl-print-hide">
@@ -405,7 +406,7 @@ function EinlagernDialog({ bedarf, onClose, onErstellt }: { bedarf: LagerBedarf[
       {fehler ? <Notice role="alert" title="Nicht eingelagert">{fehler}</Notice> : null}
       {ergebnis ? (
         <>
-          <Notice role="status" title={`${formatZahl(ergebnis.anzahl)} Beutel im Lager angelegt`}>
+          <Notice role="status" tone="ok" title={`${formatZahl(ergebnis.anzahl)} Beutel im Lager angelegt`}>
             Produziert am {formatDatum(ergebnis.produziert_am)}, verbrauchen bis {formatDatum(ergebnis.verbrauchen_bis)}. Die Etiketten stehen in den Druckaufträgen.
           </Notice>
           <div>

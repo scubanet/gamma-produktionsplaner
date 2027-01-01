@@ -101,7 +101,7 @@ export default function Besetzung() {
 
       <Checkbox label="Samstag und Sonntag zeigen (Wochenendeinsatz)" checked={mitWochenende} onChange={(e) => setMitWochenende(haken(e))} />
       {fehler ? <Notice role="alert" title="Nicht gespeichert oder nicht geladen">{fehler}</Notice> : null}
-      {meldung ? <Notice role="status" title="Übernommen">{meldung}</Notice> : null}
+      {meldung ? <Notice role="status" tone="ok" title="Übernommen">{meldung}</Notice> : null}
       {leute === undefined && !fehler ? <Skeleton variant="zeile" label="Besetzung wird geladen" /> : null}
       {leute && !leute.length ? <EmptyState title="Noch niemand erfasst" text="Erfasse die Leute der Produktion mit ihren üblichen Zeiten." /> : null}
 

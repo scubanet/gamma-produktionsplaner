@@ -1,4 +1,5 @@
 import { Button, Notice } from "@/lib/planer";
+import { tonVon } from "@/lib/farbe";
 import { fehltText, inhaltText, type PackAntwort } from "@/lib/packen-ohne-scan";
 
 /** Antwort auf «Gepackt»: was in welche Kiste gehört, was fehlt, und «Rückgängig». */
@@ -8,6 +9,7 @@ export default function GepacktHinweis({ antwort, arbeitet, onZurueck }: { antwo
     <div className="pl-stack">
       <Notice
         role={antwort.farbe === "rot" ? "alert" : "status"}
+        tone={tonVon(antwort.farbe)}
         title={antwort.meldung}
         items={[...(antwort.kisten ?? []).map(inhaltText), ...(antwort.fehlt ?? []).map(fehltText)]}
       />

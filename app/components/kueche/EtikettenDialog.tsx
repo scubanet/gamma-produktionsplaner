@@ -220,7 +220,7 @@ export function EtikettenDialog({ herkunft, komponenteId, komponente, einheit, g
 
       {ergebnis ? (
         <>
-          <Notice role="status" title={`${formatZahl(ergebnis.anzahl)} Beutel im Lager angelegt`}>
+          <Notice role="status" tone="ok" title={`${formatZahl(ergebnis.anzahl)} Beutel im Lager angelegt`}>
             {ergebnis.koch ? `Koch ${ergebnis.koch}. ` : ""}Produziert am {formatDatum(ergebnis.produziert_am)}, verbrauchen bis {formatDatum(ergebnis.verbrauchen_bis)}. Die Etiketten stehen in den
             Druckaufträgen; gedruckt wird, sobald der Drucker angeschlossen ist.
           </Notice>

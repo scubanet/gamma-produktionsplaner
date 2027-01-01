@@ -12,3 +12,5 @@ Kennzeichnet den Zustand einer Zeile oder eines Anlasses in einem Wort oder eine
 | `dringend` | von Hand vorgezogen, zuerst erledigen; kein Fehler | Dringend (Heute) |
 
 Regel: Fehlendes Personal oder Gerät ist **kein** Fehler – es gibt den Freelancer-Pool und Miete. Zusatzbedarf ist immer `info`, nie `critical`.
+
+Vor dem Wort steht am Bildschirm ein Punkt in `status-*-mark` (nicht bei `neutral` und `dringend`), damit der Status aus Distanz auffällt.

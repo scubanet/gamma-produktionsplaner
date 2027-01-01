@@ -32,7 +32,7 @@ export function EmpfangMeldungen({ aktiv }: { aktiv: boolean }) {
   if (!aktiv || (!liste.length && !fehler)) return null;
   return (
     <section className="pl-print-hide" aria-label="Beim Empfang gemeldet">
-      <h2 className="pl-section-title">Beim Empfang fehlt</h2>
+      <h2 className="pl-section-title pl-section-title--critical">Beim Empfang fehlt{liste.length ? <span className="pl-section-title__zahl">{liste.length}</span> : null}</h2>
       {fehler ? <Notice role="alert" title="Meldungen vom Empfang">{fehler}</Notice> : null}
       {liste.map((z) => (
         <div key={z.id} className="pl-list-row">

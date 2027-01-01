@@ -12,7 +12,8 @@ export interface EmptyStateProps { title: ReactNode; text?: ReactNode; actionLab
 export interface UserMenuProps { name?: string; email?: string; signOutLabel?: string; onSignOut: () => void; }
 export interface ButtonProps { variant?: 'primary' | 'secondary' | 'dashed'; icon?: IconName; href?: string; ariaLabel?: string; type?: 'button' | 'submit'; disabled?: boolean; onClick?: () => void; /** Ohne Text nur das Icon; dann ist ariaLabel Pflicht. */ children?: ReactNode; }
 export interface CardProps { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; tone?: 'default' | 'panel'; children?: ReactNode; }
-export interface KpiTileProps { label: ReactNode; value: ReactNode; detail?: ReactNode; tone?: 'default' | 'panel'; }
+/** status: färbt Zahl und Strich, wenn die Kennzahl Handlung verlangt (z.B. abgelaufen). */
+export interface KpiTileProps { status?: 'ok' | 'info' | 'warn' | 'critical'; label: ReactNode; value: ReactNode; detail?: ReactNode; tone?: 'default' | 'panel'; }
 export interface StatusPillProps { status?: 'ok' | 'info' | 'warn' | 'critical' | 'neutral' | 'dringend'; children: ReactNode; }
 export interface LocationTagProps { location?: 'zentral' | 'vorort' | 'logistik'; children?: ReactNode; }
 export interface SegmentedControlProps { label: string; options: { value: string; label: ReactNode }[]; value?: string; defaultValue?: string; onChange?: (value: string) => void; }
@@ -22,7 +23,7 @@ export interface DialogProps { open: boolean; title: ReactNode; meta?: ReactNode
 export interface FieldsetProps { legend: ReactNode; hint?: ReactNode; children?: ReactNode; }
 export interface ItemListItem { id: string; label: ReactNode; sub?: ReactNode; }
 export interface ItemListProps { label: string; groups: { title?: ReactNode; items: ItemListItem[] }[]; value?: string; onSelect?: (id: string) => void; }
-export interface ChipProps { kind?: 'neutral' | 'temp' | 'aktiv' | 'unbeaufsichtigt' | 'haccp'; children: ReactNode; }
+export interface ChipProps { kind?: 'neutral' | 'temp' | 'aktiv' | 'unbeaufsichtigt' | 'haccp' | 'tk' | 'kuehl' | 'trocken'; children: ReactNode; }
 export interface RecipeIngredient { id: string; name: ReactNode; amount: ReactNode; pct?: ReactNode; note?: ReactNode; base?: boolean; assumed?: boolean; }
 export interface RecipeStep { id: string; text: ReactNode; assumed?: boolean; chips?: ReactNode[]; }
 export interface RecipeGroupsProps { groups: { id?: string; title?: ReactNode; ingredients: RecipeIngredient[]; steps: RecipeStep[] }[]; pctLabel?: string; }
@@ -33,12 +34,15 @@ export interface TimelineBar { label: string; from: number; to: number; location
 export interface TimelineProps { start: number; end: number; step?: number; marker?: number; lanes: { name: string; bars: TimelineBar[] }[]; }
 export interface SideNavItem { label: string; href?: string; current?: boolean; disabled?: boolean; }
 export interface SideNavProps { product?: string; company?: string; items: SideNavItem[]; }
-export interface NavLink { label: string; href: string; current?: boolean; }
+/** farbe: Farbe des Bereichs (Tokens bereich-*), nur in der TopNav. */
+export type BereichFarbe = 'heute' | 'anlaesse' | 'planung' | 'rezepte' | 'verwaltung';
+export interface NavLink { label: string; href: string; current?: boolean; farbe?: BereichFarbe; }
 export interface BrandProps { size?: 'sm' | 'lg'; src?: string; mono?: boolean; href?: string; company?: string; product?: string | null; }
 export interface TopNavProps { company?: string; brandSrc?: string; brandMono?: boolean; items: NavLink[]; actions?: ReactNode; }
 export interface TabsProps { label: string; items: NavLink[]; tone?: 'default' | 'sunken'; }
 export interface DetailPanelProps { title: ReactNode; itemKey?: string; meta?: ReactNode; label?: string; actions?: ReactNode; onClose?: () => void; children?: ReactNode; }
-export interface NoticeProps { title?: ReactNode; detail?: string; role?: 'alert' | 'status'; items?: ReactNode[]; children?: ReactNode; }
+/** tone: ok = gelungen, info = zur Kenntnis, warn = bitte prüfen, critical = Fehler. Vorgabe: critical bei role="alert", sonst warn. */
+export interface NoticeProps { tone?: 'ok' | 'info' | 'warn' | 'critical'; title?: ReactNode; detail?: string; role?: 'alert' | 'status'; items?: ReactNode[]; children?: ReactNode; }
 
 export declare const Button: (p: ButtonProps) => JSX.Element;
 export declare const Card: (p: CardProps) => JSX.Element;

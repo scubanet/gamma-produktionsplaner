@@ -82,7 +82,7 @@ export default function InventurAbschluss({ inventur, stand, zukauf, wartend, ad
     <div className="pl-stack">
       {fehler ? <Notice role="alert" title="Nicht gebucht">{fehler}</Notice> : null}
       {wartend ? <Notice role="alert" title={`${anz(wartend, "Eingabe ist", "Eingaben sind")} noch nicht gesendet`}>Gebucht werden kann, sobald dieses Gerät Netz hat und alles gesendet ist.</Notice> : null}
-      <Notice role="status" title={anz(a.stimmt, "Position stimmt", "Positionen stimmen")} items={[
+      <Notice role="status" tone="ok" title={anz(a.stimmt, "Position stimmt", "Positionen stimmen")} items={[
         ...(a.nichtGezaehlt.length ? [`Nicht gezählt: ${anz(a.nichtGezaehlt.length, "Position", "Positionen")} mit ${formatZahl(summe(a.nichtGezaehlt, "soll"))} Beuteln. Das bleibt im Bestand, wie es ist.`] : []),
         ...(zukauf ? [`Zukauf und Rohware: ${anz(zukauf, "Eintrag", "Einträge")}. Sie kommen auf die Inventarliste; einen Bestand führt der Planer dafür nicht.`] : []),
       ]} />
@@ -103,7 +103,7 @@ export default function InventurAbschluss({ inventur, stand, zukauf, wartend, ad
           <Button variant="primary" disabled={laeuft || nichts || wartend > 0} onClick={() => setFrage("buchen")}>Inventur buchen</Button>
           <Button disabled={laeuft} onClick={() => setFrage("verwerfen")}>Inventur verwerfen</Button>
         </div>
-      ) : <Notice role="status" title="Buchen macht ein Admin">Alles Gezählte ist gespeichert.</Notice>}
+      ) : <Notice role="status" tone="info" title="Buchen macht ein Admin">Alles Gezählte ist gespeichert.</Notice>}
       <Dialog
         open={frage !== null}
         id="inventur-frage"

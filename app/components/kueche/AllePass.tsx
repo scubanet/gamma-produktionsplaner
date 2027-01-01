@@ -1,5 +1,6 @@
 "use client";
 
+import { LagerText } from "@/components/LagerText";
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ausgeblendet, ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -325,7 +326,7 @@ export function AllePass({ umschalter, l }: { umschalter: ReactNode; l: AlleLade
                         <span className="pl-pass__text">
                           <span className="pl-pass__name">{z.komponente}</span>
                           <span className="pl-pass__lager">
-                            <span>{lagerung}</span>
+                            <span><LagerText text={lagerung} /></span>
                             <span title={z.quelle === "lager" ? (z.z.herleitung ?? undefined) : undefined}>{haltbar}</span>
                           </span>
                           <span>
