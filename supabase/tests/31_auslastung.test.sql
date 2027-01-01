@@ -79,7 +79,8 @@ select is((select kg || '/' || kg_max || '/' || produkte from produktion_richtwe
 -- Leute: am 28.02. (10 kg) und 01.03. (130 kg) je 1 Person → 140 kg ÷ 2 = 70 kg, 2 Produkte ÷ 2 = 1 Produkt pro Person.
 -- Team 2 bis 4. Der Richtwert ist jetzt 70 kg und 1 Produkt, darum liegen die Produkte auf einzelnen Tagen: Suppe 225 kg am 13. und 12.,
 -- Gemüse 40 kg am 11., Fleisch 100 kg (eingeplant) am 14. Leute: 40 kg = 0.6, 1 Produkt = 1 → 1.0 → festes Team 2; 225 ÷ 70 = 3.2 → 4; 100 ÷ 70 = 1.4 → 2.
-update team_rahmen set fest = 2, hoechstens = 4;
+-- Die Prüfdatenbank hat die Struktur von live, aber keine Zeilen
+insert into team_rahmen (fest, hoechstens) values (2, 4) on conflict (id) do update set fest = 2, hoechstens = 4;
 insert into mitarbeiter (id, name, posten) values ('00000000-0000-4000-e310-000000000701', 'Test Person', 'Küche');
 insert into besetzung (tag, mitarbeiter_id, beginn, ende, pause_min) values
   ('2030-02-28', '00000000-0000-4000-e310-000000000701', '08:00', '18:00', 60), ('2030-03-01', '00000000-0000-4000-e310-000000000701', '08:00', '18:00', 60);
