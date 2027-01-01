@@ -158,6 +158,7 @@ Entscheide Dominik, 20. und 21.11.2026. Migration 44 (Stufe «Scannen») ist am 
 | 20270101191000 altes_haekchen_ohne_beutel | Häkchen auf einer Welle ohne Beutel gilt noch 7 Tage (Annahme), danach fehlt die Menge in `vorausplanung` wieder. Test 30 |
 | 20270101192000 service_ort | `service.ort` (leer = Ort des Anlasses); `lieferung_auswahl` und `lieferung_oeffnen` trennen danach. Test 30 |
 | 20270101193000 auslastung | Siehe «Auslastung, Foodwaste und Rezeptprüfung». Test 31 |
+| 20270101200000 wer_wie_viel_zaehlt | `mitarbeiter.zaehlt`: Leitung zählt nicht, Stellvertretung halb; Summe der Besetzung und Leute pro Tag rechnen damit. Test 31 |
 | 23 rezept_planung | Tabelle `gebinde` (IFCO-Box), `rezept` mit Gebinde, Verpackung, Füllmenge und Service-Aufwand, `schritt` mit Rüstzeit und Menge pro Durchgang, `rezept_speichern` nimmt die neuen Felder |
 
 Die Versionen in der Datenbank entsprechen den Dateinamen. Migration 20 wurde nicht mit `supabase db push` eingespielt und trägt darum einen Zeitstempel (`20261110185525`); die Datei heisst seit dem 14.11.2026 gleich. Neue Migrationen immer mit `supabase db push` einspielen, sonst passen Datei und Datenbank nicht zusammen.
@@ -310,7 +311,7 @@ Engpass der Küche ist das Kühlen (Dominik 01.01.2027). Die Views mit `_heute` 
 - **Kühlen:** `kuehlgeraet` (kg und Minuten pro Ladung, Stunden pro Tag, `annahme`), `produkt.kuehlweg` oder Regel in `produkt_kuehlung` (HF, Past. und SV → Eiswasser; SF → heiss bis gefroren, kalt Verarbeitetes nur frosten; FNG, NTG, ÜNG → kühlen). `kuehl_stunden(weg, kg)` = kg ÷ Leistung aller Geräte.
 - **Vorschlag:** `produktion_vorschlag` nimmt die offenen Mengen aus `lager_deckung` (nach Lager und Eingeplantem), fasst pro Produkt zusammen, was die Haltbarkeit erlaubt, und legt es auf den letzten möglichen Werktag. Früher nur, wenn dort Kühlen, kg oder Anzahl Produkte über der Grenze liegen. Was an einem Tag nicht kalt wird, wird geteilt. Patisserie bleibt am letzten Tag, zählt aber beim Kühlen.
 - **Grenzen:** `produktion_richtwert` = Median der 10 stärksten Tage der letzten 90 Tage aus den Beuteln, ohne Patisserie und ohne «nicht produziert».
-- **Leute:** `leute_leistung` = Beutel ÷ eingetragene Besetzung; `team_rahmen` = festes Team und Höchstzahl. `produktion_auslastung` rundet auf und hält die Zahl dazwischen; `leute_noetig` bleibt ungerundet sichtbar.
+- **Leute:** `leute_leistung` = Beutel ÷ eingetragene Besetzung; `team_rahmen` = festes Team und Höchstzahl. `produktion_auslastung` rundet auf und hält die Zahl dazwischen; `leute_noetig` bleibt ungerundet sichtbar. `mitarbeiter.zaehlt` (0 bis 1) sagt, wie viel eine Person als Arbeitskraft zählt; `besetzung_tag_summe.kraefte` und die Stunden rechnen damit. `team_rahmen` sind Köpfe ohne Personen, die nicht zählen; für halbe Kräfte kommt der fehlende Teil zu `leute_noetig` dazu.
 - **Foodwaste:** `lager_frei` verteilt Lager und Eingeplantes auf den Bedarf (erstes Event zuerst, zuerst ablaufende Ware zuerst); übrig bleibt, was bis zum Ablauf niemand braucht.
 - **Qualität:** `rezept_pruefung` nennt zu jedem noch zu produzierenden Produkt den Stand des Rezepts und wann es zuletzt gemacht wurde.
 

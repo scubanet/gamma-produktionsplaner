@@ -10,7 +10,7 @@
 -- 14.03.: 225 + 80 + 100 = 405 kg, 3 Produkte, Blastfreezer 80 %, Eiswasser 225 von 360 = 62.5 %
 -- 13.03.: 225 + 40 = 265 kg, Blastfreezer 40 %, Eiswasser 62.5 %
 begin;
-select plan(32);
+select plan(35);
 
 insert into auth.users (id) values ('00000000-0000-4000-e310-0000000000ff');
 -- Der Test sieht nur seine eigenen Daten: andere gibt es in der Prüfdatenbank nicht, die Kühlgeräte ersetzt er.
@@ -88,6 +88,19 @@ select is((select kg_pro_person || '/' || produkte_pro_person || '/' || tage fro
 select is((select string_agg(to_char(tag, 'DD.') || leute || '/' || leute_noetig, ', ' order by tag) from a where kg > 0), '11.2/1.0, 12.4/3.2, 13.4/3.2, 14.2/1.4', 'Leute pro Tag');
 update team_rahmen set hoechstens = 3;
 select is((select min(leute) || ' bis ' || max(leute) from a), '2 bis 3', 'Nie weniger als das feste Team, nie mehr als höchstens');
+
+-- Wer wie viel zählt: dazu am 01.03. eine Leitung (zählt nicht) und eine Stellvertretung (50 %), je 9 h.
+-- Arbeitstage 1 + (1 + 0 + 0.5) = 2.5 → 140 ÷ 2.5 = 56 kg, 2 ÷ 2.5 = 0.8 Produkte pro Person.
+-- Stunden 01.03.: 9 + 0 + 4.5 = 13.5 h = 810 min, 2 Personen. Nötig + 0.5 für die Stellvertretung:
+-- 11.: 1 ÷ 0.8 + 0.5 = 1.75 → 1.8; 12. und 13.: 225 ÷ 56 + 0.5 = 4.5; 14.: 100 ÷ 56 + 0.5 = 2.3. Höchstens 6.
+update team_rahmen set hoechstens = 6;
+insert into mitarbeiter (id, name, posten, zaehlt) values
+  ('00000000-0000-4000-e310-000000000702', 'Test Leitung', 'Küche', 0), ('00000000-0000-4000-e310-000000000703', 'Test Stellvertretung', 'Küche', 0.5);
+insert into besetzung (tag, mitarbeiter_id, beginn, ende, pause_min) values
+  ('2030-03-01', '00000000-0000-4000-e310-000000000702', '08:00', '18:00', 60), ('2030-03-01', '00000000-0000-4000-e310-000000000703', '08:00', '18:00', 60);
+select is((select personen || '/' || arbeit_min || '/' || trim_scale(kraefte) from besetzung_tag_summe where tag = '2030-03-01' and posten = 'Küche'), '2/810/1.5', 'Besetzung: Leitung zählt nicht, Stellvertretung halb');
+select is((select kg_pro_person || '/' || produkte_pro_person from leute_leistung('2030-03-04')), '56.0/0.80', 'Leistung pro ganze Arbeitskraft');
+select is((select string_agg(to_char(tag, 'DD.') || leute || '/' || leute_noetig, ', ' order by tag) from a where kg > 0), '11.2/1.8, 12.5/4.5, 13.5/4.5, 14.3/2.3', 'Leute mit Zuschlag für die halbe Kraft');
 
 -- Qualität
 select is((select stand from rezept_pruefung('2030-03-04') where produkt = 'Test Suppe'), 'ohne_rezept', 'Kein Rezept');

@@ -5222,6 +5222,7 @@ export type Database = {
           pause_min: number
           posten: string
           reihenfolge: number
+          zaehlt: number
         }
         ComputedFields: never
         Insert: {
@@ -5235,6 +5236,7 @@ export type Database = {
           pause_min?: number
           posten?: string
           reihenfolge?: number
+          zaehlt?: number
         }
         Update: {
           aktiv?: boolean
@@ -5247,6 +5249,7 @@ export type Database = {
           pause_min?: number
           posten?: string
           reihenfolge?: number
+          zaehlt?: number
         }
         Relationships: []
       }
@@ -9912,6 +9915,7 @@ export type Database = {
           posten: string | null
           reihenfolge: number | null
           tag: string | null
+          zaehlt: number | null
         }
         ComputedFields: never
         Relationships: [
@@ -9928,6 +9932,7 @@ export type Database = {
         Row: {
           arbeit_min: number | null
           herleitung: string | null
+          kraefte: number | null
           personen: number | null
           posten: string | null
           tag: string | null

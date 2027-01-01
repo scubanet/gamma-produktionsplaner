@@ -47,7 +47,7 @@ export function Kapazitaet({ geraete, team, planen, onGespeichert }: { geraete: 
       meta="Gestrichelt = Annahme. Mit gemessenen Werten ersetzen, dann stimmen die Tage genauer."
       actions={planen && team ? <Button onClick={() => setT({ fest: String(team.fest), hoechstens: String(team.hoechstens), fehler: null })}>Team ändern</Button> : undefined}
     >
-      <p className="pl-small">Team Küche: {team ? `${team.fest} fest, höchstens ${team.hoechstens}` : "[Anzahl]"}.</p>
+      <p className="pl-small">Team Küche: {team ? `${team.fest} fest, höchstens ${team.hoechstens}` : "[Anzahl]"}. Wer nicht oder nur teilweise zählt, steht bei der Besetzung an der Person.</p>
       <DataTable
         columns={([
           { key: "name", label: "Kühlen mit" },
