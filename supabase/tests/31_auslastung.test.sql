@@ -10,7 +10,7 @@
 -- 14.03.: 225 + 80 + 100 = 405 kg, 3 Produkte, Blastfreezer 80 %, Eiswasser 225 von 360 = 62.5 %
 -- 13.03.: 225 + 40 = 265 kg, Blastfreezer 40 %, Eiswasser 62.5 %
 begin;
-select plan(27);
+select plan(31);
 
 insert into auth.users (id) values ('00000000-0000-4000-e310-0000000000ff');
 -- Der Test sieht nur seine eigenen Daten: andere gibt es in der Prüfdatenbank nicht, die Kühlgeräte ersetzt er.
@@ -33,7 +33,10 @@ insert into menuelinie_gericht (id, menuelinie_id, gang, bezeichnung, anteil, re
 insert into menuelinie_komponente (linie_gericht_id, komponente_id, bezeichnung, menge_pro_gast, einheit, reihenfolge)
   select '00000000-0000-4000-e310-000000000301', ('00000000-0000-4000-e310-00000000001' || n)::uuid, 'Test', m, 'g', n from (values (1, 4500), (2, 800), (3, 400), (4, 1000)) x(n, m);
 
-select is((select string_agg(kuehlweg, ',' order by produkt_id) from produkt_kuehlung where produkt_id::text like '%-e310-%'), 'eiswasser,blast_frosten,blast_frosten,keiner', 'Kühlweg nach Regel');
+select is((select string_agg(kuehlweg, ',' order by produkt_id) from produkt_kuehlung where produkt_id::text like '%-e310-%'), 'eiswasser,blast_kuehlen_frosten,blast_kuehlen_frosten,keiner', 'Kühlweg nach Regel; Schockfrosten ohne Rezept: heiss bis gefroren');
+select is(round(kuehl_stunden('blast_kuehlen_frosten', 50), 3), 1.500, '50 kg heiss bis gefroren = 0.5 + 1 Stunde');
+-- Fleisch und Gemüse kommen kalt in den Blastfreezer
+update produkt set kuehlweg = 'blast_frosten' where id in ('00000000-0000-4000-e310-000000000022', '00000000-0000-4000-e310-000000000023');
 select is(round(kuehl_stunden('eiswasser', 360), 3), 3.000, '360 kg Eiswasser = 2 Durchgänge = 3 Stunden');
 select is(round(kuehl_stunden('blast_kuehlen', 50), 3), 0.500, '50 kg kühlen = halbe Stunde');
 
@@ -73,9 +76,21 @@ select is((select bedarf_kg || '/' || aus_lager_kg || '/' || eingeplant_kg || '/
 -- Richtwert: zwei Tage, 10 und 130 kg → Median 70, stärkster Tag 130
 select is((select kg || '/' || kg_max || '/' || produkte from produktion_richtwert('2030-03-04')), '70/130/1', 'Richtwert aus den eigenen Beuteln');
 
+-- Leute: am 28.02. (10 kg) und 01.03. (130 kg) je 1 Person → 140 kg ÷ 2 = 70 kg, 2 Produkte ÷ 2 = 1 Produkt pro Person.
+-- Team 2 bis 4. Der Richtwert ist jetzt 70 kg und 1 Produkt, darum liegen die Produkte auf einzelnen Tagen: Suppe 225 kg am 13. und 12.,
+-- Gemüse 40 kg am 11., Fleisch 100 kg (eingeplant) am 14. Leute: 40 kg = 0.6, 1 Produkt = 1 → 1.0 → festes Team 2; 225 ÷ 70 = 3.2 → 4; 100 ÷ 70 = 1.4 → 2.
+update team_rahmen set fest = 2, hoechstens = 4;
+insert into mitarbeiter (id, name, posten) values ('00000000-0000-4000-e310-000000000701', 'Test Person', 'Küche');
+insert into besetzung (tag, mitarbeiter_id, beginn, ende, pause_min) values
+  ('2030-02-28', '00000000-0000-4000-e310-000000000701', '08:00', '18:00', 60), ('2030-03-01', '00000000-0000-4000-e310-000000000701', '08:00', '18:00', 60);
+select is((select kg_pro_person || '/' || produkte_pro_person || '/' || tage from leute_leistung('2030-03-04')), '70.0/1.00/2', 'Leistung pro Person aus Beuteln und Besetzung');
+select is((select string_agg(to_char(tag, 'DD.') || leute || '/' || leute_noetig, ', ' order by tag) from a where kg > 0), '11.2/1.0, 12.4/3.2, 13.4/3.2, 14.2/1.4', 'Leute pro Tag');
+update team_rahmen set hoechstens = 3;
+select is((select min(leute) || ' bis ' || max(leute) from a), '2 bis 3', 'Nie weniger als das feste Team, nie mehr als höchstens');
+
 -- Qualität
 select is((select stand from rezept_pruefung('2030-03-04') where produkt = 'Test Suppe'), 'ohne_rezept', 'Kein Rezept');
-insert into rezept (id, slug, typ, name) values ('00000000-0000-4000-e310-000000000601', 'test-auslastung-suppe', 'gericht', 'Test Suppe');
+insert into rezept (id, slug, typ, name, basis_portionen) values ('00000000-0000-4000-e310-000000000601', 'test-auslastung-suppe', 'gericht', 'Test Suppe', 10);
 update komponente set rezept_id = '00000000-0000-4000-e310-000000000601' where id = '00000000-0000-4000-e310-000000000011';
 select is((select stand from rezept_pruefung('2030-03-04') where produkt = 'Test Suppe'), 'neu', 'Entwurf und nie produziert');
 update rezept set status = 'geprueft' where id = '00000000-0000-4000-e310-000000000601';

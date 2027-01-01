@@ -15,24 +15,24 @@ create table public.kuehlgeraet (
   kg_kuehlen numeric check (kg_kuehlen > 0),
   min_kuehlen integer not null default 90 check (min_kuehlen > 0),
   kg_frosten numeric check (kg_frosten > 0),
-  min_frosten integer not null default 240 check (min_frosten > 0),
-  stunden_pro_tag numeric not null default 9 check (stunden_pro_tag > 0 and stunden_pro_tag <= 24),
+  min_frosten integer not null default 90 check (min_frosten > 0),
+  stunden_pro_tag numeric not null default 7.5 check (stunden_pro_tag > 0 and stunden_pro_tag <= 24),
   annahme boolean not null default true,
   herleitung text,
   reihenfolge integer not null default 0
 );
-comment on table public.kuehlgeraet is 'Womit heisse Ware in Hünenberg kalt wird. kg pro Durchgang, Minuten pro Durchgang, Betriebsstunden pro Tag. kg leer = [Menge]: dieser Weg begrenzt dann noch nichts.';
+comment on table public.kuehlgeraet is 'Womit heisse Ware in Hünenberg kalt wird. kühlen = heiss auf 5 °C, frosten = kalt auf gefroren. kg pro Durchgang, Minuten pro Durchgang, Betriebsstunden pro Tag. kg leer = [Menge]: dieser Weg begrenzt dann noch nichts.';
 alter table public.kuehlgeraet enable row level security;
 create policy lesen on public.kuehlgeraet for select to authenticated using (true);
 create policy aendern on public.kuehlgeraet for update to authenticated using ((select ist_planer())) with check ((select ist_planer()));
 revoke all on public.kuehlgeraet from anon;
 grant select, update on public.kuehlgeraet to authenticated;
 insert into public.kuehlgeraet (code, name, weg, kg_kuehlen, kg_frosten, stunden_pro_tag, annahme, herleitung, reihenfolge) values
-  ('blast_klein', 'Kleiner Blastfreezer', 'blast', 100, 85, 9, true, '10 × GN 2/1 (Dominik 01.01.2027) × 10 kg gekühlt bzw. 8.5 kg gefrostet pro GN 2/1 (Annahme nach Herstellerangaben)', 1),
-  ('blast_gross', 'Grosser Blastfreezer', 'blast', 200, 170, 9, true, 'ein Hordenwagen GN 2/1 (Dominik 01.01.2027), 20 Einschübe angenommen × 10 kg gekühlt bzw. 8.5 kg gefrostet (Annahme nach Herstellerangaben)', 2),
+  ('blast_klein', 'Kleiner Blastfreezer', 'blast', 100, 85, 7.5, true, '10 × GN 2/1, je etwa 90 Minuten von heiss auf 5 °C und von kalt auf gefroren (Dominik 01.01.2027). Annahmen: 10 kg gekühlt bzw. 8.5 kg gefrostet pro GN 2/1 (Herstellerangaben), 5 Ladungen pro Tag (7.5 Stunden, erste Ladung gegen 10 Uhr)', 1),
+  ('blast_gross', 'Grosser Blastfreezer', 'blast', 200, 170, 7.5, true, 'ein Hordenwagen GN 2/1, je etwa 90 Minuten von heiss auf 5 °C und von kalt auf gefroren (Dominik 01.01.2027). Annahmen: 20 Einschübe, 10 kg gekühlt bzw. 8.5 kg gefrostet pro GN 2/1 (Herstellerangaben), 5 Ladungen pro Tag (7.5 Stunden, erste Ladung gegen 10 Uhr)', 2),
   ('eiswasser', '2 Tonnen mit Eiswasser', 'eiswasser', 180, null, 3, false, '2 Tonnen kühlen 180 l in Beuteln zu 2 bis 2.5 l in 90 Minuten (gemessen mit Kartoffel-Lauch-Suppe am 30.12.2026), höchstens 2 Durchgänge pro Tag (Dominik 01.01.2027): 360 l', 3);
 
-alter table public.produkt add column if not exists kuehlweg text check (kuehlweg in ('blast_kuehlen', 'blast_frosten', 'eiswasser', 'keiner'));
+alter table public.produkt add column if not exists kuehlweg text check (kuehlweg in ('blast_kuehlen', 'blast_frosten', 'blast_kuehlen_frosten', 'eiswasser', 'keiner'));
 comment on column public.produkt.kuehlweg is 'Wie das Produkt kalt wird, von Hand gesetzt. Leer = Regel aus Systemzuteilung und Rezept (View produkt_kuehlung).';
 
 create view public.produkt_kuehlung with (security_invoker = true) as
@@ -62,7 +62,9 @@ left join kalt c on c.rezept_id = k.rezept_id
 cross join lateral (
   select x.weg, x.grund from (values
     (1, k.produktion && array['HF', 'Past.'], 'eiswasser', 'Hot-Fill oder Pasteurisieren im Beutel, in Eiswasser gekühlt'),
-    (2, k.produktion && array['SF'], 'blast_frosten', 'Schockfrosten'),
+    -- Ohne Rezept gilt der längere Weg: lieber zu viel Kühlzeit rechnen als zu wenig
+    (2, k.produktion && array['SF'] and (h.rezept_id is not null or k.rezept_id is null), 'blast_kuehlen_frosten', 'Schockfrosten: zuerst von heiss auf 5 °C, dann gefroren'),
+    (2, k.produktion && array['SF'], 'blast_frosten', 'Schockfrosten, kalt verarbeitet'),
     (3, k.produktion && array['SV'], 'eiswasser', 'Sous-vide im Beutel, in Eiswasser gekühlt'),
     (4, k.produktion && array['FNG', 'NTG', 'ÜNG'], 'blast_kuehlen', 'gegart und gedeckt gekühlt'),
     (5, h.rezept_id is not null and c.rezept_id is not null, 'blast_kuehlen', 'Rezept erhitzt und kühlt danach'),
@@ -70,7 +72,7 @@ cross join lateral (
   ) x(nr, gilt, weg, grund)
   where x.gilt order by x.nr limit 1
 ) r;
-comment on view public.produkt_kuehlung is 'Kühlweg pro Produkt: blast_kuehlen, blast_frosten, eiswasser oder keiner. Von Hand gesetzt (produkt.kuehlweg) oder nach Regel, dann annahme = true.';
+comment on view public.produkt_kuehlung is 'Kühlweg pro Produkt: blast_kuehlen, blast_frosten, blast_kuehlen_frosten (heiss bis gefroren), eiswasser oder keiner. Von Hand gesetzt (produkt.kuehlweg) oder nach Regel, dann annahme = true.';
 
 -- 2. Vorschlag ---------------------------------------------------------------------------------------------------------------------
 create function public.produktion_richtwert(p_heute date)
@@ -102,6 +104,7 @@ as $$
   select case p_weg
     when 'blast_kuehlen' then (select p_kg / nullif(sum(g.kg_kuehlen * 60 / g.min_kuehlen), 0) from kuehlgeraet g where g.weg = 'blast')
     when 'blast_frosten' then (select p_kg / nullif(sum(g.kg_frosten * 60 / g.min_frosten), 0) from kuehlgeraet g where g.weg = 'blast')
+    when 'blast_kuehlen_frosten' then (select p_kg / nullif(sum(g.kg_kuehlen * 60 / g.min_kuehlen), 0) + p_kg / nullif(sum(g.kg_frosten * 60 / g.min_frosten), 0) from kuehlgeraet g where g.weg = 'blast')
     when 'eiswasser' then (select p_kg / nullif(sum(g.kg_kuehlen * 60 / g.min_kuehlen), 0) from kuehlgeraet g where g.weg = 'eiswasser')
     else 0 end
 $$;
@@ -265,11 +268,50 @@ end
 $$;
 comment on function public.produktion_vorschlag(date, date) is 'Fehlende Mengen (lager_deckung) zu Durchgängen zusammengefasst und auf Werktage verteilt: letzter möglicher Tag (frisch), früher nur, wenn dort Kühlen, kg oder Anzahl Produkte über der Grenze liegen und die Haltbarkeit es erlaubt. p_ab: erster planbarer Tag.';
 
+-- Leute: wie viel eine Person an einem Tag schafft, gemessen an den Tagen mit eingetragener Besetzung.
+create table public.team_rahmen (
+  id boolean primary key default true check (id),
+  fest integer not null check (fest > 0),
+  hoechstens integer not null,
+  herleitung text,
+  check (hoechstens >= fest)
+);
+comment on table public.team_rahmen is 'Küche Hünenberg: festes Team und wie weit es mit Freelancern wächst. Eine Zeile.';
+alter table public.team_rahmen enable row level security;
+create policy lesen on public.team_rahmen for select to authenticated using (true);
+create policy aendern on public.team_rahmen for update to authenticated using ((select ist_planer())) with check ((select ist_planer()));
+revoke all on public.team_rahmen from anon;
+grant select, update on public.team_rahmen to authenticated;
+insert into public.team_rahmen (fest, hoechstens, herleitung) values (6, 12, 'fixes Team von 6 Personen, aufstocken bis 12 (Dominik 01.01.2027)');
+
+create function public.leute_leistung(p_heute date)
+returns table(kg_pro_person numeric, produkte_pro_person numeric, tage integer, herleitung text)
+language sql stable
+set search_path = public
+as $$
+  with t as (
+    select c.produziert_am as tag, count(distinct c.produkt_id)::numeric as n, coalesce(sum(e.menge) filter (where e.einheit in ('kg', 'l')), 0) as kg
+    from lagereinheit e join charge c on c.id = e.charge_id
+    where c.produziert_am between p_heute - 90 and p_heute
+      and not exists (select 1 from lagerbewegung b where b.lagereinheit_id = e.id and b.grund = 'nicht produziert')
+      and not exists (select 1 from komponente k where k.produkt_id = c.produkt_id and k.posten = 'Patisserie')
+    group by c.produziert_am
+  ), x as (
+    select sum(t.kg) as kg, sum(t.n) as n, sum(b.personen)::numeric as p, count(*)::integer as tage
+    from t join besetzung_tag_summe b on b.tag = t.tag and b.posten = 'Küche'
+    where t.kg > 0
+  )
+  select nullif(round(x.kg / x.p, 1), 0), nullif(round(x.n / x.p, 2), 0), x.tage,
+         round(x.kg) || ' kg in ' || x.n || ' Produkten, geteilt durch ' || x.p || ' Arbeitstage an ' || x.tage || ' Tagen mit eingetragener Besetzung (letzte 90 Tage)'
+  from x
+$$;
+comment on function public.leute_leistung(date) is 'kg und Produkte pro Person und Tag, gemessen: etikettierte Beutel geteilt durch die eingetragene Besetzung (Küche). Packen und Vorbereiten stecken mit drin.';
+
 -- 3. Auslastung --------------------------------------------------------------------------------------------------------------------
 create function public.produktion_auslastung(p_heute date, p_ab date default null)
 returns table(tag date, produkte integer, produkte_eingeplant integer, produkte_grenze numeric, kg numeric, kg_eingeplant numeric, kg_grenze numeric,
               blast_kg numeric, blast_stunden numeric, blast_grenze numeric, eis_kg numeric, eis_grenze numeric,
-              patisserie_produkte integer, auslastung_pct integer, engpass text, stand text, herleitung text)
+              patisserie_produkte integer, auslastung_pct integer, engpass text, stand text, leute integer, leute_noetig numeric, leute_eingeteilt integer, herleitung text)
 language sql stable
 set search_path = public
 as $$
@@ -298,16 +340,25 @@ as $$
       where x.anteil is not null order by x.anteil desc limit 1
     ) m on true
   )
+  , l as (select * from leute_leistung(p_heute)), tr as (select * from team_rahmen limit 1)
   select a.tag, a.n, a.n_fest, a.g_n, round(a.kg, 1), round(a.kg_fest, 1), a.g_kg,
          round(a.b_kg, 1), round(a.b_std, 1), a.blast, round(a.e_kg, 1), round(a.eis / nullif(kuehl_stunden('eiswasser', 1), 0), 0), a.n_pat,
          round(a.anteil * 100)::integer, a.art,
          case when a.anteil is null then 'ohne_grenze' when a.anteil <= 0.8 then 'luft' when a.anteil <= 1 then 'voll' else 'darueber' end,
+         least(greatest(ceil(p.noetig)::integer, tr.fest), tr.hoechstens), round(p.noetig, 1), be.personen,
          concat_ws('; ',
            'Blastfreezer: ' || trim_scale(round(a.b_kg, 1)) || ' kg belegen ' || trim_scale(round(a.b_std, 1)) || ' von ' || trim_scale(a.blast) || ' Stunden (Annahmen siehe Kühlgeräte), mit Patisserie',
            case when a.e_kg > 0 then 'Eiswasser: ' || trim_scale(round(a.e_kg, 1)) || ' kg' || case when a.eis is null then ', Leistung [Menge]' else ' von höchstens ' || trim_scale(round(a.eis / nullif(kuehl_stunden('eiswasser', 1), 0), 0)) || ' kg' end end,
            'Küche: ' || trim_scale(round(a.kg, 1)) || ' kg in ' || a.n || ' Produkten, davon eingeplant ' || trim_scale(round(a.kg_fest, 1)) || ' kg in ' || a.n_fest,
-           'Richtwert ' || coalesce(a.g_kg::text, '[kg]') || ' kg und ' || coalesce(a.g_n::text, '[Anzahl]') || ' Produkte = Median der 10 stärksten Tage der letzten 90 Tage (stärkster Tag ' || coalesce(a.kg_max::text, '–') || ' kg, ' || coalesce(a.produkte_max::text, '–') || ' Produkte)')
-  from a order by a.tag
+           'Richtwert ' || coalesce(a.g_kg::text, '[kg]') || ' kg und ' || coalesce(a.g_n::text, '[Anzahl]') || ' Produkte = Median der 10 stärksten Tage der letzten 90 Tage (stärkster Tag ' || coalesce(a.kg_max::text, '–') || ' kg, ' || coalesce(a.produkte_max::text, '–') || ' Produkte)',
+           'Leute: ' || coalesce(trim_scale(round(p.noetig, 1))::text, '[Anzahl]') || ' nötig (das Grössere aus kg ÷ ' || coalesce(l.kg_pro_person::text, '[kg]') || ' und Produkte ÷ ' || coalesce(l.produkte_pro_person::text, '[Anzahl]')
+             || ' pro Person), gerundet und zwischen ' || tr.fest || ' und ' || tr.hoechstens || ' gehalten; Grundlage: ' || coalesce(l.herleitung, 'noch keine Besetzung eingetragen'))
+  from a
+  left join l on true
+  left join tr on true
+  left join lateral (select greatest(a.kg / l.kg_pro_person, a.n / l.produkte_pro_person) as noetig) p on true
+  left join besetzung_tag_summe be on be.tag = a.tag and be.posten = 'Küche'
+  order by a.tag
 $$;
 comment on function public.produktion_auslastung(date, date) is 'Pro Produktionstag Eingeplantes und Vorschlag zusammen gegen die Grenzen: Blastfreezer, Eiswasser, kg und Anzahl Produkte. engpass = was zuerst voll ist.';
 

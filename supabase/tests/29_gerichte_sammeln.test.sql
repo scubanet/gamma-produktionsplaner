@@ -8,6 +8,7 @@ select plan(22);
 insert into auth.users (id) values ('00000000-0000-4000-e290-0000000000ff'), ('00000000-0000-4000-e290-0000000000fe');
 insert into app_planer (user_id) values ('00000000-0000-4000-e290-0000000000ff');
 insert into kategorie (code, reihenfolge) values ('Test', 9999);
+insert into pruefregel (code, farbe, text) values ('gericht_ohne_komponenten', 'gelb', 'Gericht ohne Komponenten') on conflict do nothing;
 insert into kollektion (id, name) values ('00000000-0000-4000-e290-000000000001', 'Test Kollektion Sammeln');
 insert into komponente (id, kollektion_id, kategorie, quelle_zeile, name) values
   ('00000000-0000-4000-e290-000000000011', '00000000-0000-4000-e290-000000000001', 'Test', 1, 'Test Brioche'),
