@@ -6,7 +6,7 @@
 --   Jus 2 × 1 l, üblicher Ort A: nur in B 1 gezählt → unvollständig, bleibt
 --   Zukauf: Öl 3 × 5 + 1.2 = 16.2 l × CHF 4.50 = 72.90; Mehl 2.5 Sack ohne Artikel → kein Preis
 begin;
-select plan(32);
+select plan(33);
 
 insert into auth.users (id) values ('00000000-0000-4000-b230-000000000001'), ('00000000-0000-4000-b230-000000000002');
 insert into app_admin (user_id) values ('00000000-0000-4000-b230-000000000001');
@@ -92,6 +92,7 @@ select is(inventur_groesse_korrigieren(pg_temp.inv(), pg_temp.p(5), 'kg', 300, 0
 select is(pg_temp.st(5), 'stimmt/2/2/0/0', 'Die Zählung geht mit der neuen Grösse mit');
 select is((select trim_scale(menge) || '/' || trim_scale(preis) || '/' || trim_scale(wert) from inventur_liste where bezeichnung = 'Test Öl'), '16.2/4.5/72.9', 'Öl: 3 × 5 + 1.2 l zu CHF 4.50, doppelt gesendet zählt einmal');
 select is((select orte from inventur_liste where bezeichnung = 'Test Öl'), 'Test Ort A: 15, Test Ort B: 1.2', 'Öl: Menge pro Ort');
+select is((select herleitung from inventur_liste where bezeichnung = 'Test Öl'), '16.2 l × CHF 4.50', 'Öl: Herleitung ohne Herkunft in Klammern');
 
 create temp table ergebnis on commit drop as select pg_temp.inv() as id, inventur_buchen(pg_temp.inv()) as a;
 select is((select a from ergebnis), '{"zurueck": 1, "fehlt": 2, "abgelaufen": 1, "ohne_etikett": 1}'::jsonb, 'Buchen meldet, was sich geändert hat');
