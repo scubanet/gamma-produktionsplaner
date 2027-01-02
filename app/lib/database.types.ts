@@ -12456,6 +12456,22 @@ export type Database = {
         }
         Relationships: []
       }
+      lager_zukauf: {
+        Row: {
+          artikel_id: string | null
+          einheit: string | null
+          gebucht: boolean | null
+          gezaehlt_am: string | null
+          id: string | null
+          lagerort: string | null
+          lagerort_id: string | null
+          lieferant: string | null
+          menge: number | null
+          produkt: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       lagerproduktion_liste: {
         Row: {
           bemerkung: string | null
