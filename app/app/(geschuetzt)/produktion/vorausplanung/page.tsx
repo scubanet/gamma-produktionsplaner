@@ -6,8 +6,8 @@
 // (produktion_termin) an wie in «Heute», Stand und Küchenpass.
 import { PatisserieHinweis, usePatisserie } from "@/components/Patisserie";
 import { ohnePatisserie } from "@/lib/patisserie";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill } from "@/lib/planer";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Button, EmptyState, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
 import { merken, useGemerkt } from "@/lib/zwischenspeicher";
 import { alleSeiten } from "@/lib/seiten";
@@ -19,12 +19,21 @@ import { darf } from "@/lib/stufe";
 import { EinplanenDialog } from "@/components/kueche/EinplanenDialog";
 import type { TeilHerkunft } from "@/lib/teilproduktion";
 import {
-  anlassOptionen, bedarfSchluessel, bedarfTitel, einplanbar, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, geplantKlasse, geplantNach, gerichteKurz,
-  gerichteNach, gerichteVon, knappText, nachProdukt, produktSchluessel, produkteFuer, tagText, zaehlen, zustandText,
-  type Auswahl, type Geplant, type VorausBedarf, type VorausGeplant, type VorausGericht, type VorausProdukt,
+  anlassOptionen, bedarfSchluessel, bedarfTitel, einplanbar, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, geplantKlasse, geplantNach, gerichteGesucht, gerichteKurz,
+  gerichteNach, gerichteVon, knappText, nachProdukt, produktSchluessel, produkteFuer, SORTIERUNGEN, sortierungLesen, tagText, vorausSortieren, vorausSuchen, zaehlen, zustandText,
+  type Auswahl, type Geplant, type Sortierung, type VorausBedarf, type VorausGeplant, type VorausGericht, type VorausProdukt,
 } from "@/lib/vorausplanung";
 
 const anlassAusAdresse = () => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("anlass"));
+
+const SORTIERUNG_SPEICHER = "gamma.vorausplanung.sortierung";
+const sortierungGemerkt = (): Sortierung => {
+  try {
+    return sortierungLesen(window.localStorage.getItem(SORTIERUNG_SPEICHER));
+  } catch {
+    return "dringend";
+  }
+};
 
 type Daten = { produkte: VorausProdukt[]; bedarfe: VorausBedarf[]; gerichte: Map<string, string[]>; geplant: Geplant };
 
@@ -124,6 +133,13 @@ export default function Vorausplanung() {
   // Aus der Kontrolle: ?anlass=… zeigt alle Produkte dieses Anlasses
   const [auswahl, setAuswahl] = useState<Auswahl>(() => (anlassAusAdresse() ? "alle" : "jetzt"));
   const [anlassId, setAnlassId] = useState(() => anlassAusAdresse() ?? "");
+  // Gesucht wird in allen Auswahlen, sonst fehlt ein Produkt, das gerade «Später» oder «Gedeckt» ist. Während der Suche
+  // gilt deshalb eine eigene Auswahl (Vorgabe «Alle»); ohne Suchtext ist wieder die vorherige da.
+  const [suche, setSuche] = useState("");
+  const [suchAuswahl, setSuchAuswahl] = useState<Auswahl>("alle");
+  const gesucht = useDeferredValue(suche).trim();
+  const gilt = gesucht ? suchAuswahl : auswahl;
+  const [sortierung, setSortierung] = useState<Sortierung>(sortierungGemerkt);
   const [offen, setOffen] = useState<Set<string>>(new Set());
   const heute = heuteSchweiz();
   const planen = darf(useStufe(), "planen");
@@ -169,17 +185,26 @@ export default function Vorausplanung() {
   const produkte = useMemo(() => ohnePatisserie(daten?.produkte ?? [], pat.zeigen, (p) => pat.produkt(p.produkt_id)), [daten, pat]);
   const bedarfListe = useMemo(() => ohnePatisserie(daten?.bedarfe ?? [], pat.zeigen, (b) => pat.produkt(b.produkt_id)), [daten, pat]);
   const bedarfe = useMemo(() => nachProdukt(bedarfListe), [bedarfListe]);
-  const zahlen = useMemo(() => zaehlen(produkte), [produkte]);
   const anlaesse = useMemo(() => anlassOptionen(bedarfListe), [bedarfListe]);
-  const liste = useMemo(() => (daten ? produkteFuer(produkte, auswahl, anlassId, bedarfe) : []), [daten, produkte, auswahl, anlassId, bedarfe]);
+  const suchenIn = useCallback(
+    (ps: VorausProdukt[], nach: Map<string, VorausBedarf[]>) =>
+      vorausSuchen(ps, gesucht, (p) => gerichteVon((nach.get(produktSchluessel(p)) ?? []).filter((b) => !anlassId || b.anlass_id === anlassId), daten?.gerichte ?? new Map())),
+    [gesucht, anlassId, daten],
+  );
+  const zahlen = useMemo(() => zaehlen(gesucht ? suchenIn(produkteFuer(produkte, "alle", anlassId, bedarfe), bedarfe) : produkte), [gesucht, suchenIn, produkte, anlassId, bedarfe]);
+  const liste = useMemo(
+    () => (daten ? vorausSortieren(suchenIn(produkteFuer(produkte, gilt, anlassId, bedarfe), bedarfe), sortierung) : []),
+    [daten, produkte, gilt, anlassId, bedarfe, suchenIn, sortierung],
+  );
   const farben = useMemo(() => {
     const staende = liste.map((p) => daten?.geplant.produkt(p)?.produkt_stand);
     return { ganz: staende.filter((s) => s === "eingeplant").length, teil: staende.filter((s) => s === "teilweise").length };
   }, [liste, daten]);
-  const weg = useMemo(
-    () => (daten && !pat.zeigen ? produkteFuer(daten.produkte, auswahl, anlassId, nachProdukt(daten.bedarfe)).length - liste.length : 0),
-    [daten, pat.zeigen, auswahl, anlassId, liste],
-  );
+  const weg = useMemo(() => {
+    if (!daten || pat.zeigen) return 0;
+    const alle = nachProdukt(daten.bedarfe);
+    return suchenIn(produkteFuer(daten.produkte, gilt, anlassId, alle), alle).length - liste.length;
+  }, [daten, pat.zeigen, gilt, anlassId, liste, suchenIn]);
 
   return (
     <>
@@ -201,26 +226,67 @@ export default function Vorausplanung() {
         frühestens und bis wann es spätestens produziert werden muss. «Jetzt produzierbar» hält bis zum Anlass, auch wenn er erst in Wochen ist.
       </p>
 
-      <div className="pl-actions pl-print-hide">
+      <div className="pl-filter pl-print-hide">
         <SegmentedControl
           label="Auswahl"
-          value={auswahl}
-          onChange={(v) => setAuswahl(v as Auswahl)}
+          value={gilt}
+          onChange={(v) => (gesucht ? setSuchAuswahl : setAuswahl)(v as Auswahl)}
           options={[
             { value: "jetzt", label: `Jetzt produzierbar (${zahlen.jetzt})` },
             { value: "spaeter", label: `Später (${zahlen.spaeter})` },
             { value: "gedeckt", label: `Gedeckt (${zahlen.gedeckt})` },
-            { value: "alle", label: "Alle" },
+            { value: "alle", label: gesucht ? `Alle (${zahlen.alle})` : "Alle" },
           ]}
         />
-        <Select label="Anlass" value={anlassId} onChange={setAnlassId} options={[{ value: "", label: "Alle Anlässe" }, ...anlaesse]} />
+        <div className="pl-filter__zeile">
+          <TextField
+            id="voraus-suche"
+            type="search"
+            label="Produkt suchen"
+            value={suche}
+            onChange={(e) => {
+              const text = (e as { target: HTMLInputElement }).target.value;
+              setSuche(text);
+              if (!text.trim()) setSuchAuswahl("alle");
+            }}
+            placeholder="Name, Kategorie oder Gericht"
+          />
+          <Select id="voraus-anlass" label="Anlass" value={anlassId} onChange={setAnlassId} options={[{ value: "", label: "Alle Anlässe" }, ...anlaesse]} />
+          <Select
+            id="voraus-sortierung"
+            label="Sortieren nach"
+            value={sortierung}
+            onChange={(v) => {
+              const w = sortierungLesen(v);
+              setSortierung(w);
+              try {
+                window.localStorage.setItem(SORTIERUNG_SPEICHER, w);
+              } catch {
+                // Ohne Speicher gilt die Wahl bis zum Neuladen.
+              }
+            }}
+            options={SORTIERUNGEN}
+          />
+        </div>
       </div>
 
       <PatisserieHinweis anzahl={weg} was={["Produkt", "Produkte"]} />
       {fehler ? <Notice role="alert" title="Vorausplanung nicht geladen">{fehler}</Notice> : null}
       {zielFehler ? <Notice role="alert" title="Einplanen nicht möglich">{zielFehler}</Notice> : null}
       {!daten && !fehler ? <Skeleton variant="zeile" rows={8} label="Vorausplanung wird gerechnet" /> : null}
-      {daten && !liste.length ? (
+      {daten && !liste.length && gesucht ? (
+        <EmptyState
+          title={`Nichts gefunden für «${gesucht}»`}
+          text="Gesucht wird in Name, Produktnummer, Kategorie und Gericht. Lagerware, Zukauf und was erst vor Ort entsteht, stehen nicht in der Vorausplanung."
+          actionLabel="Suche und Filter zurücksetzen"
+          onAction={() => {
+            setSuche("");
+            setSuchAuswahl("alle");
+            setAnlassId("");
+          }}
+        />
+      ) : null}
+      {daten && !liste.length && !gesucht ? (
         <EmptyState
           title={auswahl === "jetzt" ? "Heute ist nichts vorauszuproduzieren" : "Keine Produkte in dieser Auswahl"}
           text="Sobald ein bestätigter Anlass Produkte braucht, die nicht im Lager sind, stehen sie hier."
@@ -238,7 +304,7 @@ export default function Vorausplanung() {
         const k = produktSchluessel(p);
         const g = daten!.geplant.produkt(p);
         const zeilen = (bedarfe.get(k) ?? []).filter((b) => !anlassId || b.anlass_id === anlassId);
-        const gerichte = gerichteVon(zeilen, daten!.gerichte);
+        const gerichte = gerichteGesucht(gerichteVon(zeilen, daten!.gerichte), gesucht);
         const erster = ersterEinplanbarer(zeilen, (b) => daten!.geplant.bedarf(b)?.stand === "eingeplant");
         return (
           <details
@@ -346,6 +412,7 @@ export default function Vorausplanung() {
           Gezählt werden bestätigte Anlässe ab heute und Produkte mit Systemzuteilung; Lagerware, Zukauf und was erst vor Ort entsteht, fehlen.
           Das Lager ist nicht pro Anlass reserviert: der zeitlich erste Bedarf bekommt den Bestand zuerst (etikettierte Beutel, am Bedarfstag noch haltbar).
           Frühestens = Bedarfstag minus Haltbarkeit (Wochenende auf Montag), spätestens = Bedarfstag minus Vorlauf des Anlasses, auf den Werktag davor.
+          Gesamtmenge beim Sortieren = Bedarf über alle kommenden Anlässe, kg und Liter zuerst, danach Stück.
           Ändert sich die Haltbarkeit in der Systemzuteilung, stimmt die Liste beim nächsten Laden. «Einplanen» legt die fehlende Menge auf einen Tag, immer ans Lager (Vorschlag: nächster Werktag, nicht vor frühestens); sie erscheint dann an diesem Tag in «Heute». Der Knopf in der Produktzeile nimmt den nächsten Bedarf, der noch nicht eingeplant ist.
           Grün = für alle Bedarfe eingeplant, gelb = erst ein Teil; geplante Mengen gehen wie das Lager an den ersten Bedarf zuerst.
         </p>
