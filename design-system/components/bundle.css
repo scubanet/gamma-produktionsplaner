@@ -760,6 +760,18 @@ label.pl-pass-gruppe__kopf:has(input:focus-visible) { outline: 2px solid var(--a
   .pl-druckliste__haken { width: 4.5mm; height: 4.5mm; }
   .pl-druckliste__linie { min-width: 0; height: 5.5mm; }
 }
+/* Inventar auf A4: eine Zeile pro Position, Nummer und Kategorie neben dem Namen. Spalten: Produkt, Lagerorte, Menge, Preis, Wert, Herleitung. */
+@media print {
+  .pl-inventar-summen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pl-inventar .pl-table { table-layout: fixed; width: 100%; font-size: 8pt; line-height: 1.25; }
+  .pl-inventar .pl-table th, .pl-inventar .pl-table td { padding: 0.7mm 1mm; white-space: normal; }
+  .pl-inventar .pl-table .pl-sub { display: inline; margin-left: 1.5mm; font-size: 7pt; }
+  .pl-inventar .pl-table th:nth-child(2) { width: 32mm; }
+  .pl-inventar .pl-table th:nth-child(3) { width: 18mm; }
+  .pl-inventar .pl-table th:nth-child(4), .pl-inventar .pl-table th:nth-child(5) { width: 17mm; }
+  .pl-inventar .pl-table th:nth-child(6) { width: 40mm; }
+  .pl-inventar .pl-table td:nth-child(6) { font-size: 7pt; }
+}
 .pl-knopfpaar { display: inline-flex; gap: var(--space-2); }
 .pl-btn--icon { width: var(--control-height); padding: 0; justify-content: center; }
 

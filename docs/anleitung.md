@@ -169,6 +169,7 @@ Alle etikettierten Beutel mit Seriennummer. Der Bestand entsteht, wenn im Küche
 - **Ausbuchen:** pro Beutel, mit Grund. «Nicht produziert» (zu viele Etiketten angelegt) darf jede angemeldete Person; Ware entsorgen dürfen nur Admins. Mehrere überzählige Etiketten auf einmal: am Handy unter «Scannen», Stufe «Etiketten löschen».
 - **Zukauf:** Menge und Datum der letzten Zählung aus der Inventur, auch wenn sie noch nicht gebucht ist. Was danach verbraucht oder geliefert wird, zieht der Planer nicht ab und zählt es nicht dazu. Was neu nicht gezählt ist, bleibt mit dem alten Datum stehen; mit 0 gezählt fällt es weg.
 - **Lagerliste drucken:** alle Beutel und der Zukauf pro Lagerort auf einem eigenen Blatt, mit Kästchen und Platz für die gezählte Zahl und eine Bemerkung. Gebucht wird damit nichts. «Auf dem iPad zählen» öffnet dieselbe Liste zum Antippen (Inventur).
+- **Inventar** (nur wer Preise sieht): die Inventare aller Monate mit Menge, Preis und Warenwert. Oben den Monat wählen, dann «Drucken» (A4) oder «Excel». Der Druck zeigt, was gerade angezeigt ist; das Excel enthält immer alles. Ein Monat erscheint, sobald dafür eine Inventur gestartet ist, bis zum Buchen als Entwurf.
 - **Bedarf der Spiele:** pro Spiel, was gebraucht wird und was dafür im Lager liegt. «Fehlt noch» ist kein Fehler. Derselbe Beutel steht bei jedem Spiel, für das er reicht.
 
 ## Packen: Lieferung, Kisten, Rollwagen

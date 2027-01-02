@@ -75,7 +75,7 @@ export const KUECHENWOERTER: Record<string, string> = {
   "/heute/": "tagesliste aufgaben todo produzieren kochen auftauen abhaken",
   "/kueche/": "etiketten etikette drucken nachdrucken ausdrucken abhaken komponenten",
   "/packen/": "packliste lieferung einpacken kisten kiste paletten palette rollwagen ifco verladen ausliefern mitnehmen",
-  "/lager/": "lagerbestand bestand vorrat etiketten tiefkühler kühlraum kühlzelle economat trockenlager",
+  "/lager/": "lagerbestand bestand vorrat etiketten tiefkühler kühlraum kühlzelle economat trockenlager inventar inventur",
   "/temperatur/": "temperatur kühlschrank haccp messen eintragen",
   "/einkauf/morgen/": "einkaufen einkaufsliste",
   "/bestellen/": "bestellung bestellungen nachbestellen lieferanten",

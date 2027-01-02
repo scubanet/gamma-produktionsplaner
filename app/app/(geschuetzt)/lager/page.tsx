@@ -6,6 +6,8 @@ import { ohnePatisserie } from "@/lib/patisserie";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, DataTable, Dialog, EmptyState, KpiTile, Notice, SegmentedControl, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from "@/lib/planer";
 import { supabase } from "@/lib/supabase";
+import { useStufe } from "@/components/Anmeldung";
+import { darf } from "@/lib/stufe";
 import { DruckZustand } from "@/components/DruckZustand";
 import { useLagerorte } from "@/components/useLagerorte";
 import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
@@ -45,6 +47,7 @@ async function laden(): Promise<Daten> {
 }
 
 export default function Lager() {
+  const stufe = useStufe();
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
@@ -178,6 +181,7 @@ export default function Lager() {
           <div className="pl-sub">Etikettierte Beutel mit Seriennummer, ihr Bestand entsteht beim Anlegen der Etiketten. Darunter der Zukauf mit der Menge der letzten Zählung.</div>
         </div>
         <div className="pl-actions pl-print-hide">
+          {darf(stufe, "preise") ? <Button href="/lager/inventar/">Inventar</Button> : null}
           <Button icon="print" href="/lager/liste/">Lagerliste drucken</Button>
           <Button variant="primary" icon="plus" onClick={() => setEinlagern(true)}>Produkt einlagern</Button>
         </div>
