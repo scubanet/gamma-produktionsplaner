@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf, lagerliste } from "../lib/lager";
+import { ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, herkunftText, heuteSchweiz, kennzahlen, produktCode, type Bestand, type Einheit, type LagerBedarf, lagerliste, zukaufFiltern, type Zukauf } from "../lib/lager";
 
 const b = (p: Partial<Bestand>): Bestand => ({
   beutel: 4, beutel_abgelaufen: 0, einheit: "kg", lagerort: null, lagerort_id: null, fruehestes_datum: "2026-12-29", kategorie: "Sauce", lagerung: "0–2 °C", menge: 8, menge_abgelaufen: 0,
@@ -114,5 +114,19 @@ describe("Lagerliste zum Drucken", () => {
   it("folgt der Reihenfolge der Lagerorte; ohne Lagerort steht am Schluss, nach Lagerung getrennt", () => {
     const l = lagerliste([e("1", 2, null, "2027-01-01"), e("2", 2, null, "2027-01-01", { lagerung: null }), e("3", 2, "a", "2027-01-01"), e("4", 2, "b", "2027-01-01")], orte);
     expect(l.map((g) => g.name)).toEqual(["Ort b", "Ort a", "Ohne Lagerort · Lagerung offen", "Ohne Lagerort · TK −18 °C"]);
+  });
+
+  const z = (produkt: string, ort: string): Zukauf => ({
+    id: `${ort}|${produkt}`, produkt, lagerort_id: ort, lagerort: `Ort ${ort}`, artikel_id: null, lieferant: "Saviva", menge: 2.5, einheit: "Sack", gezaehlt_am: "2027-01-02", gebucht: false,
+  });
+  it("führt Zukauf beim Lagerort, auch wo keine Beutel liegen", () => {
+    const l = lagerliste([e("1", 2, "a", "2027-01-01")], orte, [z("Reis", "a"), z("Mehl", "a"), z("Salz", "b")]);
+    expect(l.map((g) => [g.name, g.zeilen.length, g.zukauf.map((x) => x.produkt)])).toEqual([["Ort b", 0, ["Salz"]], ["Ort a", 1, ["Mehl", "Reis"]]]);
+  });
+  it("filtert Zukauf nach Lagerort und Suche, auch nach Lieferant", () => {
+    const alle = [z("Reis", "a"), z("Salz", "b")];
+    expect(zukaufFiltern(alle, { suche: "", lagerort: "b" }).map((x) => x.produkt)).toEqual(["Salz"]);
+    expect(zukaufFiltern(alle, { suche: "REIS", lagerort: "" }).map((x) => x.produkt)).toEqual(["Reis"]);
+    expect(zukaufFiltern(alle, { suche: "saviva", lagerort: "ohne" })).toEqual([]);
   });
 });

@@ -11,20 +11,26 @@ import { useLagerorte } from "@/components/useLagerorte";
 import { lagerortOptionen, passendeArten } from "@/lib/lagerort";
 import { alleSeiten } from "@/lib/seiten";
 import { fehlerText } from "@/lib/fehler";
-import { formatDatum, formatMengeLesbar, formatZahl } from "@/lib/format";
+import { formatDatum, formatGezaehlt, formatMengeLesbar, formatZahl } from "@/lib/format";
 import {
-  ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, GRUENDE, herkunftText, heuteSchweiz, kennzahlen, produktCode, BALD_TAGE, LAGERARTEN,
-  type Ablauf, type Bestand, type Einheit, type EinlagernFormular, type LagerBedarf,
+  ablaufStatus, ablaufText, bedarfProSpiel, bedarfsEinheit, bestandFiltern, bestandNachKategorie, einheitenVon, einlagernEingabe, GRUENDE, herkunftText, heuteSchweiz, kennzahlen, produktCode, BALD_TAGE, LAGERARTEN, zukaufFiltern, zukaufNachOrt,
+  type Ablauf, type Bestand, type Einheit, type EinlagernFormular, type LagerBedarf, type Zukauf,
 } from "@/lib/lager";
 
-type Daten = { bestand: Bestand[]; einheiten: Einheit[]; bedarf: LagerBedarf[]; kategorien: string[] };
+type Daten = { bestand: Bestand[]; einheiten: Einheit[]; bedarf: LagerBedarf[]; kategorien: string[]; zukauf: Zukauf[] };
 type Komponente = { id: string; name: string; kategorie: string; produkt: { nr: number } | null };
 type Ergebnis = { anzahl: number; produziert_am: string; verbrauchen_bis: string; seriennummern: string[] };
 
 const wert = (e: unknown) => (e as { target: HTMLInputElement }).target.value;
 
+const zukaufSpalten: DataTableColumn[] = [
+  { key: "produkt", label: "Produkt", subKey: "lieferant" },
+  { key: "menge", label: "Menge", numeric: true, render: (r) => `${formatGezaehlt(r.menge as number | null)} ${r.einheit as string}` },
+  { key: "gezaehlt_am", label: "Gezählt am", numeric: true, render: (r) => formatDatum(r.gezaehlt_am as string | null) },
+];
+
 async function laden(): Promise<Daten> {
-  const [bestand, einheiten, bedarf, kategorien] = await Promise.all([
+  const [bestand, einheiten, bedarf, kategorien, zukauf] = await Promise.all([
     alleSeiten<Bestand>((von, bis) => supabase.from("lager_bestand").select("*").order("produkt").order("produkt_id").order("einheit").range(von, bis)),
     alleSeiten<Einheit>((von, bis) => supabase.from("lager_einheit").select("*").eq("zustand", "im_lager").order("verbrauchen_bis").order("seriennummer").range(von, bis)),
     alleSeiten<LagerBedarf>((von, bis) => supabase.from("lager_bedarf").select("*").order("datum").order("reihenfolge").order("produkt").order("service_id").order("komponente_id").order("einheit").range(von, bis)),
@@ -33,8 +39,9 @@ async function laden(): Promise<Daten> {
       if (error) throw error;
       return (data ?? []).map((k) => k.code);
     }),
+    alleSeiten<Zukauf>((von, bis) => supabase.from("lager_zukauf").select("*").order("id").range(von, bis)),
   ]);
-  return { bestand, einheiten, bedarf, kategorien };
+  return { bestand, einheiten, bedarf, kategorien, zukauf };
 }
 
 export default function Lager() {
@@ -82,6 +89,10 @@ export default function Lager() {
   const zeilen = useMemo(() => bestandFiltern(bestand, { suche, ablauf, lagerart, lagerort: lagerortFilter }), [bestand, suche, ablauf, lagerart, lagerortFilter]);
   // Bestand nach Kategorie (Wunsch Dominik 08.12.2026); eine geänderte Kategorie zählt nach dem Nachladen.
   const gruppen = useMemo(() => bestandNachKategorie(zeilen, daten?.kategorien ?? []), [zeilen, daten]);
+  // Zukauf kennt weder Verbrauchsdatum noch Lagerart: mit diesen Filtern stehen nur Beutel da.
+  const nurBeutel = !!(ablauf || lagerart);
+  const zukauf = useMemo(() => (nurBeutel ? [] : zukaufFiltern(daten?.zukauf ?? [], { suche, lagerort: lagerortFilter })), [daten, nurBeutel, suche, lagerortFilter]);
+  const zukaufGruppen = useMemo(() => zukaufNachOrt(zukauf, lagerorte ?? []), [zukauf, lagerorte]);
   const kpi = kennzahlen(bestand);
   const gewaehlt = wahl ? (daten?.bestand ?? []).find((z) => z.produkt_id === wahl.produktId && z.einheit === wahl.einheit) ?? null : null;
   const beutel = wahl ? einheitenVon(daten?.einheiten ?? [], wahl.produktId, wahl.einheit) : [];
@@ -164,7 +175,7 @@ export default function Lager() {
         <div>
           <div className="pl-crumb">Produktion Hünenberg</div>
           <h1 className="pl-h1">Lager</h1>
-          <div className="pl-sub">Etikettierte Beutel mit Seriennummer. Der Bestand entsteht beim Anlegen der Etiketten.</div>
+          <div className="pl-sub">Etikettierte Beutel mit Seriennummer, ihr Bestand entsteht beim Anlegen der Etiketten. Darunter der Zukauf mit der Menge der letzten Zählung.</div>
         </div>
         <div className="pl-actions pl-print-hide">
           <Button icon="print" href="/lager/liste/">Lagerliste drucken</Button>
@@ -211,7 +222,7 @@ export default function Lager() {
         />
       </div>
 
-      <Card title="Bestand" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(bestand.length)} Zeilen (Produkt und Einheit), nach Kategorie` : undefined}>
+      <Card title="Beutel" meta={daten ? `${formatZahl(zeilen.length)} von ${formatZahl(bestand.length)} Zeilen (Produkt und Einheit), nach Kategorie` : undefined}>
         {daten ? (
           zeilen.length ? (
             <div className="pl-stack">
@@ -227,9 +238,9 @@ export default function Lager() {
               ))}
             </div>
           ) : daten.bestand.length ? (
-            <EmptyState title="Kein Produkt für diese Filter" actionLabel="Filter zurücksetzen" onAction={() => { setSuche(""); setAblauf(""); setLagerart(""); setLagerortFilter(""); }} />
+            <EmptyState title="Keine Beutel für diese Filter" text={zukauf.length ? "Der Zukauf dazu steht unten." : undefined} actionLabel="Filter zurücksetzen" onAction={() => { setSuche(""); setAblauf(""); setLagerart(""); setLagerortFilter(""); }} />
           ) : (
-            <EmptyState title="Das Lager ist leer" text="Bestand entsteht, wenn im Küchenpass Etiketten angelegt werden, oder mit «Produkt einlagern»." />
+            <EmptyState title="Keine Beutel im Lager" text="Bestand entsteht, wenn im Küchenpass Etiketten angelegt werden, oder mit «Produkt einlagern»." />
           )
         ) : fehler ? (
           <p className="pl-muted">Keine Daten, siehe Hinweis oben.</p>
@@ -254,6 +265,25 @@ export default function Lager() {
           <p className="pl-small">
             <span className="pl-assumed">Produziert</span> gestrichelt: Datum von Hand gesetzt (Annahme). Ausbuchen setzt den Beutel auf «entsorgt» und hält Grund und Benutzer fest.
           </p>
+        </Card>
+      ) : null}
+
+      {daten && !nurBeutel ? (
+        <Card title="Zukauf" meta={`${formatZahl(zukauf.length)} von ${formatZahl(daten.zukauf.length)} Produkten, Menge der letzten Zählung. Was seither verbraucht oder geliefert wurde, ist nicht eingerechnet.`}>
+          {zukauf.length ? (
+            <div className="pl-stack">
+              {zukaufGruppen.map((g) => (
+                <section key={g.ort} className="pl-stack">
+                  <h3 className="pl-section-title">{`${g.name} · ${formatZahl(g.zeilen.length)}`}</h3>
+                  <DataTable columns={zukaufSpalten} rows={g.zeilen} />
+                </section>
+              ))}
+            </div>
+          ) : daten.zukauf.length ? (
+            <p className="pl-muted">Kein Zukauf für diese Filter.</p>
+          ) : (
+            <EmptyState title="Noch kein Zukauf gezählt" text="Zukauf steht hier, sobald er in der Inventur gezählt ist." href="/scannen/inventur/" actionLabel="Zur Inventur" />
+          )}
         </Card>
       ) : null}
 

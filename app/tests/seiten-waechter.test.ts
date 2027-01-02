@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 const GROSS = [
   "anlass_komponente_bedarf", "anlass_produktionsstand", "artikel", "artikel_mit_preis", "druckauftrag",
   "etikett_beutel", "inventur_beutel_stand", "inventur_liste", "inventur_position", "inventur_zaehlung", "gericht_katalog", "gericht_komponente", "gericht_warenkosten", "komponente",
-  "komponente_pruefhinweis", "komponente_zuteilung", "lager_bedarf", "lager_bestand", "lager_einheit",
+  "komponente_pruefhinweis", "komponente_zuteilung", "lager_bedarf", "lager_bestand", "lager_einheit", "lager_zukauf",
   "lagerbewegung", "lagereinheit", "menuelinie_komponente", "planung_service_komponente", "preisliste",
   "produkt", "produktion_checkliste", "produktion_checkliste_anlass", "produktionsliste", "produktionsliste_anlass",
   "rezept_zeit", "service_gericht_bedarf", "vorausplanung_bedarf", "vorausplanung_gericht", "zutat",

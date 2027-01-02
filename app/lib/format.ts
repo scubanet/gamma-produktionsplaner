@@ -50,6 +50,11 @@ export function formatDatum(iso: string | null): string {
   return `${t}.${m}.${j}`;
 }
 
+/** Gezählte Zahl ohne unnötige Nullen: «38», «2.5». */
+export function formatGezaehlt(wert: number | null): string {
+  return wert === null ? "[Menge]" : zahlDeCh(wert, { maximumFractionDigits: 3 });
+}
+
 /** Zeitraum ohne Wiederholung: «26.–31.12.2026», «30.12.2026–02.01.2027», eintägig nur das Datum. */
 export function formatZeitraum(von: string | null, bis: string | null): string {
   if (!von || !bis || bis === von) return formatDatum(von);

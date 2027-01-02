@@ -7,6 +7,8 @@ import { passtLagerort } from "./lagerort";
 type V = Database["public"]["Views"];
 export type Bestand = V["lager_bestand"]["Row"];
 export type Einheit = V["lager_einheit"]["Row"];
+/** Zukauf pro Lagerort mit Menge und Datum der letzten Zählung; kein laufender Bestand. */
+export type Zukauf = V["lager_zukauf"]["Row"];
 export type LagerBedarf = V["lager_bedarf"]["Row"];
 
 /** Ab so wenigen Tagen bis zum Verbrauchsdatum gilt ein Beutel als «läuft bald ab». */
@@ -43,6 +45,24 @@ export function bestandFiltern(zeilen: Bestand[], f: { suche: string; ablauf: Ab
     if (f.ablauf === "bald" && !(z.tage_bis_ablauf !== null && z.tage_bis_ablauf <= BALD_TAGE)) return false;
     return true;
   });
+}
+
+/** Zukauf für Suche und Lagerort. Ablauf und Lagerart gibt es nur bei Beuteln. */
+export function zukaufFiltern(zeilen: Zukauf[], f: { suche: string; lagerort: string }): Zukauf[] {
+  const suche = f.suche.trim().toLocaleLowerCase("de-CH");
+  return zeilen.filter(
+    (z) => passtLagerort(z.lagerort_id, f.lagerort) && (!suche || `${z.produkt ?? ""} ${z.lieferant ?? ""} ${z.lagerort ?? ""}`.toLocaleLowerCase("de-CH").includes(suche)),
+  );
+}
+
+/** Zukauf pro Lagerort, Orte in ihrer Reihenfolge, Produkte nach Name. */
+export function zukaufNachOrt(zeilen: Zukauf[], orte: { id: string }[]): { ort: string; name: string; zeilen: Zukauf[] }[] {
+  const m = new Map<string, Zukauf[]>();
+  for (const z of zeilen) m.set(z.lagerort_id ?? "", [...(m.get(z.lagerort_id ?? "") ?? []), z]);
+  const rang = (id: string) => orte.findIndex((o) => o.id === id) >>> 0;
+  return [...m.entries()]
+    .sort(([a], [b]) => rang(a) - rang(b))
+    .map(([ort, liste]) => ({ ort, name: liste[0].lagerort ?? "[Lagerort]", zeilen: liste.sort((a, b) => (a.produkt ?? "").localeCompare(b.produkt ?? "", "de-CH")) }));
 }
 
 /** Kennzahlen über den ganzen Bestand (Summen der Zeilen aus der Datenbank). */
@@ -135,21 +155,22 @@ export function bestandNachKategorie(zeilen: Bestand[], reihenfolge: string[]): 
 }
 
 export type LagerlisteZeile = { id: string; produkt: string; produkt_code: string; inhalt: number | null; einheit: string | null; beutel: number; abgelaufen: number; bis: string | null };
-export type LagerlisteGruppe = { ort: string; name: string; zeilen: LagerlisteZeile[] };
+export type LagerlisteGruppe = { ort: string; name: string; zeilen: LagerlisteZeile[]; zukauf: Zukauf[] };
 
 /**
  * Druckliste fürs Zählen (Wunsch Dominik 30.12.2026): Beutel im Lager pro Lagerort, Produkt und Beutelgrösse, abgelaufene
- * inbegriffen, weil sie auch im Regal liegen. Lagerorte in ihrer Reihenfolge; ohne Lagerort am Schluss, nach Lagerung getrennt.
+ * inbegriffen, weil sie auch im Regal liegen; dazu der Zukauf des Lagerorts (Dominik 02.01.2027). Lagerorte in ihrer Reihenfolge; ohne Lagerort am Schluss, nach Lagerung getrennt.
  */
 export function lagerliste(
   einheiten: Pick<Einheit, "produkt_id" | "produkt" | "produkt_code" | "menge" | "einheit" | "lagerort_id" | "lagerort" | "lagerung" | "abgelaufen" | "verbrauchen_bis">[],
   orte: { id: string }[],
+  zukauf: Zukauf[] = [],
 ): LagerlisteGruppe[] {
   const gruppen = new Map<string, LagerlisteGruppe>();
   for (const e of einheiten) {
     const ort = e.lagerort_id ?? "ohne";
     const name = e.lagerort_id ? (e.lagerort ?? "[Lagerort]") : `Ohne Lagerort · ${e.lagerung ?? "Lagerung offen"}`;
-    const g = gruppen.get(name) ?? { ort, name, zeilen: [] };
+    const g = gruppen.get(name) ?? { ort, name, zeilen: [], zukauf: [] };
     gruppen.set(name, g);
     const id = `${e.produkt_id}|${e.einheit}|${e.menge}`;
     let z = g.zeilen.find((x) => x.id === id);
@@ -157,6 +178,11 @@ export function lagerliste(
     z.beutel += 1;
     if (e.abgelaufen) z.abgelaufen += 1;
     if (e.verbrauchen_bis && (!z.bis || e.verbrauchen_bis < z.bis)) z.bis = e.verbrauchen_bis;
+  }
+  for (const z of zukaufNachOrt(zukauf, orte)) {
+    const g = [...gruppen.values()].find((x) => x.ort === z.ort);
+    if (g) g.zukauf = z.zeilen;
+    else gruppen.set(z.name, { ort: z.ort, name: z.name, zeilen: [], zukauf: z.zeilen });
   }
   const rang = (g: LagerlisteGruppe) => {
     const i = orte.findIndex((o) => o.id === g.ort);
