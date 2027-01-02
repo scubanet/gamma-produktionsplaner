@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  anlassOptionen, auswahlVon, bedarfTitel, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, geplantKlasse, geplantNach, gerichteKurz, gerichteNach, gerichteVon,
-  knappText, nachProdukt, produkteFuer, tagText, zaehlen,
+  anlassOptionen, auswahlVon, bedarfTitel, einplanenMenge, einplanenTag, ersterEinplanbarer, fensterText, geplantKlasse, geplantNach, gerichteGesucht, gerichteKurz, gerichteNach, gerichteVon,
+  knappText, nachProdukt, produkteFuer, sortierungLesen, tagText, vorausSortieren, vorausSuchen, zaehlen,
   type VorausBedarf, type VorausProdukt,
 } from "../lib/vorausplanung";
 
@@ -132,5 +132,37 @@ describe("Schon eingeplant", () => {
     expect(geplantKlasse("eingeplant")).toContain("pl-geplant--ganz");
     expect(geplantKlasse("teilweise")).toContain("pl-geplant--teil");
     expect(geplantKlasse(null)).toBe("");
+  });
+});
+
+describe("Suchen und Sortieren", () => {
+  const gulasch = produkt({ produkt_id: "a", produkt_nr: 12, produkt: "Gulaschsuppe", kategorie: "Suppe", menge_bedarf: 40 });
+  const pueree = produkt({ produkt_id: "b", produkt_nr: 627, produkt: "Fenchelpüree", kategorie: "Beilage", einheit: "l", menge_bedarf: 120 });
+  const wrap = produkt({ produkt_id: "c", produkt_nr: 3, produkt: "Wrap", kategorie: "Apéro", einheit: "Stk", gruppe: "Stk", menge_bedarf: 900 });
+  const ohne = produkt({ produkt_id: "d", produkt_nr: null, produkt: "Aioli", menge_bedarf: null });
+  const alle = [gulasch, wrap, pueree, ohne];
+  const gerichte = (p: VorausProdukt) => (p.produkt_id === "a" ? ["Suppe mit Fenchel"] : []);
+  const ids = (l: VorausProdukt[]) => l.map((p) => p.produkt_id).join("");
+
+  it("findet nach Name, Nummer, Kategorie und Gericht, Treffer im Namen zuerst", () => {
+    expect(ids(vorausSuchen(alle, "FENCHEL", gerichte))).toBe("ba");
+    expect(ids(vorausSuchen(alle, "puree", gerichte))).toBe("b");
+    expect(ids(vorausSuchen(alle, "P0627", gerichte))).toBe("b");
+    expect(ids(vorausSuchen(alle, "apero", gerichte))).toBe("c");
+    expect(vorausSuchen(alle, "xyz", gerichte)).toEqual([]);
+    expect(vorausSuchen(alle, "  ", gerichte)).toBe(alle);
+  });
+
+  it("stellt das gesuchte Gericht an den Anfang", () => {
+    expect(gerichteGesucht(["Salat", "Rigatoni", "Fenchel"], "fenchel")).toEqual(["Fenchel", "Salat", "Rigatoni"]);
+    expect(gerichteGesucht(["Salat", "Rigatoni"], "")).toEqual(["Salat", "Rigatoni"]);
+  });
+
+  it("sortiert nach Gesamtmenge (kg und Liter vor Stück, ohne Menge zuletzt) und nach Name", () => {
+    expect(ids(vorausSortieren(alle, "menge"))).toBe("bacd");
+    expect(ids(vorausSortieren(alle, "name"))).toBe("dbac");
+    expect(ids(vorausSortieren(alle, "dringend"))).toBe("acbd");
+    expect(sortierungLesen("quatsch")).toBe("dringend");
+    expect(sortierungLesen("menge")).toBe("menge");
   });
 });

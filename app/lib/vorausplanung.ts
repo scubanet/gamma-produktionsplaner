@@ -3,6 +3,7 @@
 // (Funktionen vorausplanung / vorausplanung_produkt, Views vorausplanung_bedarf / vorausplanung_uebersicht,
 // Migration 20261219084930); hier wird nur gefiltert, sortiert und beschriftet.
 import { formatDatum } from "./format";
+import { suchen } from "./suche";
 
 export type VorausZustand = "jetzt" | "spaeter" | "gedeckt" | "abgehakt" | "ohne_menge" | "ohne_haltbarkeit";
 
@@ -98,6 +99,49 @@ export function produkteFuer(produkte: VorausProdukt[], auswahl: Auswahl, anlass
     .filter((p) => (auswahl === "alle" ? true : p.zustand !== "abgehakt" && auswahlVon(p) === auswahl))
     .filter((p) => !anlassId || (bedarfe.get(produktSchluessel(p)) ?? []).some((b) => b.anlass_id === anlassId))
     .sort((a, b) => sortTag(a).localeCompare(sortTag(b)) || (a.produkt ?? "").localeCompare(b.produkt ?? "", "de-CH"));
+}
+
+// --- Suchen und Sortieren (Wunsch Dominik 02.01.2027: «So ist es fast unmöglich, etwas zu finden.») ---
+
+const produktNr = (p: Pick<VorausProdukt, "produkt_nr">) => (p.produkt_nr === null ? null : `P${String(p.produkt_nr).padStart(4, "0")}`);
+
+/** Produkte suchen: nach Name, Produktnummer, Kategorie oder Gericht. Treffer im Namen zuerst, sonst bleibt die Reihenfolge. */
+export function vorausSuchen(produkte: VorausProdukt[], suche: string, gerichte: (p: VorausProdukt) => string[]): VorausProdukt[] {
+  if (!suche.trim()) return produkte;
+  const treffer = suchen(produkte, suche, (p) => [p.produkt, produktNr(p), p.kategorie, ...gerichte(p)]);
+  const imNamen = new Set(suchen(treffer, suche, (p) => [p.produkt]));
+  return [...treffer.filter((p) => imNamen.has(p)), ...treffer.filter((p) => !imNamen.has(p))];
+}
+
+/** Gerichte, die zur Suche passen, zuerst: in der Kurzfassung sieht man so, warum ein Produkt ein Treffer ist. */
+export function gerichteGesucht(gerichte: string[], suche: string): string[] {
+  const passend = new Set(suche.trim() ? suchen(gerichte, suche, (g) => [g]) : []);
+  return [...gerichte.filter((g) => passend.has(g)), ...gerichte.filter((g) => !passend.has(g))];
+}
+
+export type Sortierung = "dringend" | "menge" | "name";
+
+export const SORTIERUNGEN: { value: Sortierung; label: string }[] = [
+  { value: "dringend", label: "Was zuerst drängt" },
+  { value: "menge", label: "Gesamtmenge, grösste zuerst" },
+  { value: "name", label: "Name A–Z" },
+];
+
+/** Gemerkte Wahl aus dem Gerät; Unbekanntes ergibt die Vorgabe «Was zuerst drängt». */
+export const sortierungLesen = (text: string | null): Sortierung => SORTIERUNGEN.find((x) => x.value === text)?.value ?? "dringend";
+
+/**
+ * Liste umsortieren. «dringend» lässt die Reihenfolge von produkteFuer stehen. Gesamtmenge = Bedarf über alle Anlässe;
+ * kg und Liter zusammen zuerst, dann Stück und andere Einheiten je für sich (nicht vergleichbar), ohne Menge zuletzt.
+ */
+export function vorausSortieren(produkte: VorausProdukt[], nach: Sortierung): VorausProdukt[] {
+  if (nach === "dringend") return produkte;
+  const name = (a: VorausProdukt, b: VorausProdukt) => (a.produkt ?? "").localeCompare(b.produkt ?? "", "de-CH");
+  if (nach === "name") return [...produkte].sort(name);
+  const rang = (p: VorausProdukt) => (!p.menge_bedarf ? 2 : p.gruppe === "kg|l" ? 0 : 1);
+  return [...produkte].sort(
+    (a, b) => rang(a) - rang(b) || (rang(a) === 1 ? (a.gruppe ?? "").localeCompare(b.gruppe ?? "") : 0) || (b.menge_bedarf ?? 0) - (a.menge_bedarf ?? 0) || name(a, b),
+  );
 }
 
 /** Anzahl Produkte pro Auswahl (für die Beschriftung der Knöpfe). */
