@@ -15,10 +15,10 @@ import InventurScan from "@/components/inventur/InventurScan";
 import InventurAbschluss from "@/components/inventur/InventurAbschluss";
 import { fehlerText } from "@/lib/fehler";
 import { formatDatum } from "@/lib/format";
-import { anz, fortschritt, kochLesen, kochMerken, positionen, type Inventur, type Listenzeile } from "@/lib/inventur";
-import { inventarExcel, type ExcelZeile } from "@/lib/inventur-excel";
+import { anz, fortschritt, kochLesen, kochMerken, positionen, type Inventur } from "@/lib/inventur";
+import { inventarLaden } from "@/lib/inventar-laden";
+import { inventarExcel } from "@/lib/inventur-excel";
 import { heuteSchweiz } from "@/lib/lager";
-import { alleSeiten } from "@/lib/seiten";
 import { darf } from "@/lib/stufe";
 import { suchen } from "@/lib/suche";
 
@@ -64,15 +64,8 @@ export default function InventurSeite() {
   async function excel(i: Inventur) {
     setLaeuft(true);
     try {
-      const gebucht = !!i.gebucht_am;
-      const [zeilen, summen] = await Promise.all([
-        gebucht
-          ? alleSeiten<ExcelZeile>((von, bis) => supabase.from("inventur_position").select("*").eq("inventur_id", i.id).order("id").range(von, bis))
-          : alleSeiten<Listenzeile>((von, bis) => supabase.from("inventur_liste").select("*").eq("inventur_id", i.id).order("art").order("bezeichnung").order("produkt_id").order("artikel_id").order("einheit").order("inhalt").range(von, bis)),
-        supabase.from("inventur_summe").select("*").eq("inventur_id", i.id),
-      ]);
-      if (summen.error) throw summen.error;
-      await inventarExcel({ name: i.name, stichtag: i.stichtag, gebucht }, zeilen, summen.data);
+      const { zeilen, summen } = await inventarLaden(i);
+      await inventarExcel({ name: i.name, stichtag: i.stichtag, gebucht: !!i.gebucht_am }, zeilen, summen);
     } catch (e) {
       d.setFehler(fehlerText(e));
     } finally {
