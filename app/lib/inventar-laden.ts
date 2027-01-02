@@ -1,5 +1,6 @@
 // Inventarliste mit Warenwert. Menge, Preis und Wert kommen aus der Datenbank: offen aus inventur_liste,
 // gebucht festgehalten in inventur_position.
+import { ohneLeere } from "./inventar";
 import type { Inventur, Listenzeile } from "./inventur";
 import type { ExcelSumme, ExcelZeile } from "./inventur-excel";
 import { alleSeiten } from "./seiten";
@@ -15,5 +16,5 @@ export async function inventarLaden(i: Pick<Inventur, "id" | "gebucht_am">): Pro
     supabase.from("inventur_summe").select("*").eq("inventur_id", i.id),
   ]);
   if (summen.error) throw summen.error;
-  return { zeilen, summen: summen.data };
+  return ohneLeere({ zeilen, summen: summen.data });
 }
