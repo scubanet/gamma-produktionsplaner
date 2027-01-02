@@ -160,6 +160,7 @@ Entscheide Dominik, 20. und 21.11.2026. Migration 44 (Stufe «Scannen») ist am 
 | 20270101193000 auslastung | Siehe «Auslastung, Foodwaste und Rezeptprüfung». Test 31 |
 | 20270101200000 wer_wie_viel_zaehlt | `mitarbeiter.zaehlt`: Leitung zählt nicht, Stellvertretung halb; Summe der Besetzung und Leute pro Tag rechnen damit. Test 31 |
 | 20270102120000 lager_zukauf | Zukauf auf der Lagerliste (Dominik 02.01.2027). View `lager_zukauf`: pro Lagerort und Produkt Menge und Datum der neusten Inventur, in der es dort gezählt ist, offen oder gebucht, ohne verworfene. Neu nicht Gezähltes bleibt mit altem Datum, mit 0 Gezähltes fällt weg. Kein laufender Bestand: Verbrauch und Lieferungen sind nicht eingerechnet. Test 32 |
+| 20270102150000 inventur_herleitung_ohne_herkunft | `inventur_liste.herleitung` ohne «(Preisliste)» und «(Warenkosten Rezept)» (Dominik 02.01.2027: keine Herkunft in Klammern). Nur der Text, gerechnet wird gleich. Test 23 |
 | 23 rezept_planung | Tabelle `gebinde` (IFCO-Box), `rezept` mit Gebinde, Verpackung, Füllmenge und Service-Aufwand, `schritt` mit Rüstzeit und Menge pro Durchgang, `rezept_speichern` nimmt die neuen Felder |
 
 Die Versionen in der Datenbank entsprechen den Dateinamen. Migration 20 wurde nicht mit `supabase db push` eingespielt und trägt darum einen Zeitstempel (`20261110185525`); die Datei heisst seit dem 14.11.2026 gleich. Neue Migrationen immer mit `supabase db push` einspielen, sonst passen Datei und Datenbank nicht zusammen.
